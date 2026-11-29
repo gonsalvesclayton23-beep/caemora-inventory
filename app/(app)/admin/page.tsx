@@ -4,6 +4,7 @@ import { referenceData } from '@/lib/data';
 import { createClient } from '@/lib/supabase/server';
 import { AcknowledgeForm, FxRow, SettingsForm, UserRow, VatRow } from './forms';
 import { CaseRulesForm } from '../cases/forms';
+import { CountDayForm } from '../inventory/forms';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Admin' };
@@ -15,13 +16,14 @@ export default async function AdminPage() {
   const { periods, companies } = await referenceData();
   const [{ data: users }, { data: settings }, { data: fx }] = await Promise.all([
     supabase.from('profiles').select('id, full_name, email, role, active').order('active', { ascending: true }).order('full_name'),
-    supabase.from('settings').select('key, value, description').not('key', 'like', 'margin_%').not('key', 'like', 'case_%').order('key'),
+    supabase.from('settings').select('key, value, description').not('key', 'like', 'margin_%').not('key', 'like', 'case_%').not('key', 'like', 'inventory_%').order('key'),
     supabase.from('v_fx').select('month, inr_per_gbp, source').order('month', { ascending: false }),
   ]);
-  // FLG-03: which flag types create cases, who gets them, due time
-  const [{ data: caseRules }, { data: dueRow }] = await Promise.all([
+  // FLG-03: which flag types create cases, who gets them, due time; INV-04: the weekly count day
+  const [{ data: caseRules }, { data: dueRow }, { data: dayRow }] = await Promise.all([
     supabase.from('case_rules').select('rule, label, creates_case, assign_to, assignee, staff_ok').order('creates_case', { ascending: false }).order('label'),
     supabase.from('settings').select('value').eq('key', 'case_due_working_days').maybeSingle(),
+    supabase.from('settings').select('value').eq('key', 'inventory_count_day').maybeSingle(),
   ]);
   const casePeople = (users ?? []).filter((u: any) => u.active && (u.role === 'admin' || u.role === 'data_entry'))
     .map((u: any) => ({ id: u.id, name: u.full_name || u.email, role: u.role }));
@@ -65,6 +67,12 @@ export default async function AdminPage() {
         <h2 className="font-medium">Old flags</h2>
         <p className="text-sm text-slate-500">Mark flags from before a month as seen, e.g. everything imported from the spreadsheet. They stay in the record.</p>
         <AcknowledgeForm periods={periods} />
+      </section>
+
+      <section className="card space-y-3">
+        <h2 className="font-medium">Inventory</h2>
+        <p className="text-sm text-slate-500">The weekly stock count at 2 Copperfield Crescent is due on this day. If it isn&apos;t done, a &quot;Stock count overdue&quot; flag is raised the next day.</p>
+        <CountDayForm day={Number(dayRow?.value ?? 0)} />
       </section>
 
       <section className="card space-y-3">

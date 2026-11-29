@@ -54,6 +54,7 @@ New logins start **inactive**: an admin sets the role and ticks Active. All of t
 | **Invoices** | Upload and find invoice files |
 | **Products** | Product master and the agreed courier rate card (admin edits) |
 | **Flags** | Automatic warnings (see §7); admins acknowledge or resolve |
+| **Inventory** | Home stock at 2 Copperfield Crescent per product, weekly counts, reorder levels, reorder list and shared reorder cases (see §6c) |
 | **Losses** | Lost shipments, damaged returns, refunds without the item back and expired goods; net loss per month; monthly report and CSV (see §6b) |
 | **Cases** | Flags that need someone to act, each with an owner and due date (see §8) |
 | **Reconciliation** | Per supplier, company and month: opening, purchases, credit notes, payments, closing; settle or reopen a month (admin, viewer) |
@@ -86,6 +87,15 @@ New logins start **inactive**: an admin sets the role and ticks Active. All of t
 - The dashboard shows a tile for **Caemora Ltd, ARC UK G Ltd, Youdent Ltd and Goenche Ltd**: the total for the **current month and the 11 before it**, how many months are not entered yet, and a small bar per month (hover for the figure).
 - **Everyone** can see the tiles; only an admin can enter or change figures. Every change is in the Audit log.
 - Automatic sales from Amazon and eBay is for later; it would fill the same figures.
+
+## 6c. Inventory at 2 Copperfield Crescent (INV-01..INV-06)
+
+- The **Inventory** tab lists every stock product from the existing product list (packaging and stationery left out), with its stock at home, last count (date and who), reorder level and status: **OK**, **Reorder** (red), **On order** or **Not counted**. New products appear straight away as "Not counted yet". Amazon warehouse stock is not here (it is in Seller Central).
+- **Stock changes two ways only.** A received **Home (UK)** box adds its good units (received − defective), and corrections to its counts add or take away the difference; Amazon (FBA) boxes never change home stock. A **count** replaces the figure. Sales, losses and purchases do not change it: the weekly count corrects it. A count replaces everything saved before it; deliveries saved after it add on, shown as "130 (counted 100 on 29 Nov 2026, +30 received since)". Home boxes received before 29 Nov 2026 were not added: stock starts from the first count.
+- **New count**: a sheet with every product and an empty box; the date can change, "Counted by" is whoever is signed in. Only products with a figure are in the count; the rest keep their stock ("Not in this count"). Each count shows the difference from what was expected (e.g. "−5 against expected"). A saved count can be corrected; old and new, who and when are kept. Admins and the India team count; viewers read.
+- **Reorder levels and quantities** are set per product by an admin (on the product's inventory page). At or below its level a product is **Reorder**; with no level it never is. It then raises a **"Reorder needed: …, stock 180, order 300"** case for **everyone** (every admin and India team member sees it in My cases). When one person marks it **Ordered** (supplier reference and date), it shows **On order** with who ordered it, and the case closes for everyone. When stock goes back above the level it returns to OK and leaves the list. The **Reorder list** shows stock, level, quantity to order, last count, last supplier and price, and exports to CSV for a supplier.
+- **Weekly count**: due on the count day (Admin → Inventory; Sunday to begin with). A count in the 7 days up to it covers it. The screen shows "Count due today", the next due date, or the overdue message; the day after a missed count day a **"Stock count overdue: due Sunday 29 Nov 2026"** flag is raised (by the daily job, and whenever the dashboard or Inventory is opened), and it clears when a count is saved.
+- Every count, delivery, correction and setting change is kept with who and when (product history, and the Audit log).
 
 ## 6b. Losses (LOS-01..LOS-04)
 
@@ -122,7 +132,7 @@ A flag a person resolved stays resolved; one cleared automatically re-opens if t
 ## 8. Cases (FLG-03)
 
 - A **case** is a flag that needs someone to act. It has an **owner**, a **status** (Open, In progress, Resolved) and a **due date** (3 working days, Mon–Fri; bank holidays not skipped).
-- **Which flags create cases** and **who gets them** are set in **Admin → Cases**. To begin with: no invoice number, no invoice date, no price and courier above rate card go to the person who entered the line; "Check with supplier" and "Raise Amazon case" go to the admin until someone is chosen. Lines with no person (spreadsheet imports) go to the admin.
+- **Which flags create cases** and **who gets them** are set in **Admin → Cases**: the person who entered it, a named person, the admin, or **Everyone** (every admin and India team member sees it; it closes for all when one person acts). To begin with: no invoice number, no invoice date, no price and courier above rate card go to the person who entered the line; "Check with supplier" and "Raise Amazon case" go to the admin until someone is chosen. Lines with no person (spreadsheet imports) go to the admin.
 - **Payment and money cases only ever go to an admin**, and the India team never sees them.
 - People see their open cases on the **Cases** tab, with a red number badge on the Cases menu item (since 28 Nov 2026 not on the dashboard). Overdue cases are red.
 - A case **closes by itself** when the problem is fixed ("Resolved by fix"). Otherwise the owner presses **Resolve** and must add a note. An admin can **reassign** with a note; the history keeps every step.
@@ -170,7 +180,7 @@ Every add, change and delete made in the app is recorded with who and when, plus
 2. Merge the pull request on GitHub. Vercel redeploys the site.
 3. `supabase/setup.sql` is the full database for a brand-new project only, never for the live one.
 
-Updates so far, in order: dashboard and invoices (22 Nov) → boxes (25 Nov) → daily FX (25 Nov) → companies and VAT (26 Nov) → margins (26 Nov) → margin platforms (26 Nov) → audit log (27 Nov) → cases and receiving (27 Nov) → company sales (27 Nov) → dashboard India/China charts (28 Nov) → margin fees (28 Nov) → no duplicate products (28 Nov) → CAE product IDs (28 Nov) → losses (28 Nov).
+Updates so far, in order: dashboard and invoices (22 Nov) → boxes (25 Nov) → daily FX (25 Nov) → companies and VAT (26 Nov) → margins (26 Nov) → margin platforms (26 Nov) → audit log (27 Nov) → cases and receiving (27 Nov) → company sales (27 Nov) → dashboard India/China charts (28 Nov) → margin fees (28 Nov) → no duplicate products (28 Nov) → CAE product IDs (28 Nov) → losses (28 Nov) → inventory (29 Nov).
 
 ## 14. Decisions log
 
@@ -189,6 +199,7 @@ Updates so far, in order: dashboard and invoices (22 Nov) → boxes (25 Nov) →
 | 27 Nov 2026 | Receiving: "received" includes defective; short = sent − received; more than sent is refused for now; Amazon case ID kept on the box line for SHP-05 (built later) |
 | 27 Nov 2026 | PUR-07: Purchases grouped by shipment, with a plain-list switch; a shipment shows only the selected month's lines (others counted on its header) |
 | 27 Nov 2026 | PUR-07 AC7: each shipment on the Purchases tab ends with a total row: units, goods, courier paid, total (per currency) |
+| 29 Nov 2026 | INV-01..06: Inventory at 2 Copperfield Crescent. Stock products only; deliveries add good units (received − defective); deliveries before go-live not added; a count replaces what was saved before it; a count in the 7 days up to the count day covers it; overdue checked daily and on opening; reorder cases go to Everyone and close for all when one person marks Ordered; the overdue flag doesn't create a case to begin with |
 | 28 Nov 2026 | LOS-01..04: Losses tab. Four types (the two "damaged return" items are one type); net loss = landed cost + refund − recovered, in £; admins and India team record, viewers read, admin deletes; recordable in settled months; a lost box offers "Record as loss" (by button, never automatic) |
 | 28 Nov 2026 | DSH-07: platform logos added to the dashboard ticker after the companies; Amazon and OnBuy shown as names (their logos aren't in the free icon set; Clayton can supply files) |
 | 28 Nov 2026 | MRG-22 AC5: the calculator display turns red for any loss (negative profit or ROI), not only below the ROI target |

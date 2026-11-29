@@ -24,6 +24,7 @@ export default async function Dashboard() {
 
   // DSH-01/02: the current month is the UK month; all monthly figures come from dashboard_monthly()
   const month = monthStart(new Date());
+  await supabase.rpc('refresh_count_overdue', {});   // INV-04: never waits on the daily job
   const [{ data: flags }, { count: inTransit }, { data: latest }, { data: monthly }] = await Promise.all([
     supabase.from('flags').select('rule, severity').eq('status', 'open').limit(10000),
     supabase.from('shipments').select('id', { count: 'exact', head: true }).eq('status', 'in_transit'),

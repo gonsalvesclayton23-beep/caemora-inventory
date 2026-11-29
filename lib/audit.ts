@@ -32,6 +32,9 @@ export const AREAS: Record<string, string> = {
   case_rules: 'Case rule',
   company_sales: 'Sales (monthly)',
   losses: 'Loss',
+  inventory_items: 'Reorder setting',
+  stock_events: 'Stock',
+  count_sessions: 'Stock count',
 };
 export const AUDIT_ACTIONS: Record<string, string> = {
   INSERT: 'Added', UPDATE: 'Changed', DELETE: 'Deleted',

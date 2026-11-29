@@ -27,5 +27,7 @@ export async function GET(req: Request) {
     p_rates: rates.map((r) => ({ date: r.date, eur_inr: r.eurInr, eur_gbp: r.eurGbp })),
   });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  // INV-04: the daily check for a missed stock count runs here too
+  await supabase.rpc('refresh_count_overdue', {});
   return NextResponse.json({ stored: data, latest: rates[0] });
 }

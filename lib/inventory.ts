@@ -1,0 +1,65 @@
+// INV-01..INV-06: home stock at 2 Copperfield Crescent: labels, status, the weekly count schedule and the reorder export.
+
+export interface InventoryRow {
+  name: string; stock: number | null; counted: number | null; counted_on: string | null; received_since: number;
+  reorder_level: number | null; reorder_qty: number | null; on_order_ref: string | null;
+}
+
+const longDate = (iso: string) => new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const dayName = (iso: string) => new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' });
+
+/** OK, Reorder (red), On order, or Not counted. At or below the level is Reorder; no level never is. */
+export function statusOf(r: InventoryRow): { key: 'ok' | 'reorder' | 'on_order' | 'not_counted'; label: string; tone: 'green' | 'red' | 'amber' | 'grey' } {
+  if (r.counted == null) return { key: 'not_counted', label: 'Not counted', tone: 'grey' };
+  if (r.reorder_level != null && r.stock != null && r.stock <= r.reorder_level) {
+    return r.on_order_ref ? { key: 'on_order', label: 'On order', tone: 'amber' } : { key: 'reorder', label: 'Reorder', tone: 'red' };
+  }
+  return { key: 'ok', label: 'OK', tone: 'green' };
+}
+
+/** INV-01 AC2/AC3: "130 (counted 100 on 29 Nov 2026, +30 received since)" or "Not counted yet". */
+export function stockText(r: InventoryRow): string {
+  if (r.stock == null) return 'Not counted yet';
+  const since = r.received_since ? `${r.received_since > 0 ? '+' : '−'}${Math.abs(r.received_since)} received` : '';
+  if (r.counted == null) return `${r.stock} (not counted yet${since ? `, ${since}` : ''})`;
+  return since ? `${r.stock} (counted ${r.counted} on ${longDate(r.counted_on!)}, ${since} since)` : String(r.stock);
+}
+
+export function againstExpected(counted: number, expected: number | null): string {
+  if (expected == null) return '';
+  const d = counted - expected;
+  return d === 0 ? 'as expected' : `${d > 0 ? '+' : '−'}${Math.abs(d)} against expected`;
+}
+
+/** INV-02 AC5: whole units, 0 or more; empty = not in this count. */
+export function validateCount(v: string): string | null {
+  const s = (v ?? '').trim();
+  if (s === '') return null;
+  return /^[0-9]+$/.test(s) ? null : 'Enter a number of units, 0 or more';
+}
+
+export const reorderText = (qty: number | null) => (qty == null ? 'No reorder quantity set' : `Order ${qty}`);
+
+export function filterInventory<T extends InventoryRow>(rows: T[], f: { q?: string | null; status?: string | null }): T[] {
+  const q = (f.q ?? '').trim().toLowerCase();
+  return rows.filter((r) => (!q || r.name.toLowerCase().includes(q)) && (!f.status || statusOf(r).key === f.status));
+}
+
+export const COUNT_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
+
+const addDays = (iso: string, n: number) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+
+/**
+ * INV-04: the weekly count. The count is due on the count day; a count in the 7 days up to it (or any later) covers it.
+ * Same rule as refresh_count_overdue() in the database.
+ */
+export function countSchedule(today: string, countDay: number, lastCountedOn: string | null) {
+  const dow = new Date(`${today}T00:00:00Z`).getUTCDay();
+  const due = addDays(today, -((dow - countDay + 7) % 7));
+  const covered = lastCountedOn != null && lastCountedOn >= addDays(due, -6);
+  if (covered) { const next = addDays(due, 7); return { state: 'ok' as const, due: next, label: `Next count due ${dayName(next)} ${longDate(next)}` }; }
+  if (today === due) return { state: 'due_today' as const, due, label: 'Count due today' };
+  return { state: 'overdue' as const, due, label: `Stock count overdue: due ${dayName(due)} ${longDate(due)}` };
+}
+
+export const REORDER_EXPORT_COLUMNS = ['product', 'stock', 'reorder_level', 'order_qty', 'last_counted', 'last_supplier', 'last_price', 'last_price_currency', 'on_order_ref', 'on_order_date'] as const;
