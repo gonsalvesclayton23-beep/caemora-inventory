@@ -1,0 +1,57 @@
+'use client';
+import { useActionState } from 'react';
+import type { Result } from '@/lib/data';
+import { COUNT_DAYS } from '@/lib/inventory';
+import { correctCount, markOrdered, saveCountDay, setReorder } from './actions';
+
+const Msg = ({ s }: { s: Result | null }) =>
+  s?.error ? <span className="text-sm text-red-600">{s.error}</span> : s?.ok ? <span className="text-sm text-emerald-600">{s.status ?? 'Saved.'}</span> : null;
+const ghost = 'btn-ghost border border-slate-300 dark:border-slate-700';
+
+export function ReorderForm({ product, level, qty }: { product: number; level: number | null; qty: number | null }) {
+  const [s, action, pending] = useActionState(setReorder, null);
+  return (
+    <form action={action} className="flex flex-wrap items-end gap-2">
+      <input type="hidden" name="product" value={product} />
+      <label><span className="label text-xs">Reorder level (units)</span><input name="level" defaultValue={level ?? ''} inputMode="numeric" className="input w-32 text-right" placeholder="none" /></label>
+      <label><span className="label text-xs">Reorder quantity</span><input name="qty" defaultValue={qty ?? ''} inputMode="numeric" className="input w-32 text-right" placeholder="none" /></label>
+      <button className={ghost} disabled={pending}>Save</button><Msg s={s} />
+    </form>
+  );
+}
+
+export function OrderedForm({ product, today }: { product: number; today: string }) {
+  const [s, action, pending] = useActionState(markOrdered, null);
+  if (s?.ok) return <Msg s={s} />;
+  return (
+    <form action={action} className="flex flex-wrap items-end gap-2">
+      <input type="hidden" name="product" value={product} />
+      <label><span className="label text-xs">Supplier reference</span><input name="ref" className="input w-40" required /></label>
+      <label><span className="label text-xs">Ordered on</span><input type="date" name="date" defaultValue={today} className="input w-40" /></label>
+      <button className="btn" disabled={pending}>Mark ordered</button><Msg s={s} />
+    </form>
+  );
+}
+
+export function CorrectCountForm({ event, qty }: { event: number; qty: number }) {
+  const [s, action, pending] = useActionState(correctCount, null);
+  return (
+    <form action={action} className="inline-flex items-center gap-1">
+      <input type="hidden" name="event" value={event} />
+      <input name="qty" defaultValue={qty} inputMode="numeric" className="input w-20 py-1 text-right text-sm" aria-label="Corrected count" />
+      <button className="text-xs underline" disabled={pending}>Correct</button><Msg s={s} />
+    </form>
+  );
+}
+
+export function CountDayForm({ day }: { day: number }) {
+  const [s, action, pending] = useActionState(saveCountDay, null);
+  return (
+    <form action={action} className="flex flex-wrap items-end gap-2">
+      <label><span className="label">Weekly stock count day</span>
+        <select name="day" defaultValue={day} className="input w-44">{COUNT_DAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}</select>
+      </label>
+      <button className="btn" disabled={pending}>Save</button><Msg s={s} />
+    </form>
+  );
+}

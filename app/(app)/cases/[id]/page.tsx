@@ -6,6 +6,7 @@ import { caseState, outcomeLabel, resolutionLabel, TONE } from '@/lib/cases';
 import { dateLabel } from '@/lib/format';
 import { UK_TZ } from '@/lib/tz';
 import { OutcomeForm, ReassignForm, ReferenceForm, ResolveForm, StatusForm } from '../forms';
+import { OrderedForm } from '../../inventory/forms';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Case' };
@@ -25,7 +26,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
   if (!c) notFound();
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: UK_TZ }).format(new Date());
   const st = caseState(c, today);
-  const canAct = admin || (me.role === 'data_entry' && c.assigned_to === me.id);
+  const canAct = admin || (me.role === 'data_entry' && (c.assigned_to === me.id || c.shared));
   const shortage = c.entity_type === 'shipment_items';
   const amazon = c.rule === 'raise_amazon_case';
   const choices = (people ?? []).filter((p: any) => c.staff_ok || p.role === 'admin').map((p: any) => ({ id: p.id, name: p.full_name, role: p.role }));
@@ -58,7 +59,9 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
         <div className="card space-y-4">
           <StatusForm id={c.id} status={c.status} />
           {shortage && <ReferenceForm id={c.id} current={c.external_ref} amazon={amazon} />}
-          {shortage ? <OutcomeForm id={c.id} amazon={amazon} /> : <ResolveForm id={c.id} />}
+          {c.rule === 'reorder_needed'
+            ? <div><p className="mb-2 text-sm text-slate-500">This case is for everyone. When one person marks it Ordered, it closes for all.</p><OrderedForm product={c.entity_id} today={today} /></div>
+            : shortage ? <OutcomeForm id={c.id} amazon={amazon} /> : <ResolveForm id={c.id} />}
           {shortage && <details className="text-sm"><summary className="cursor-pointer text-slate-500">Close without an outcome</summary><div className="mt-2"><ResolveForm id={c.id} /></div></details>}
           {!shortage && <p className="text-xs text-slate-500">This case also closes by itself when the problem is fixed on the {c.entity_type === 'purchase_lines' ? 'purchase line' : 'record'}.</p>}
         </div>

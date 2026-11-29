@@ -54,8 +54,8 @@ export async function saveCaseRules(_: unknown, f: FormData): Promise<Result> {
     const assignTo = text(f, `assign_${rule}`);
     const patch = {
       creates_case: f.get(`on_${rule}`) === 'on',
-      assign_to: assignTo === 'entered_by' ? 'entered_by' : 'person',
-      assignee: assignTo === 'entered_by' || assignTo === 'admin' ? null : assignTo || null,
+      assign_to: assignTo === 'entered_by' ? 'entered_by' : assignTo === 'everyone' ? 'everyone' : 'person',
+      assignee: assignTo === 'entered_by' || assignTo === 'admin' || assignTo === 'everyone' ? null : assignTo || null,
     };
     const { error } = await supabase.from('case_rules').update(patch).eq('rule', rule);
     if (error) return { error: friendlyError(error) };

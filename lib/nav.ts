@@ -7,6 +7,7 @@ export const NAV: { href: string; label: string; who: 'all' | 'money' | 'admin' 
   { href: '/margins', label: 'Product margins', who: 'all' },   // MRG-10: second, for everyone
   { href: '/purchases', label: 'Purchases', who: 'all' },
   { href: '/shipments', label: 'Shipments', who: 'all' },
+  { href: '/inventory', label: 'Inventory', who: 'all' },
   { href: '/invoices', label: 'Invoices', who: 'all' },
   { href: '/products', label: 'Products', who: 'all' },
   { href: '/flags', label: 'Flags', who: 'all' },
