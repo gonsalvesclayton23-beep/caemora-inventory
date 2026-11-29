@@ -21,7 +21,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
   const [{ data: c }, { data: events }, { data: people }] = await Promise.all([
     supabase.from('v_cases').select('*').eq('id', id).maybeSingle(),
     supabase.from('v_case_events').select('*').eq('case_id', id).order('at'),
-    admin ? supabase.from('profiles').select('id, full_name, role').eq('active', true).in('role', ['admin', 'data_entry']).order('full_name') : { data: [] },
+    admin ? supabase.from('profiles').select('id, full_name, role').eq('active', true).in('role', ['super_admin', 'admin', 'data_entry']).order('full_name') : { data: [] },
   ]);
   if (!c) notFound();
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: UK_TZ }).format(new Date());
@@ -29,7 +29,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
   const canAct = admin || (me.role === 'data_entry' && (c.assigned_to === me.id || c.shared));
   const shortage = c.entity_type === 'shipment_items';
   const amazon = c.rule === 'raise_amazon_case';
-  const choices = (people ?? []).filter((p: any) => c.staff_ok || p.role === 'admin').map((p: any) => ({ id: p.id, name: p.full_name, role: p.role }));
+  const choices = (people ?? []).filter((p: any) => c.staff_ok || p.role === 'admin' || p.role === 'super_admin').map((p: any) => ({ id: p.id, name: p.full_name, role: p.role }));
 
   return (
     <div className="space-y-4">

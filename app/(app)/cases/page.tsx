@@ -24,7 +24,7 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
   if (f.overdue) q = q.eq('overdue', true);
   const [{ data: cases, error }, { data: rules }, { data: people }] = await Promise.all([
     q, supabase.from('case_rules').select('rule, label').order('label'),
-    admin ? supabase.from('profiles').select('id, full_name').eq('active', true).in('role', ['admin', 'data_entry']).order('full_name') : { data: [] },
+    admin ? supabase.from('profiles').select('id, full_name').eq('active', true).in('role', ['super_admin', 'admin', 'data_entry']).order('full_name') : { data: [] },
   ]);
 
   return (

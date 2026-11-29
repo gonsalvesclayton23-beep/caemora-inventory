@@ -5,11 +5,14 @@ import { friendlyError, type Result } from '@/lib/data';
 
 export async function updateUser(_: unknown, f: FormData): Promise<Result> {
   const supabase = await createClient();
-  const { error } = await supabase.from('profiles').update({
+  const { data, error } = await supabase.from('profiles').update({
     full_name: String(f.get('full_name') ?? '').trim(), role: String(f.get('role')), active: f.get('active') === 'on',
-  }).eq('id', String(f.get('id')));
+  }).eq('id', String(f.get('id'))).select('id');
   revalidatePath('/admin');
-  return error ? { error: friendlyError(error) } : { ok: true };
+  if (error) return { error: /super admin/.test(error.message) ? error.message : friendlyError(error) };
+  // ROLE-01 AC2: the database refuses anyone else without an error, so say so rather than look saved
+  if (!data?.length) return { error: 'Only the super admin can change logins.' };
+  return { ok: true };
 }
 
 export async function saveSettings(_: unknown, f: FormData): Promise<Result> {
@@ -32,13 +35,17 @@ export async function setFxRate(_: unknown, f: FormData): Promise<Result> {
   const raw = String(f.get('rate') ?? '').trim();
   if (raw === '') {
     // back to the rate worked out from that month's payments
-    await supabase.from('fx_rates').delete().eq('month', month);
+    const { data } = await supabase.from('fx_rates').delete().eq('month', month).eq('source', 'manual').select('month');
+    if (!data?.length) {
+      const { data: row } = await supabase.from('fx_rates').select('source').eq('month', month).maybeSingle();
+      if (row?.source === 'manual') return { error: 'Only the super admin can override the monthly rate.' };
+    }
     await supabase.rpc('recompute_fx_from_payments');
   } else {
     const rate = Number(raw);
     if (!(rate > 0)) return { error: 'Enter a rate such as 124.5' };
     const { error } = await supabase.from('fx_rates').upsert({ month, inr_per_gbp: rate, source: 'manual', updated_at: new Date().toISOString() });
-    if (error) return { error: friendlyError(error) };
+    if (error) return { error: /row-level security/i.test(error.message) ? 'Only the super admin can override the monthly rate.' : friendlyError(error) };
   }
   revalidatePath('/admin');
   return { ok: true };

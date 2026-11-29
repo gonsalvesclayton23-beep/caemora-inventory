@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { getProfile, isAdmin } from '@/lib/auth';
+import { getProfile, isAdmin, isSuperAdmin } from '@/lib/auth';
 import { referenceData } from '@/lib/data';
 import { createClient } from '@/lib/supabase/server';
 import { AcknowledgeForm, FxRow, SettingsForm, UserRow, VatRow } from './forms';
@@ -28,7 +28,7 @@ export default async function AdminPage() {
   ]);
   const { data: dispatchRow } = await supabase.from('settings').select('value').eq('key', 'dispatch_days').maybeSingle();
   const dispatchDays = String(dispatchRow?.value ?? '1,2,3,4,5,6').split(',').map(Number);
-  const casePeople = (users ?? []).filter((u: any) => u.active && (u.role === 'admin' || u.role === 'data_entry'))
+  const casePeople = (users ?? []).filter((u: any) => u.active && (u.role === 'super_admin' || u.role === 'admin' || u.role === 'data_entry'))
     .map((u: any) => ({ id: u.id, name: u.full_name || u.email, role: u.role }));
   const { data: vatHistory } = await supabase.from('v_company_vat_history')
     .select('id, changed_at, company_name, code, old_vat, new_vat, old_scheme, new_scheme, changed_by_name').order('changed_at', { ascending: false }).limit(20);
@@ -39,8 +39,10 @@ export default async function AdminPage() {
 
       <section className="card">
         <h2 className="font-medium">Users</h2>
-        <p className="text-sm text-slate-500">Invite people from Supabase (Authentication → Users → Invite). They appear here as inactive; set a role and tick Active. A Dispatch login can only enter the daily dispatch figure and see the dashboard.</p>
-        {(users ?? []).map((u) => <UserRow key={u.id} u={u} />)}
+        {isSuperAdmin(me)
+          ? <p className="text-sm text-slate-500">Invite people from Supabase (Authentication → Users → Invite). They appear here as inactive; set a role and tick Active. A Dispatch login can only enter the daily dispatch figure and see the dashboard. You are the only super admin; your own role can&apos;t be changed here.</p>
+          : <p className="text-sm text-slate-500">Who has which role. Only the super admin can activate logins or change roles.</p>}
+        {(users ?? []).map((u) => <UserRow key={u.id} u={u} canEdit={isSuperAdmin(me)} />)}
       </section>
 
       <section className="card">
@@ -97,8 +99,8 @@ export default async function AdminPage() {
 
       <section className="card">
         <h2 className="font-medium">₹ per £</h2>
-        <p className="mb-2 text-sm text-slate-500">Worked out from each month’s Wise payments. Type a rate to override a month; clear it to go back.</p>
-        {(fx ?? []).map((r: any) => <FxRow key={r.month} month={r.month} rate={Number(r.inr_per_gbp)} source={r.source} />)}
+        <p className="mb-2 text-sm text-slate-500">Worked out from each month’s Wise payments. {isSuperAdmin(me) ? 'Type a rate to override a month; clear it to go back.' : 'Only the super admin can override a month.'}</p>
+        {(fx ?? []).map((r: any) => <FxRow key={r.month} month={r.month} rate={Number(r.inr_per_gbp)} source={r.source} canEdit={isSuperAdmin(me)} />)}
       </section>
     </div>
   );

@@ -2,12 +2,11 @@ import Link from 'next/link';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { dispatchMayOpen } from '@/lib/dispatch';
-import { getProfile, canViewMoney, isAdmin } from '@/lib/auth';
+import { getProfile, canViewMoney, isAdmin, ROLE_LABEL } from '@/lib/auth';
 import { signOut } from '@/app/login/actions';
 import { APP_NAME, NAV } from '@/lib/nav';
 import { createClient } from '@/lib/supabase/server';
 
-const ROLE_LABEL = { admin: 'Admin', data_entry: 'Data entry', viewer: 'Viewer', dispatch: 'Dispatch' } as const;
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const me = await getProfile();

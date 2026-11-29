@@ -2,7 +2,8 @@ import { redirect } from 'next/navigation';
 import { cache } from 'react';
 import { createClient } from '@/lib/supabase/server';
 
-export type Role = 'admin' | 'data_entry' | 'viewer' | 'dispatch';
+import type { Role } from './roles';
+export { ROLE_LABEL, type Role } from './roles';
 export interface Profile { id: string; full_name: string; role: Role; active: boolean; email: string | null; error: string | null }
 
 /** The signed-in user's profile, or a redirect to /login. Cached per request. */
@@ -21,5 +22,8 @@ export const getProfile = cache(async (): Promise<Profile> => {
   };
 });
 
-export const canViewMoney = (p: Profile) => p.role === 'admin' || p.role === 'viewer';
-export const isAdmin = (p: Profile) => p.role === 'admin';
+export const canViewMoney = (p: Profile) => p.role === 'super_admin' || p.role === 'admin' || p.role === 'viewer';
+/** The super admin has every admin right (ROLE-01 AC1). */
+export const isAdmin = (p: Profile) => p.role === 'super_admin' || p.role === 'admin';
+/** ROLE-01: only the super admin changes logins and overrides the monthly ₹/£ rate. */
+export const isSuperAdmin = (p: Profile) => p.role === 'super_admin';

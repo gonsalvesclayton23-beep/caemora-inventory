@@ -19,8 +19,10 @@ update companies set default_vat_pct = 9 where code = 'CMR';
 select expect((select default_vat_pct from companies where code = 'CMR') = 7.5, 'Companies: viewer cannot change VAT');
 
 -- MRG-01 AC5 (change history): old value, new value, who and when
-select test_as('00000000-0000-0000-0000-00000000000a');
+reset role;   -- setup: names are changed by the super admin (ROLE-01), so set it directly
 update profiles set full_name = 'Clayton' where id = '00000000-0000-0000-0000-00000000000a';
+set role authenticated;
+select test_as('00000000-0000-0000-0000-00000000000a');
 select set_vat('CMR', 8, 'Flat Rate VAT');
 select expect((select default_vat_pct from companies where code = 'CMR') = 8, 'MRG-01 AC5: admin changes Caemora Ltd to 8%');
 select expect((select count(*) from v_company_vat_history
