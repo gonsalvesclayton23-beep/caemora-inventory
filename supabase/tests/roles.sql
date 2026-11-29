@@ -1,7 +1,7 @@
 -- ROLE-01: the super admin. Runs after speed.sql.
 reset role;
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000b5', 'boss@example.test'),
-                                          ('00000000-0000-0000-0000-0000000000b6', 'newlogin@example.test');
+                                          ('00000000-0000-0000-0000-0000000000b6', 'newlogin@example.test') on conflict (id) do nothing;   -- the super admin may exist from sales.sql
 update profiles set role = 'super_admin', active = true, full_name = 'Boss' where id = '00000000-0000-0000-0000-0000000000b5';
 create or replace function boss() returns uuid language sql as $$ select '00000000-0000-0000-0000-0000000000b5'::uuid $$;
 create or replace function newlogin() returns uuid language sql as $$ select '00000000-0000-0000-0000-0000000000b6'::uuid $$;

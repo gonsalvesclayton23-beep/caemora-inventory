@@ -6,7 +6,7 @@ export function validateOrders(v: string): string | null {
 }
 
 /** A Dispatch login can open only these pages (and nothing under other paths). */
-export const DISPATCH_ALLOWED_PATHS = ['/', '/dispatch', '/account'] as const;
+export const DISPATCH_ALLOWED_PATHS = ['/', '/dispatch', '/sales', '/account'] as const;   // SAL-01: Sales is for everyone
 export const dispatchMayOpen = (path: string) =>
   path === '/' || DISPATCH_ALLOWED_PATHS.some((p) => p !== '/' && (path === p || path.startsWith(`${p}/`)));
 

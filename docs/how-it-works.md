@@ -43,15 +43,17 @@ Lists always follow this order. Selling one product through several companies' a
 | Activate logins, change roles and names | ✓ | see only | | | |
 | Override the monthly ₹/£ rate | ✓ | see only | | | |
 | Admin page (settings, VAT, case rules, count and dispatch days) | ✓ | ✓ | | | |
+| Sales | enter | see | see | see | see |
 | Daily dispatch figure | edit | edit | edit | read | **edit; the only screen besides the Dashboard** |
 
-There is exactly **one super admin** (Clayton, ROLE-01): everything an admin can do, plus the only one who activates logins, changes any role or name, and overrides the monthly ₹/£ rate. The super admin can't be demoted or deactivated in the app (only directly in Supabase). New logins start **inactive**: the super admin sets the role and ticks Active. A **Dispatch** login (DSP-01) sees only the Dashboard and Daily dispatch; any other page sends it back to the Dashboard. All of these rules are enforced **in the database** (row-level security and triggers), so they hold whatever screen or script touches the data.
+There is exactly **one super admin** (Clayton, ROLE-01): everything an admin can do, plus the only one who activates logins, changes any role or name, and overrides the monthly ₹/£ rate. The super admin can't be demoted or deactivated in the app (only directly in Supabase). New logins start **inactive**: the super admin sets the role and ticks Active. A **Dispatch** login (DSP-01) sees only the Dashboard, Daily dispatch and Sales; any other page sends it back to the Dashboard. All of these rules are enforced **in the database** (row-level security and triggers), so they hold whatever screen or script touches the data.
 
 ## 4. The screens (menu order: Dashboard, Product margins, then the rest)
 
 | Screen | What it is for |
 |---|---|
 | **Dashboard** | A moving ticker of the four companies and the platforms we sell on (Caemora and YouDent logos, Goenche Ltd and ARC UK G Ltd names; then Amazon, eBay, Shopify, Etsy, OnBuy and TikTok: eBay/Shopify/Etsy/TikTok marks from Simple Icons (CC0), Amazon and OnBuy as names until logo files are supplied; pauses on hover, still if the device has motion turned off), today's £→₹ rate (with 30-day history and this month's Wise rate), then straight after it **sales for the last 12 months** for Caemora Ltd, ARC UK G Ltd, Youdent Ltd and Goenche Ltd (see §6a), this month's spend per company (₹ and £ apart), **India (₹) and China (£) charts** (DSH-06: one chart each with three bars a month: units ordered on the left scale, average price and courier per unit on the right scale; hover for the figures; monthly table underneath), open and critical flag counts, shipments in transit, and a **chart of merchant fulfilled orders and units dispatched**, with a period switch and totals (DSP-02/DSP-04, see §6d). (The "Balance owed to suppliers" and "Open flags by type" sections were removed on 27 Nov 2026: balances are on Reconciliation, flags on Flags.) |
+| **Sales** | Caemora Group and each company's monthly sales: period switch, comparisons, line chart, yearly totals; entered by the super admin (see §6a) |
 | **Purchases** | All purchase lines for a month, **grouped by shipment** (PUR-07): each shipment's header shows its ID, company, destination, status, products, units, ₹ and £ totals and what was received; its products are listed underneath. Lines not yet in a box are under "Not in a shipment yet". A switch shows the old plain list. Each invoice number shows 📎 to open its file, or **no file** (INV-F1). On a line, **Attach invoice** uploads the file. Filters: month, company, search. CSV export (one row per line). "+ New purchase" enters one invoice |
 | **Shipments** | Boxes in transit and received. On a box: destination, status, tracking, and per product **sent / received / defective / short**, who counted it and when, the count history, and the shortage follow-up |
 | **Products** | Product master and the agreed courier rate card (admin edits) |
@@ -64,7 +66,7 @@ There is exactly **one super admin** (Clayton, ROLE-01): everything an admin can
 | **Landed cost** | ₹ and £ per unit by product, company and month; per unit received (admin, viewer) |
 | **Product margins** | One line per product, compared across Amazon, eBay, Shopify, OnBuy and Etsy (see §10) |
 | **Audit log** | Who changed what and when, plus sign-ins (admin only, see §11) |
-| **Enter sales** (admin; link on the dashboard) | Type each company's monthly sales (see §6a) |
+| **Enter sales** (super admin; from the Sales tab) | Type each company's monthly sales (see §6a) |
 | **Admin** | Users and roles (super admin changes them; admins see them), company VAT, dispatch days, case rules, flag thresholds, monthly ₹/£ overrides, mark old flags as seen |
 
 ## 5. Purchases and shipments
@@ -84,11 +86,16 @@ There is exactly **one super admin** (Clayton, ROLE-01): everything an admin can
 - **Reconciliation** is per supplier × company × month: opening (previous closing) + purchases − credit notes − payments = closing balance due. Credit notes with no company count only in the overall supplier balance. Each payment records which company's account paid it.
 - **Settled months are locked.** The India team cannot change them. An admin can, with a reason, which raises a critical flag. Receiving (counts, status, tracking, notes, destination) stays open after settling. Prices, quantities bought and companies stay locked.
 
-## 6a. Sales (DSH-04)
+## 6a. Sales (DSH-04, SAL-01..SAL-03)
 
-- The app is not connected to Amazon or eBay yet, so **sales are typed in by an admin** on **Enter sales** (link on the dashboard): one figure per company per month, **in £ including VAT, across Amazon, eBay and every other platform** that company sells on. An empty box means "not entered".
-- The dashboard shows a tile for **Caemora Ltd, ARC UK G Ltd, Youdent Ltd and Goenche Ltd**: the total for the **current month and the 11 before it**, how many months are not entered yet, and a small bar per month (hover for the figure).
-- **Everyone** can see the tiles; only an admin can enter or change figures. Every change is in the Audit log.
+- The app is not connected to Amazon or eBay yet, so **sales are typed in by the super admin** (only) on **Sales → Enter sales**: one figure per company per month, **in £ including VAT, across Amazon, eBay and every other platform** that company sells on, for **all seven companies**: Caemora Ltd, ARC UK G Ltd, Youdent Ltd, Goenche Ltd, Goasales, Gentech and Al Store. The grid shows the last 24 months; an earlier calendar year can be picked above it. A box left empty means "not entered yet" (not £0). Every change is in the Audit log.
+- **Caemora Group** = all seven companies added together for each month (e.g. 7 × £1,000 = £7,000). It is **not** the same as Caemora Ltd, which is one of the seven. A month where some companies aren't entered shows the total so far, marked "5 of 7 entered", so it never looks complete when it isn't.
+- The **Sales** tab (everyone, Dispatch logins too):
+  - **Period switch:** Last month (previous calendar month), Last 3, 6 and 12 months (complete months, ending last month), This year (January to this month), Last year (January to December), All. The last choice is remembered on that device.
+  - **Caemora Group** on top, then a tile per company: the period's total, the change on the **period before** (the same number of months just before) and on the **same months last year**. Where those two would be the same (12 months, this year, last year) only last year is shown.
+  - **Line chart:** the Caemora Group line always (dark), the same months last year as a dashed Group line, and any companies ticked, each in its own fixed colour. A ringed dot marks a month where not every company is entered. "Show the figures" lists every month.
+  - **Yearly totals** (January to December) for the Group and each company; the current year is "so far".
+- The **Dashboard** shows a **Caemora Group** tile on top, then the four company tiles (Caemora Ltd, ARC UK G Ltd, Youdent Ltd, Goenche Ltd): the total for the **current month and the 11 before it**, how many months are not entered yet, and a small bar per month (hover for the figure).
 - Automatic sales from Amazon and eBay is for later; it would fill the same figures.
 
 ## 6c. Inventory at 2 Copperfield Crescent (INV-01..INV-06)
@@ -204,7 +211,7 @@ Every page should open within a second: its frame and a grey outline of the page
 2. Merge the pull request on GitHub. Vercel redeploys the site.
 3. `supabase/setup.sql` is the full database for a brand-new project only, never for the live one.
 
-Updates so far, in order: dashboard and invoices (22 Nov) → boxes (25 Nov) → daily FX (25 Nov) → companies and VAT (26 Nov) → margins (26 Nov) → margin platforms (26 Nov) → audit log (27 Nov) → cases and receiving (27 Nov) → company sales (27 Nov) → dashboard India/China charts (28 Nov) → margin fees (28 Nov) → no duplicate products (28 Nov) → CAE product IDs (28 Nov) → losses (28 Nov) → inventory (29 Nov) → dispatch and purchase checks (29 Nov) → speed (29 Nov) → super admin, part 1 then part 2 as separate queries (29 Nov) → dispatch units (29 Nov).
+Updates so far, in order: dashboard and invoices (22 Nov) → boxes (25 Nov) → daily FX (25 Nov) → companies and VAT (26 Nov) → margins (26 Nov) → margin platforms (26 Nov) → audit log (27 Nov) → cases and receiving (27 Nov) → company sales (27 Nov) → dashboard India/China charts (28 Nov) → margin fees (28 Nov) → no duplicate products (28 Nov) → CAE product IDs (28 Nov) → losses (28 Nov) → inventory (29 Nov) → dispatch and purchase checks (29 Nov) → speed (29 Nov) → super admin, part 1 then part 2 as separate queries (29 Nov) → dispatch units (29 Nov) → sales tab (29 Nov).
 
 ## 14. Decisions log
 
@@ -229,6 +236,7 @@ Updates so far, in order: dashboard and invoices (22 Nov) → boxes (25 Nov) →
 | 29 Nov 2026 | NFR-07: pages open within 1 second. App server moved to London (lhr1) next to the database; one login check per page (the Dispatch-only check moved from the middleware into the app layout); company / supplier / month lists read once per page; the Dashboard reads everything at once; the daily checks run once a day (daily job or first page opened) instead of on every Dashboard open; a grey outline of the page shows while it loads |
 | 29 Nov 2026 | ROLE-01: a super admin above admin, exactly one (Clayton). Only the super admin activates logins, changes any role or name and overrides the monthly ₹/£ rate; admins keep everything else and see users and rates read-only. The super admin can't be demoted or deactivated from the app; a direct fix in Supabase still can if ever needed. The live update is in two parts because Supabase can't use a new role in the same run that adds it |
 | 29 Nov 2026 | DSP-04: units dispatched recorded with orders every day (required; never fewer than orders). Chart shows orders and units as two lines with a period switch (30 days, previous calendar month, 3, 6, 12 months; weekly points for 6 and 12 months) and totals compared with the period before. "MFN" renamed "Merchant fulfilled orders" on every screen. Older days without units are kept as they are |
+| 29 Nov 2026 | SAL-01..03: a Sales tab for everyone (Dispatch logins too). Sales entered by the super admin only (was any admin, DSH-04), for all seven companies. Caemora Group = all seven together, separate from Caemora Ltd, shown on top (tab and dashboard). Periods: last month, 3/6/12 complete months, this year, last year, all; compared with the period before and the same months last year (dashed Group line); companies added to the chart by ticking; yearly totals by calendar year. Entry grid: last 24 months, or an earlier year |
 | 28 Nov 2026 | LOS-01..04: Losses tab. Four types (the two "damaged return" items are one type); net loss = landed cost + refund − recovered, in £; admins and India team record, viewers read, admin deletes; recordable in settled months; a lost box offers "Record as loss" (by button, never automatic) |
 | 28 Nov 2026 | DSH-07: platform logos added to the dashboard ticker after the companies; Amazon and OnBuy shown as names (their logos aren't in the free icon set; Clayton can supply files) |
 | 28 Nov 2026 | MRG-22 AC5: the calculator display turns red for any loss (negative profit or ROI), not only below the ROI target |

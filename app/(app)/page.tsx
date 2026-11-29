@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { canViewMoney, getProfile, isAdmin } from '@/lib/auth';
+import { canViewMoney, getProfile, isAdmin, isSuperAdmin } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { byCompanyOrder, referenceData } from '@/lib/data';
 import { money, monthLabel } from '@/lib/format';
@@ -13,7 +13,7 @@ import { UK_TZ } from '@/lib/tz';
 import { CompanyTicker } from '@/components/CompanyTicker';
 import { DispatchPanel } from '@/components/DispatchPanel';
 import { periodRange } from '@/lib/dispatch';
-import { last12Months, SALES_COMPANIES, salesTiles } from '@/lib/sales';
+import { GROUP_COMPANIES, GROUP_NAME, groupMonth, last12Months, salesTiles } from '@/lib/sales';
 import { SalesBars } from '@/components/SalesBars';
 
 export const dynamic = 'force-dynamic';
@@ -58,7 +58,7 @@ export default async function Dashboard() {
     supabase.from('daily_dispatch').select('day, orders, units, note').gte('day', periodRange('12m', today).prevFrom).order('day').limit(1000),
     // DSH-04: each company's sales, last 12 months (typed in by an admin for now)
     supabase.from('company_sales').select('company_code, month, amount_gbp')
-      .in('company_code', [...SALES_COMPANIES]).gte('month', months12[0]).lte('month', months12[11]),
+      .in('company_code', [...GROUP_COMPANIES]).gte('month', months12[0]).lte('month', months12[11]),
   ]);
 
   const months = ((monthly ?? []) as { month: string; units: number; spend_inr: number; spend_gbp: number; missing_currency: number }[])
@@ -85,6 +85,10 @@ export default async function Dashboard() {
 
   const originData = Object.fromEntries(ORIGINS.map((o) => [o.code, originSeries((originRows ?? []) as any[], o.code, today)]));
   const salesTilesData = salesTiles((salesRows ?? []) as any[], companies, today);
+  // SAL-02: Caemora Group (all seven companies) above the company tiles
+  const groupMonths = months12.map((m) => groupMonth((salesRows ?? []) as any[], m));
+  const groupTotal = groupMonths.reduce((t, g) => t + (g.total ?? 0), 0);
+  const groupMissing = groupMonths.filter((g) => !g.complete).length;
 
   return (
     <div className="space-y-6">
@@ -109,8 +113,15 @@ export default async function Dashboard() {
           <h2 className="font-medium">Sales, last 12 months</h2>
           <span className="text-xs text-slate-500">
             £, including VAT, all platforms · {monthLabel(months12[0])} to {monthLabel(months12[11])}
-            {isAdmin(me) && <> · <Link href="/sales" className="text-indigo-600 hover:underline dark:text-indigo-400">Enter sales</Link></>}
+            {' · '}<Link href="/sales" className="text-indigo-600 hover:underline dark:text-indigo-400">Open Sales</Link>
+            {isSuperAdmin(me) && <> · <Link href="/sales/enter" className="text-indigo-600 hover:underline dark:text-indigo-400">Enter sales</Link></>}
           </span>
+        </div>
+        <div className="rounded-lg border-2 border-slate-800 p-3 dark:border-slate-200">
+          <div className="text-sm font-medium">{GROUP_NAME} <span className="font-normal text-slate-500">· all seven companies</span></div>
+          <div className="text-3xl font-semibold tabular-nums">{money(groupTotal, 'GBP', 0)}</div>
+          <div className={`text-xs ${groupMissing ? 'text-amber-600' : 'text-slate-500'}`}>{groupMissing === 0 ? 'Every company entered for all 12 months' : `${groupMissing} month${groupMissing === 1 ? '' : 's'} with companies not entered`}</div>
+          <SalesBars name={GROUP_NAME} months={groupMonths.map((g) => ({ month: g.month, amount: g.total }))} />
         </div>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {salesTilesData.map((t) => (

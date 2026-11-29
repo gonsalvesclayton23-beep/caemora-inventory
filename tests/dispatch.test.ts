@@ -17,7 +17,8 @@ test('DSP-01 AC2: orders are a whole number, 0 or more', () => {
   assert.equal(validateOrders('143'), null);
 });
 test('DSP-01 AC3: a Dispatch login can only open the dashboard, Daily dispatch and their account', () => {
-  assert.deepEqual(DISPATCH_ALLOWED_PATHS, ['/', '/dispatch', '/account']);
+  // SAL-01: the Sales tab is for everyone, Dispatch logins included
+  assert.deepEqual(DISPATCH_ALLOWED_PATHS, ['/', '/dispatch', '/sales', '/account']);
   assert.equal(dispatchMayOpen('/'), true);
   assert.equal(dispatchMayOpen('/dispatch'), true);
   assert.equal(dispatchMayOpen('/account'), true);

@@ -1,7 +1,7 @@
 'use client';
 import { useActionState } from 'react';
 import type { Result } from '@/lib/data';
-import { saveSales } from './actions';
+import { saveSales } from '../actions';
 
 const monthName = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
