@@ -13,7 +13,7 @@ export const metadata = { title: 'Daily dispatch' };
 export default async function DispatchPage() {
   const me = await getProfile();
   const supabase = await createClient();
-  await supabase.rpc('refresh_daily_checks', {});
+  await supabase.rpc('refresh_daily_checks_if_due', {});
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: UK_TZ }).format(new Date());
   const { data } = await supabase.from('v_daily_dispatch').select('*').order('day', { ascending: false }).limit(60);
   const rows = (data ?? []) as any[];

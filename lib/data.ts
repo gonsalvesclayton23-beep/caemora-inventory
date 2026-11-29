@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { createClient } from '@/lib/supabase/server';
 
 /** What a form's server action returns. */
@@ -5,8 +6,8 @@ export interface Result { ok?: boolean; error?: string | null; status?: string }
 
 export interface Option { value: string; label: string }
 
-/** Reference lists used by most forms and filters. */
-export async function referenceData() {
+/** Reference lists used by most forms and filters. NFR-07: read once per page open, however many parts of the page ask. */
+export const referenceData = cache(async () => {
   const supabase = await createClient();
   const [companies, vendors, periods] = await Promise.all([
     supabase.from('companies').select('code, name, default_vat_pct, vat_scheme').eq('active', true).order('sort_order').order('code'),
@@ -18,7 +19,7 @@ export async function referenceData() {
     vendors: (vendors.data ?? []) as { id: number; name: string; default_currency: 'INR' | 'GBP'; kind: string }[],
     periods: (periods.data ?? []) as { month: string; status: 'open' | 'settled' }[],
   };
-}
+});
 
 export const firstOfMonth = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
 

@@ -1,4 +1,7 @@
 import Link from 'next/link';
+import { headers } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { dispatchMayOpen } from '@/lib/dispatch';
 import { getProfile, canViewMoney, isAdmin } from '@/lib/auth';
 import { signOut } from '@/app/login/actions';
 import { APP_NAME, NAV } from '@/lib/nav';
@@ -22,6 +25,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     );
   }
 
+  // DSP-01: a Dispatch login can only open the dashboard, Daily dispatch and their account (the database also refuses them anything else)
+  if (me.role === 'dispatch' && !dispatchMayOpen((await headers()).get('x-pathname') ?? '/')) redirect('/');
   // a Dispatch login sees only the dashboard and Daily dispatch (DSP-01)
   const nav = me.role === 'dispatch' ? NAV.filter((n) => n.href === '/' || n.who === 'dispatch')
     : NAV.filter((n) => n.who === 'all' || (n.who === 'dispatch' ? me.role !== 'viewer' : n.who === 'money' ? canViewMoney(me) : isAdmin(me)));

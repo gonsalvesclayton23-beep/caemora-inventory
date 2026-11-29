@@ -19,41 +19,60 @@ import { SalesBars } from '@/components/SalesBars';
 export const dynamic = 'force-dynamic';
 
 export default async function Dashboard() {
-  const me = await getProfile();
   const supabase = await createClient();
-  const { companies } = await referenceData();
-  const companyOrder = byCompanyOrder(companies);
-
   // DSH-01/02: the current month is the UK month; all monthly figures come from dashboard_monthly()
   const month = monthStart(new Date());
-  await supabase.rpc('refresh_daily_checks', {});   // INV-04, DSP-03, not-in-shipment: never wait on the daily job
-  const [{ data: flags }, { count: inTransit }, { data: latest }, { data: monthly }] = await Promise.all([
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: UK_TZ }).format(new Date());
+  const months12 = last12Months(today);
+
+  // NFR-07: two rounds of reading at most. First who is signed in, the reference lists and the daily checks
+  // (INV-04, DSP-03, not-in-shipment; run by the first page opened each day, so later opens don't wait on them)
+  const [me, { companies }] = await Promise.all([
+    getProfile(), referenceData(), supabase.rpc('refresh_daily_checks_if_due', {}),
+  ]);
+  const companyOrder = byCompanyOrder(companies);
+
+  // ...then everything on the dashboard at the same time
+  const [
+    { data: flags }, { count: inTransit }, { data: latest }, { data: monthly },
+    { data: dailyRows }, { data: wiseRow }, { data: monthLines }, { data: owedRows },
+    { data: originRows }, { data: dispatchRows }, { data: salesRows },
+  ] = await Promise.all([
     supabase.from('flags').select('rule, severity').eq('status', 'open').limit(10000),
     supabase.from('shipments').select('id', { count: 'exact', head: true }).eq('status', 'in_transit'),
     supabase.from('periods').select('month, status').eq('month', month).maybeSingle(),
     supabase.rpc('dashboard_monthly', { p_months: 12, p_end: month }),
+    // UI-04: today's ECB rate (or the last published), this month's Wise rate (decision: current month only), 30 days of history
+    supabase.from('daily_fx_rates').select('rate_date, inr_per_gbp, fetched_at').order('rate_date', { ascending: false }).limit(40),
+    supabase.from('fx_rates').select('inr_per_gbp').eq('month', month).maybeSingle(),
+    supabase.from('v_purchase_lines').select('company_code, line_total_inr, line_total_gbp, qty').eq('period_month', month).limit(5000),
+    // what each company owes Peace (its latest month with activity)
+    canViewMoney(me)
+      ? supabase.from('v_reconciliation').select('company_code, closing_balance, period_month')
+        .eq('vendor_name', 'Peace Enterprises').eq('currency', 'INR').not('company_code', 'is', null)
+        .order('period_month', { ascending: false }).limit(2000)
+      : Promise.resolve({ data: [] as any[] }),
+    // DSH-06: units, goods and courier per month for India (₹) and China (£)
+    supabase.rpc('dashboard_by_origin', { p_months: 12, p_end: month }),
+    // DSP-02: MFN orders dispatched per day, last 30 days
+    supabase.from('daily_dispatch').select('day, orders, note').gte('day', new Date(Date.parse(today) - 31 * 86400000).toISOString().slice(0, 10)),
+    // DSH-04: each company's sales, last 12 months (typed in by an admin for now)
+    supabase.from('company_sales').select('company_code, month, amount_gbp')
+      .in('company_code', [...SALES_COMPANIES]).gte('month', months12[0]).lte('month', months12[11]),
   ]);
+
   const months = ((monthly ?? []) as { month: string; units: number; spend_inr: number; spend_gbp: number; missing_currency: number }[])
     .map((m) => ({ month: m.month, units: Number(m.units), inr: Number(m.spend_inr), gbp: Number(m.spend_gbp), missing: Number(m.missing_currency) }));
   const thisMonth = months.at(-1);
   const lastMonth = months.at(-2);
   const missingCurrency = months.reduce((s, m) => s + m.missing, 0);
 
-  // UI-04: today's ECB rate (or the last published), this month's Wise rate (decision: current month only), 30 days of history
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: UK_TZ }).format(new Date());
-  const [{ data: dailyRows }, { data: wiseRow }] = await Promise.all([
-    supabase.from('daily_fx_rates').select('rate_date, inr_per_gbp, fetched_at').order('rate_date', { ascending: false }).limit(40),
-    supabase.from('fx_rates').select('inr_per_gbp').eq('month', month).maybeSingle(),
-  ]);
   const daily = (dailyRows ?? []).map((r) => ({ date: r.rate_date as string, inrPerGbp: Number(r.inr_per_gbp), fetched: r.fetched_at as string }));
   const latestFx = latestRate(daily, today);
   const fetched = daily.find((d) => d.date === latestFx?.date)?.fetched;
 
-
   const critical = (flags ?? []).filter((f) => f.severity === 'critical').length;
 
-  const { data: monthLines } = await supabase.from('v_purchase_lines')
-    .select('company_code, line_total_inr, line_total_gbp, qty').eq('period_month', month).limit(5000);
   const byCompany = new Map<string, { inr: number; gbp: number; qty: number }>();
   for (const l of monthLines ?? []) {
     const c = byCompany.get(l.company_code) ?? { inr: 0, gbp: 0, qty: 0 };
@@ -61,27 +80,10 @@ export default async function Dashboard() {
     byCompany.set(l.company_code, c);
   }
 
-  // what each company owes Peace (its latest month with activity)
   const companyOwed = new Map<string, number>();
-  if (canViewMoney(me)) {
-    const { data } = await supabase.from('v_reconciliation')
-      .select('company_code, closing_balance, period_month')
-      .eq('vendor_name', 'Peace Enterprises').eq('currency', 'INR').not('company_code', 'is', null)
-      .order('period_month', { ascending: false }).limit(2000);
-    for (const r of data ?? []) if (!companyOwed.has(r.company_code)) companyOwed.set(r.company_code, Number(r.closing_balance));
-  }
+  for (const r of owedRows ?? []) if (!companyOwed.has(r.company_code)) companyOwed.set(r.company_code, Number(r.closing_balance));
 
-  // DSH-06: units, goods and courier per month for India (₹) and China (£)
-  const { data: originRows } = await supabase.rpc('dashboard_by_origin', { p_months: 12, p_end: month });
   const originData = Object.fromEntries(ORIGINS.map((o) => [o.code, originSeries((originRows ?? []) as any[], o.code, today)]));
-
-  // DSP-02: MFN orders dispatched per day, last 30 days
-  const { data: dispatchRows } = await supabase.from('daily_dispatch').select('day, orders, note').gte('day', new Date(Date.parse(today) - 31 * 86400000).toISOString().slice(0, 10));
-
-  // DSH-04: each company's sales, last 12 months (typed in by an admin for now)
-  const months12 = last12Months(today);
-  const { data: salesRows } = await supabase.from('company_sales').select('company_code, month, amount_gbp')
-    .in('company_code', [...SALES_COMPANIES]).gte('month', months12[0]).lte('month', months12[11]);
   const salesTilesData = salesTiles((salesRows ?? []) as any[], companies, today);
 
   return (
