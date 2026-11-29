@@ -82,7 +82,7 @@ export default async function AdminPage() {
 
       <section className="card space-y-3">
         <h2 className="font-medium">Daily dispatch</h2>
-        <p className="text-sm text-slate-500">The days the dispatch team enters the day&apos;s MFN orders. If a ticked day isn&apos;t entered, a &quot;Daily dispatch not entered&quot; flag is raised the next day.</p>
+        <p className="text-sm text-slate-500">The days the dispatch team enters the day&apos;s merchant fulfilled orders and units. If a ticked day isn&apos;t entered, a &quot;Daily dispatch not entered&quot; flag is raised the next day.</p>
         <DispatchDaysForm days={dispatchDays} />
       </section>
 

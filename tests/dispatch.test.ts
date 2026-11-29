@@ -30,9 +30,11 @@ test('DSP-02 AC1/AC2: the dashboard line: last 30 days, one total per day; a day
   assert.equal(s.length, 30);
   assert.equal(s[0].day, '2026-10-31');
   assert.deepEqual(s.slice(-3), [
-    { day: '2026-11-27', orders: 140, note: null }, { day: '2026-11-28', orders: 0, note: 'Saturday, no labels' }, { day: '2026-11-29', orders: null, note: null },
+    { day: '2026-11-27', orders: 140, units: null, note: null }, { day: '2026-11-28', orders: 0, units: null, note: 'Saturday, no labels' }, { day: '2026-11-29', orders: null, units: null, note: null },
   ]);
-  assert.match(readFileSync('app/(app)/page.tsx', 'utf8'), /<DispatchChart/);
+  // DSP-04: the chart now sits inside the panel with the period switch
+  assert.match(readFileSync('app/(app)/page.tsx', 'utf8'), /<DispatchPanel/);
+  assert.match(readFileSync('components/DispatchPanel.tsx', 'utf8'), /<DispatchChart/);
 });
 
 // DSP-03 ---------------------------------------------------------------------------------------

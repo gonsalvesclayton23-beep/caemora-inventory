@@ -11,8 +11,8 @@ import { FxCard } from '@/components/FxCard';
 import { latestRate, last30Days } from '@/lib/fx';
 import { UK_TZ } from '@/lib/tz';
 import { CompanyTicker } from '@/components/CompanyTicker';
-import { DispatchChart } from '@/components/DispatchChart';
-import { dispatchSeries } from '@/lib/dispatch';
+import { DispatchPanel } from '@/components/DispatchPanel';
+import { periodRange } from '@/lib/dispatch';
 import { last12Months, SALES_COMPANIES, salesTiles } from '@/lib/sales';
 import { SalesBars } from '@/components/SalesBars';
 
@@ -54,8 +54,8 @@ export default async function Dashboard() {
       : Promise.resolve({ data: [] as any[] }),
     // DSH-06: units, goods and courier per month for India (₹) and China (£)
     supabase.rpc('dashboard_by_origin', { p_months: 12, p_end: month }),
-    // DSP-02: MFN orders dispatched per day, last 30 days
-    supabase.from('daily_dispatch').select('day, orders, note').gte('day', new Date(Date.parse(today) - 31 * 86400000).toISOString().slice(0, 10)),
+    // DSP-02/DSP-04: merchant fulfilled orders and units per day; up to 12 months and the 12 before, for the period switch
+    supabase.from('daily_dispatch').select('day, orders, units, note').gte('day', periodRange('12m', today).prevFrom).order('day').limit(1000),
     // DSH-04: each company's sales, last 12 months (typed in by an admin for now)
     supabase.from('company_sales').select('company_code, month, amount_gbp')
       .in('company_code', [...SALES_COMPANIES]).gte('month', months12[0]).lte('month', months12[11]),
@@ -124,13 +124,13 @@ export default async function Dashboard() {
         </div>
       </section>
 
-      {/* DSP-02: daily MFN orders dispatched */}
+      {/* DSP-02/DSP-04: merchant fulfilled orders and units dispatched */}
       <section className="card">
         <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-medium">MFN orders dispatched, last 30 days</h2>
+          <h2 className="font-medium">Merchant fulfilled orders dispatched</h2>
           {me.role !== 'viewer' && <Link href="/dispatch" className="text-sm text-indigo-600 hover:underline dark:text-indigo-400">Enter today&apos;s dispatch</Link>}
         </div>
-        <DispatchChart data={dispatchSeries((dispatchRows ?? []) as any[], today)} />
+        <DispatchPanel rows={(dispatchRows ?? []) as any[]} today={today} />
       </section>
 
       {/* DSH-02: spend by currency, never added together or converted */}
