@@ -74,7 +74,7 @@ No software to install: everything is pasted into the Supabase and Vercel websit
 3. **Turn off public sign-up**: *Authentication → Sign In / Providers → Email*: untick "Allow new users to sign up". Logins are created by you.
 4. **Your login**: *Authentication → Users → Add user → Create new user*, tick "Auto confirm". Then in SQL Editor:
    ```sql
-   update profiles set role = 'admin', active = true, full_name = 'Your Name'
+   update profiles set role = 'super_admin', active = true, full_name = 'Your Name'
     where email = 'you@example.com';
    ```
 5. **Import the spreadsheet**: paste `import-output/import.sql` (made by `npm run import:sql`) into a new SQL Editor query and Run.

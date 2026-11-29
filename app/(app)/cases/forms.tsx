@@ -40,7 +40,7 @@ export function ReassignForm({ id, people, current }: { id: number; people: Pers
       <input type="hidden" name="id" value={id} />
       <div className="grid gap-2 sm:grid-cols-[14rem_1fr]">
         <select name="to" defaultValue={current ?? ''} className="input" aria-label="Assign to">
-          {people.map((p) => <option key={p.id} value={p.id}>{p.name}{p.role === 'admin' ? ' (admin)' : ''}</option>)}
+          {people.map((p) => <option key={p.id} value={p.id}>{p.name}{p.role === 'admin' || p.role === 'super_admin' ? ' (admin)' : ''}</option>)}
         </select>
         <input name="note" placeholder="Note, e.g. Raj has the invoice" className="input" />
       </div>
@@ -99,7 +99,7 @@ export function CaseRulesForm({ rules, people, dueDays }: {
                     {r.staff_ok && <option value="everyone">Everyone (every admin and India team member)</option>}
                     {r.staff_ok && <option value="entered_by">The person who entered it</option>}
                     <option value="admin">The admin</option>
-                    {people.filter((p) => r.staff_ok || p.role === 'admin').map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    {people.filter((p) => r.staff_ok || p.role === 'admin' || p.role === 'super_admin').map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                   </select>
                 </td>
               </tr>

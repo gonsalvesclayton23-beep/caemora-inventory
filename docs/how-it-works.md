@@ -31,19 +31,21 @@ Lists always follow this order. Selling one product through several companies' a
 
 ## 3. Who can do what
 
-| | Admin (UK) | India team (data entry) | Viewer (e.g. accountant) | Dispatch team |
-|---|:-:|:-:|:-:|:-:|
-| Purchases, shipments, products | edit | edit (open months only) | read | |
-| Received / defective counts | edit, any time | edit, any time (settled months too) | read | |
-| Payments, credit notes, reconciliation | edit | **hidden** | read | |
-| Settle / reopen a month | ✓ | | | |
-| Product margins and their fees | edit | read | read | |
-| Cases | all; reassign; set the rules | **only their own, never payment cases** | read all | |
-| Audit log | ✓ | | | |
-| Admin (users, settings, case rules) | ✓ | | | |
-| Daily dispatch figure | edit | edit | read | **edit; the only screen besides the Dashboard** |
+| | Super admin (Clayton) | Admin (UK) | India team (data entry) | Viewer (e.g. accountant) | Dispatch team |
+|---|:-:|:-:|:-:|:-:|:-:|
+| Purchases, shipments, products | edit | edit | edit (open months only) | read | |
+| Received / defective counts | edit, any time | edit, any time | edit, any time (settled months too) | read | |
+| Payments, credit notes, reconciliation | edit | edit | **hidden** | read | |
+| Settle / reopen a month | ✓ | ✓ | | | |
+| Product margins and their fees | edit | edit | read | read | |
+| Cases | all; reassign; set the rules | all; reassign; set the rules | **only their own, never payment cases** | read all | |
+| Audit log | ✓ | ✓ | | | |
+| Activate logins, change roles and names | ✓ | see only | | | |
+| Override the monthly ₹/£ rate | ✓ | see only | | | |
+| Admin page (settings, VAT, case rules, count and dispatch days) | ✓ | ✓ | | | |
+| Daily dispatch figure | edit | edit | edit | read | **edit; the only screen besides the Dashboard** |
 
-New logins start **inactive**: an admin sets the role and ticks Active. A **Dispatch** login (DSP-01) sees only the Dashboard and Daily dispatch; any other page sends it back to the Dashboard. All of these rules are enforced **in the database** (row-level security and triggers), so they hold whatever screen or script touches the data.
+There is exactly **one super admin** (Clayton, ROLE-01): everything an admin can do, plus the only one who activates logins, changes any role or name, and overrides the monthly ₹/£ rate. The super admin can't be demoted or deactivated in the app (only directly in Supabase). New logins start **inactive**: the super admin sets the role and ticks Active. A **Dispatch** login (DSP-01) sees only the Dashboard and Daily dispatch; any other page sends it back to the Dashboard. All of these rules are enforced **in the database** (row-level security and triggers), so they hold whatever screen or script touches the data.
 
 ## 4. The screens (menu order: Dashboard, Product margins, then the rest)
 
@@ -63,7 +65,7 @@ New logins start **inactive**: an admin sets the role and ticks Active. A **Disp
 | **Product margins** | One line per product, compared across Amazon, eBay, Shopify, OnBuy and Etsy (see §10) |
 | **Audit log** | Who changed what and when, plus sign-ins (admin only, see §11) |
 | **Enter sales** (admin; link on the dashboard) | Type each company's monthly sales (see §6a) |
-| **Admin** | Users and roles, company VAT, dispatch days, case rules, flag thresholds, monthly ₹/£ overrides, mark old flags as seen |
+| **Admin** | Users and roles (super admin changes them; admins see them), company VAT, dispatch days, case rules, flag thresholds, monthly ₹/£ overrides, mark old flags as seen |
 
 ## 5. Purchases and shipments
 
@@ -201,7 +203,7 @@ Every page should open within a second: its frame and a grey outline of the page
 2. Merge the pull request on GitHub. Vercel redeploys the site.
 3. `supabase/setup.sql` is the full database for a brand-new project only, never for the live one.
 
-Updates so far, in order: dashboard and invoices (22 Nov) → boxes (25 Nov) → daily FX (25 Nov) → companies and VAT (26 Nov) → margins (26 Nov) → margin platforms (26 Nov) → audit log (27 Nov) → cases and receiving (27 Nov) → company sales (27 Nov) → dashboard India/China charts (28 Nov) → margin fees (28 Nov) → no duplicate products (28 Nov) → CAE product IDs (28 Nov) → losses (28 Nov) → inventory (29 Nov) → dispatch and purchase checks (29 Nov) → speed (29 Nov).
+Updates so far, in order: dashboard and invoices (22 Nov) → boxes (25 Nov) → daily FX (25 Nov) → companies and VAT (26 Nov) → margins (26 Nov) → margin platforms (26 Nov) → audit log (27 Nov) → cases and receiving (27 Nov) → company sales (27 Nov) → dashboard India/China charts (28 Nov) → margin fees (28 Nov) → no duplicate products (28 Nov) → CAE product IDs (28 Nov) → losses (28 Nov) → inventory (29 Nov) → dispatch and purchase checks (29 Nov) → speed (29 Nov) → super admin, part 1 then part 2 as separate queries (29 Nov).
 
 ## 14. Decisions log
 
@@ -224,6 +226,7 @@ Updates so far, in order: dashboard and invoices (22 Nov) → boxes (25 Nov) →
 | 29 Nov 2026 | DSP-01..03: a daily MFN dispatch figure, one total for all accounts and platforms, entered by a new **Dispatch** login (Dashboard and Daily dispatch only); line chart of the last 30 days on the dashboard, gaps for days not entered; dispatch days Monday to Saturday (editable); a missed day is flagged the next day, no case to begin with |
 | 29 Nov 2026 | INV-F1: the Invoices tab is removed; invoice files are opened and attached from Purchases. "No invoice attached" is flagged for stock lines entered from 29 Nov 2026 only (older lines are not flagged) and creates a case for whoever entered the line. Shipments are linked to purchases: a stock line entered from 29 Nov 2026 and not fully boxed 14 days after its invoice date is flagged "Not in a shipment" (no case to begin with). /invoices now opens Purchases |
 | 29 Nov 2026 | NFR-07: pages open within 1 second. App server moved to London (lhr1) next to the database; one login check per page (the Dispatch-only check moved from the middleware into the app layout); company / supplier / month lists read once per page; the Dashboard reads everything at once; the daily checks run once a day (daily job or first page opened) instead of on every Dashboard open; a grey outline of the page shows while it loads |
+| 29 Nov 2026 | ROLE-01: a super admin above admin, exactly one (Clayton). Only the super admin activates logins, changes any role or name and overrides the monthly ₹/£ rate; admins keep everything else and see users and rates read-only. The super admin can't be demoted or deactivated from the app; a direct fix in Supabase still can if ever needed. The live update is in two parts because Supabase can't use a new role in the same run that adds it |
 | 28 Nov 2026 | LOS-01..04: Losses tab. Four types (the two "damaged return" items are one type); net loss = landed cost + refund − recovered, in £; admins and India team record, viewers read, admin deletes; recordable in settled months; a lost box offers "Record as loss" (by button, never automatic) |
 | 28 Nov 2026 | DSH-07: platform logos added to the dashboard ticker after the companies; Amazon and OnBuy shown as names (their logos aren't in the free icon set; Clayton can supply files) |
 | 28 Nov 2026 | MRG-22 AC5: the calculator display turns red for any loss (negative profit or ROI), not only below the ROI target |

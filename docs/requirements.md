@@ -114,7 +114,8 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | REC-07 | Track money owed back to personal accounts (Clayton, Alroy) | Admin | Proposed |
 | FLG-01 | Automatic flags on purchases, shipments, payments | All | Built |
 | FLG-02 | Flags inbox; acknowledge, resolve, clear old ones | Admin | Built |
-| ACC-01 | Logins, roles and activation | Admin | Changed |
+| ACC-01 | Logins, roles and activation | Super admin (ROLE-01) | Changed |
+| ROLE-01 | Super admin above admin: the only one who activates logins, changes roles and overrides the monthly ₹/£ rate; exactly one (Clayton) | Super admin | Built |
 | ACC-02 | Change my password | All | Built |
 | ACC-03 | Audit trail of every change, by user | Admin, Viewer | Agreed |
 | ACC-04 | Login history for each user | Admin | Agreed |
@@ -626,6 +627,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 22 Nov 2026 | Jan–Oct 2026 are ready to settle (REC-04) |
 | 25 Nov 2026 | Daily FX rate shown on the dashboard for information only; costs and balances keep the monthly Wise rate (UI-04) |
 | 25 Nov 2026 | Speed targets set: pages under 2 seconds, actions under 1 second (NFR-07, NFR-09) |
+| 29 Nov 2026 | ROLE-01: a super admin (Clayton, the only one) above admin. Only the super admin activates logins, changes any role or name, and overrides the monthly ₹/£ rate; admins keep everything else and see the users and rates read-only (changes ACC-01) |
 | 29 Nov 2026 | NFR-07 tightened: pages open within 1 second. The app's server moved to London next to the database; the dashboard reads everything at once; the daily checks run once a day instead of on every open |
 | 25 Nov 2026 | Daily rate (UI-04) converts purchases invoiced from 25 Nov 2026, at the ECB rate of the invoice date (last published on weekends), saved on each purchase; earlier purchases keep the monthly Wise rate (LC-03). The dashboard compares it with the current month's Wise rate only |
 | 25 Nov 2026 | PUR-06: receipts per box for split lines; UK/FBM boxes may mix companies; "30 of 50 shipped"; box contents change only while In transit |
