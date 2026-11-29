@@ -19,6 +19,6 @@ export async function recordInvoiceFile(f: InvoiceFileInput): Promise<Result> {
     await supabase.storage.from('invoices').remove([f.path]);
     return { error: friendlyError(error) };
   }
-  revalidatePath('/invoices');
+  revalidatePath('/purchases', 'layout');
   return { ok: true };
 }

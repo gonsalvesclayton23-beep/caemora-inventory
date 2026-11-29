@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import { cache } from 'react';
 import { createClient } from '@/lib/supabase/server';
 
-export type Role = 'admin' | 'data_entry' | 'viewer';
+export type Role = 'admin' | 'data_entry' | 'viewer' | 'dispatch';
 export interface Profile { id: string; full_name: string; role: Role; active: boolean; email: string | null; error: string | null }
 
 /** The signed-in user's profile, or a redirect to /login. Cached per request. */

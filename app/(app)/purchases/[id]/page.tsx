@@ -5,6 +5,8 @@ import { referenceData } from '@/lib/data';
 import { createClient } from '@/lib/supabase/server';
 import { money, monthLabel, RULE_LABELS } from '@/lib/format';
 import EditLineForm from './EditLineForm';
+import { UploadButton } from '../../invoices/UploadButton';
+import { invoiceFilesFor, invoiceKey } from '@/lib/queries';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,6 +26,8 @@ export default async function LinePage({ params }: { params: Promise<{ id: strin
     supabase.from('shipment_items').select('qty, short_qty, defective_qty, shipments(id, box_no, amazon_shipment_id, tracking_no, status)').eq('purchase_line_id', Number(id)).order('id'),
     supabase.from('v_line_boxes').select('summary, box_count').eq('purchase_line_id', Number(id)).maybeSingle(),
   ]);
+  // INV-F1: the invoice file for this line, attached from here
+  const fileList = line.invoice_no ? (await invoiceFilesFor([line])).get(invoiceKey(line) ?? '') ?? [] : [];
   const settled = periods.find((p) => p.month === line.period_month)?.status === 'settled';
 
   return (
@@ -50,6 +54,17 @@ export default async function LinePage({ params }: { params: Promise<{ id: strin
             </div>
           ))}
         </div>
+      </section>
+
+      {/* INV-F1: the invoice file */}
+      <section className="card flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+        <span className="text-slate-500">Invoice</span>
+        <span className="font-medium">{line.invoice_no ?? 'No invoice number yet'}</span>
+        {fileList.map((f) => <a key={f.id} href={`/invoices/file/${f.id}`} target="_blank" rel="noreferrer" className="text-indigo-600 hover:underline dark:text-indigo-400">📎 {f.file_name}</a>)}
+        {line.invoice_no && !fileList.length && <span className="text-amber-600">No invoice attached</span>}
+        {line.invoice_no && me.role !== 'viewer' && line.vendor_id && (
+          <UploadButton company={line.company_code} vendorId={line.vendor_id} invoiceNo={line.invoice_no} invoiceDate={line.invoice_date} label={fileList.length ? 'Attach another file' : 'Attach invoice'} />
+        )}
       </section>
 
       {!!flags?.length && (

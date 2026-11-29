@@ -28,6 +28,6 @@ export async function GET(req: Request) {
   });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   // INV-04: the daily check for a missed stock count runs here too
-  await supabase.rpc('refresh_count_overdue', {});
+  await supabase.rpc('refresh_daily_checks', {});
   return NextResponse.json({ stored: data, latest: rates[0] });
 }

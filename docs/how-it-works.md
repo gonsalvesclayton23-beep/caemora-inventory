@@ -31,30 +31,31 @@ Lists always follow this order. Selling one product through several companies' a
 
 ## 3. Who can do what
 
-| | Admin (UK) | India team (data entry) | Viewer (e.g. accountant) |
-|---|:-:|:-:|:-:|
-| Purchases, shipments, products | edit | edit (open months only) | read |
-| Received / defective counts | edit, any time | edit, any time (settled months too) | read |
-| Payments, credit notes, reconciliation | edit | **hidden** | read |
-| Settle / reopen a month | ✓ | | |
-| Product margins and their fees | edit | read | read |
-| Cases | all; reassign; set the rules | **only their own, never payment cases** | read all |
-| Audit log | ✓ | | |
-| Admin (users, settings, case rules) | ✓ | | |
+| | Admin (UK) | India team (data entry) | Viewer (e.g. accountant) | Dispatch team |
+|---|:-:|:-:|:-:|:-:|
+| Purchases, shipments, products | edit | edit (open months only) | read | |
+| Received / defective counts | edit, any time | edit, any time (settled months too) | read | |
+| Payments, credit notes, reconciliation | edit | **hidden** | read | |
+| Settle / reopen a month | ✓ | | | |
+| Product margins and their fees | edit | read | read | |
+| Cases | all; reassign; set the rules | **only their own, never payment cases** | read all | |
+| Audit log | ✓ | | | |
+| Admin (users, settings, case rules) | ✓ | | | |
+| Daily dispatch figure | edit | edit | read | **edit; the only screen besides the Dashboard** |
 
-New logins start **inactive**: an admin sets the role and ticks Active. All of these rules are enforced **in the database** (row-level security and triggers), so they hold whatever screen or script touches the data.
+New logins start **inactive**: an admin sets the role and ticks Active. A **Dispatch** login (DSP-01) sees only the Dashboard and Daily dispatch; any other page sends it back to the Dashboard. All of these rules are enforced **in the database** (row-level security and triggers), so they hold whatever screen or script touches the data.
 
 ## 4. The screens (menu order: Dashboard, Product margins, then the rest)
 
 | Screen | What it is for |
 |---|---|
-| **Dashboard** | A moving ticker of the four companies and the platforms we sell on (Caemora and YouDent logos, Goenche Ltd and ARC UK G Ltd names; then Amazon, eBay, Shopify, Etsy, OnBuy and TikTok: eBay/Shopify/Etsy/TikTok marks from Simple Icons (CC0), Amazon and OnBuy as names until logo files are supplied; pauses on hover, still if the device has motion turned off), today's £→₹ rate (with 30-day history and this month's Wise rate), then straight after it **sales for the last 12 months** for Caemora Ltd, ARC UK G Ltd, Youdent Ltd and Goenche Ltd (see §6a), this month's spend per company (₹ and £ apart), **India (₹) and China (£) charts** (DSH-06: one chart each with three bars a month: units ordered on the left scale, average price and courier per unit on the right scale; hover for the figures; monthly table underneath), open and critical flag counts, shipments in transit. (The "Balance owed to suppliers" and "Open flags by type" sections were removed on 27 Nov 2026: balances are on Reconciliation, flags on Flags.) |
-| **Purchases** | All purchase lines for a month, **grouped by shipment** (PUR-07): each shipment's header shows its ID, company, destination, status, products, units, ₹ and £ totals and what was received; its products are listed underneath. Lines not yet in a box are under "Not in a shipment yet". A switch shows the old plain list. Filters: month, company, search. CSV export (one row per line). "+ New purchase" enters one invoice |
+| **Dashboard** | A moving ticker of the four companies and the platforms we sell on (Caemora and YouDent logos, Goenche Ltd and ARC UK G Ltd names; then Amazon, eBay, Shopify, Etsy, OnBuy and TikTok: eBay/Shopify/Etsy/TikTok marks from Simple Icons (CC0), Amazon and OnBuy as names until logo files are supplied; pauses on hover, still if the device has motion turned off), today's £→₹ rate (with 30-day history and this month's Wise rate), then straight after it **sales for the last 12 months** for Caemora Ltd, ARC UK G Ltd, Youdent Ltd and Goenche Ltd (see §6a), this month's spend per company (₹ and £ apart), **India (₹) and China (£) charts** (DSH-06: one chart each with three bars a month: units ordered on the left scale, average price and courier per unit on the right scale; hover for the figures; monthly table underneath), open and critical flag counts, shipments in transit, and a **line chart of MFN orders dispatched per day for the last 30 days** (DSP-02, see §6d). (The "Balance owed to suppliers" and "Open flags by type" sections were removed on 27 Nov 2026: balances are on Reconciliation, flags on Flags.) |
+| **Purchases** | All purchase lines for a month, **grouped by shipment** (PUR-07): each shipment's header shows its ID, company, destination, status, products, units, ₹ and £ totals and what was received; its products are listed underneath. Lines not yet in a box are under "Not in a shipment yet". A switch shows the old plain list. Each invoice number shows 📎 to open its file, or **no file** (INV-F1). On a line, **Attach invoice** uploads the file. Filters: month, company, search. CSV export (one row per line). "+ New purchase" enters one invoice |
 | **Shipments** | Boxes in transit and received. On a box: destination, status, tracking, and per product **sent / received / defective / short**, who counted it and when, the count history, and the shortage follow-up |
-| **Invoices** | Upload and find invoice files |
 | **Products** | Product master and the agreed courier rate card (admin edits) |
 | **Flags** | Automatic warnings (see §7); admins acknowledge or resolve |
 | **Inventory** | Home stock at 2 Copperfield Crescent per product, weekly counts, reorder levels, reorder list and shared reorder cases (see §6c) |
+| **Daily dispatch** | The day's total MFN orders, entered by the dispatch team once the labels are taken (see §6d) |
 | **Losses** | Lost shipments, damaged returns, refunds without the item back and expired goods; net loss per month; monthly report and CSV (see §6b) |
 | **Cases** | Flags that need someone to act, each with an owner and due date (see §8) |
 | **Reconciliation** | Per supplier, company and month: opening, purchases, credit notes, payments, closing; settle or reopen a month (admin, viewer) |
@@ -62,7 +63,7 @@ New logins start **inactive**: an admin sets the role and ticks Active. All of t
 | **Product margins** | One line per product, compared across Amazon, eBay, Shopify, OnBuy and Etsy (see §10) |
 | **Audit log** | Who changed what and when, plus sign-ins (admin only, see §11) |
 | **Enter sales** (admin; link on the dashboard) | Type each company's monthly sales (see §6a) |
-| **Admin** | Users and roles, company VAT, case rules, flag thresholds, monthly ₹/£ overrides, mark old flags as seen |
+| **Admin** | Users and roles, company VAT, dispatch days, case rules, flag thresholds, monthly ₹/£ overrides, mark old flags as seen |
 
 ## 5. Purchases and shipments
 
@@ -97,6 +98,13 @@ New logins start **inactive**: an admin sets the role and ticks Active. All of t
 - **Weekly count**: due on the count day (Admin → Inventory; Sunday to begin with). A count in the 7 days up to it covers it. The screen shows "Count due today", the next due date, or the overdue message; the day after a missed count day a **"Stock count overdue: due Sunday 29 Nov 2026"** flag is raised (by the daily job, and whenever the dashboard or Inventory is opened), and it clears when a count is saved.
 - Every count, delivery, correction and setting change is kept with who and when (product history, and the Audit log).
 
+## 6d. Daily dispatch (DSP-01..DSP-03)
+
+- One figure a day: the **total merchant-fulfilled (MFN) orders dispatched**, for all accounts and platforms together. The dispatch team enters it on **Daily dispatch** once the day's labels have been taken, with an optional note (e.g. "printer down"). Saving a day again corrects it; who entered it and who corrected it, and when, are kept (and in the Audit log). Whole numbers, 0 or more.
+- The team has its own **Dispatch** login (created in Supabase, role set in Admin). Admins and the India team can also enter it; viewers read it.
+- The **Dashboard** shows the last 30 days as a line. A day not entered is a **gap**, not 0; a day with a note has an orange dot. Hover or tap a day for its figure and note.
+- **Dispatch days** are set in Admin → Daily dispatch (Monday to Saturday to begin with). If a dispatch day isn't entered, a **"Daily dispatch not entered: Monday 23 Nov 2026"** flag is raised the next day (by the daily job, and whenever the dashboard or Daily dispatch is opened), and it clears when the day is entered. Only days from 29 Nov 2026 are checked. This flag doesn't create a case to begin with (Admin → Cases can turn it on, for Everyone).
+
 ## 6b. Losses (LOS-01..LOS-04)
 
 - The **Losses** tab records stock that is lost or written off, so it can be accounted for every month. Types: **Shipment lost in transit**, **Return came back damaged**, **Delivered, but the platform refunded the buyer**, **Goods expired**.
@@ -117,6 +125,9 @@ Raised and cleared automatically on every save (and nightly if the Supabase sche
 | Courier > product price | courier per unit above the unit price |
 | Courier above rate card | above the product's agreed courier rate (critical) |
 | No invoice number / No invoice date | missing on a line |
+| No invoice attached | a stock line with an invoice number but no file for that company, supplier and invoice number (lines entered from 29 Nov 2026 only); clears when the file is attached. Creates a case for the person who entered it |
+| Not in a shipment after 14 days | a stock line whose units aren't all in a box 14 days after its invoice date (the days are in Admin → Flag thresholds; lines entered from 29 Nov 2026 only); clears once it is boxed. No case to begin with |
+| Daily dispatch not entered | see §6d |
 | No price | blank or ₹0 price (critical) |
 | Looks like £ entered as ₹ | a ₹ price under ₹20 |
 | Short/defective, no remark | a short line with no remark |
@@ -173,6 +184,7 @@ Every add, change and delete made in the app is recorded with who and when, plus
 | Nightly flag refresh and monthly rates from payments | 02:15 nightly | the Supabase `pg_cron` job in the README (optional) |
 | Daily £→₹ rate from the ECB | about 15:30 UK time | Vercel cron + `CRON_SECRET` + `SUPABASE_SERVICE_ROLE_KEY` |
 | Cases opening and closing | when a flag opens or clears | nothing |
+| Stock count overdue, daily dispatch not entered, not in a shipment | with the daily £→₹ job, and whenever the Dashboard (or Inventory / Daily dispatch) is opened | nothing |
 
 ## 13. How a change goes live
 
@@ -180,7 +192,7 @@ Every add, change and delete made in the app is recorded with who and when, plus
 2. Merge the pull request on GitHub. Vercel redeploys the site.
 3. `supabase/setup.sql` is the full database for a brand-new project only, never for the live one.
 
-Updates so far, in order: dashboard and invoices (22 Nov) → boxes (25 Nov) → daily FX (25 Nov) → companies and VAT (26 Nov) → margins (26 Nov) → margin platforms (26 Nov) → audit log (27 Nov) → cases and receiving (27 Nov) → company sales (27 Nov) → dashboard India/China charts (28 Nov) → margin fees (28 Nov) → no duplicate products (28 Nov) → CAE product IDs (28 Nov) → losses (28 Nov) → inventory (29 Nov).
+Updates so far, in order: dashboard and invoices (22 Nov) → boxes (25 Nov) → daily FX (25 Nov) → companies and VAT (26 Nov) → margins (26 Nov) → margin platforms (26 Nov) → audit log (27 Nov) → cases and receiving (27 Nov) → company sales (27 Nov) → dashboard India/China charts (28 Nov) → margin fees (28 Nov) → no duplicate products (28 Nov) → CAE product IDs (28 Nov) → losses (28 Nov) → inventory (29 Nov) → dispatch and purchase checks (29 Nov).
 
 ## 14. Decisions log
 
@@ -200,6 +212,8 @@ Updates so far, in order: dashboard and invoices (22 Nov) → boxes (25 Nov) →
 | 27 Nov 2026 | PUR-07: Purchases grouped by shipment, with a plain-list switch; a shipment shows only the selected month's lines (others counted on its header) |
 | 27 Nov 2026 | PUR-07 AC7: each shipment on the Purchases tab ends with a total row: units, goods, courier paid, total (per currency) |
 | 29 Nov 2026 | INV-01..06: Inventory at 2 Copperfield Crescent. Stock products only; deliveries add good units (received − defective); deliveries before go-live not added; a count replaces what was saved before it; a count in the 7 days up to the count day covers it; overdue checked daily and on opening; reorder cases go to Everyone and close for all when one person marks Ordered; the overdue flag doesn't create a case to begin with |
+| 29 Nov 2026 | DSP-01..03: a daily MFN dispatch figure, one total for all accounts and platforms, entered by a new **Dispatch** login (Dashboard and Daily dispatch only); line chart of the last 30 days on the dashboard, gaps for days not entered; dispatch days Monday to Saturday (editable); a missed day is flagged the next day, no case to begin with |
+| 29 Nov 2026 | INV-F1: the Invoices tab is removed; invoice files are opened and attached from Purchases. "No invoice attached" is flagged for stock lines entered from 29 Nov 2026 only (older lines are not flagged) and creates a case for whoever entered the line. Shipments are linked to purchases: a stock line entered from 29 Nov 2026 and not fully boxed 14 days after its invoice date is flagged "Not in a shipment" (no case to begin with). /invoices now opens Purchases |
 | 28 Nov 2026 | LOS-01..04: Losses tab. Four types (the two "damaged return" items are one type); net loss = landed cost + refund − recovered, in £; admins and India team record, viewers read, admin deletes; recordable in settled months; a lost box offers "Record as loss" (by button, never automatic) |
 | 28 Nov 2026 | DSH-07: platform logos added to the dashboard ticker after the companies; Amazon and OnBuy shown as names (their logos aren't in the free icon set; Clayton can supply files) |
 | 28 Nov 2026 | MRG-22 AC5: the calculator display turns red for any loss (negative profit or ROI), not only below the ROI target |

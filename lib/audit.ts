@@ -35,6 +35,7 @@ export const AREAS: Record<string, string> = {
   inventory_items: 'Reorder setting',
   stock_events: 'Stock',
   count_sessions: 'Stock count',
+  daily_dispatch: 'Daily dispatch',
 };
 export const AUDIT_ACTIONS: Record<string, string> = {
   INSERT: 'Added', UPDATE: 'Changed', DELETE: 'Deleted',

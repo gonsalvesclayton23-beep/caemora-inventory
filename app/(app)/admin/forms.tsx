@@ -15,7 +15,7 @@ export function UserRow({ u }: { u: { id: string; full_name: string; email: stri
       <label><span className="label text-xs">Name</span><input name="full_name" defaultValue={u.full_name} className="input" /></label>
       <div className="text-sm text-slate-500 sm:pb-2">{u.email}</div>
       <label><span className="label text-xs">Role</span>
-        <select name="role" defaultValue={u.role} className="input"><option value="admin">Admin</option><option value="data_entry">Data entry</option><option value="viewer">Viewer</option></select>
+        <select name="role" defaultValue={u.role} className="input"><option value="admin">Admin</option><option value="data_entry">Data entry</option><option value="viewer">Viewer</option><option value="dispatch">Dispatch</option></select>
       </label>
       <label className="flex items-center gap-2 sm:pb-2"><input type="checkbox" name="active" defaultChecked={u.active} /> Active</label>
       <div className="flex items-center gap-2"><button className="btn" disabled={pending}>Save</button><Msg s={s} /></div>

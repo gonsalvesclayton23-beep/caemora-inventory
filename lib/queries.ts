@@ -2,7 +2,7 @@ import { createClient } from '@/lib/supabase/server';
 
 export type SP = Record<string, string | undefined>;
 
-const LINE_COLUMNS = 'id, shipment_id, period_month, company_code, product_name, fnsku, qty, unit_price, courier_per_unit, currency, line_total, line_total_gbp, line_total_inr, invoice_no, invoice_date, vendor_name, shipment_status, amazon_shipment_id, tracking_no, defective_qty, short_qty, received_qty, remarks';
+const LINE_COLUMNS = 'id, shipment_id, period_month, company_code, product_name, fnsku, qty, unit_price, courier_per_unit, currency, line_total, line_total_gbp, line_total_inr, invoice_no, invoice_date, vendor_id, vendor_name, shipment_status, amazon_shipment_id, tracking_no, defective_qty, short_qty, received_qty, remarks';
 const PAGE = 1000; // the most rows Supabase returns per request by default
 
 /** Purchase lines for the filters. NFR-09: fetched in pages, so "All months" returns every line up to `limit`. */
@@ -42,4 +42,22 @@ export async function queryLandedCost(sp: SP, limit = 1000) {
   if (sp.company) q = q.eq('company_code', sp.company);
   if (sp.q) q = q.ilike('product_name', `%${sp.q.replace(/[%,()]/g, ' ').trim()}%`);
   return q;
+}
+
+/** INV-F1: the invoice files for these lines, matched on company, supplier and invoice number (any case or spacing). */
+export const invoiceKey = (l: { company_code: string | null; vendor_id: number | null; invoice_no: string | null }) =>
+  l.invoice_no && l.vendor_id ? `${l.company_code}|${l.vendor_id}|${l.invoice_no.trim().toLowerCase()}` : null;
+
+export async function invoiceFilesFor(lines: { company_code: string | null; vendor_id: number | null; invoice_no: string | null }[]) {
+  const supabase = await createClient();
+  const files = new Map<string, { id: number; file_name: string }[]>();
+  const vendors = [...new Set(lines.filter((l) => l.invoice_no && l.vendor_id).map((l) => l.vendor_id as number))];
+  for (let i = 0; i < vendors.length; i += 200) {
+    const { data } = await supabase.from('invoice_files').select('id, company_code, vendor_id, invoice_no, file_name').in('vendor_id', vendors.slice(i, i + 200));
+    for (const f of data ?? []) {
+      const k = invoiceKey(f as any);
+      if (k) (files.get(k) ?? files.set(k, []).get(k)!).push({ id: f.id, file_name: f.file_name });
+    }
+  }
+  return files;
 }

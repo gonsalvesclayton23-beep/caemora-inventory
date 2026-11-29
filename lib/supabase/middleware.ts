@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { dispatchMayOpen } from '@/lib/dispatch';
 
 /** Refreshes the auth cookie on every request and sends signed-out visitors to /login. */
 export async function updateSession(request: NextRequest) {
@@ -23,6 +24,17 @@ export async function updateSession(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = '/login';
     return NextResponse.redirect(url);
+  }
+  // DSP-01: a Dispatch login can only open the dashboard, Daily dispatch and their account (the database also refuses them anything else)
+  const path = request.nextUrl.pathname;
+  if (user && !isLogin && !dispatchMayOpen(path) && !path.startsWith('/api/')) {
+    const { data: me } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle();
+    if (me?.role === 'dispatch') {
+      const url = request.nextUrl.clone();
+      url.pathname = '/';
+      url.search = '';
+      return NextResponse.redirect(url);
+    }
   }
   return response;
 }
