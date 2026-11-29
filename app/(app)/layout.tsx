@@ -27,7 +27,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // DSP-01: a Dispatch login can only open the dashboard, Daily dispatch and their account (the database also refuses them anything else)
   if (me.role === 'dispatch' && !dispatchMayOpen((await headers()).get('x-pathname') ?? '/')) redirect('/');
   // a Dispatch login sees only the dashboard and Daily dispatch (DSP-01)
-  const nav = me.role === 'dispatch' ? NAV.filter((n) => n.href === '/' || n.who === 'dispatch')
+  const nav = me.role === 'dispatch' ? NAV.filter((n) => dispatchMayOpen(n.href))
     : NAV.filter((n) => n.who === 'all' || (n.who === 'dispatch' ? me.role !== 'viewer' : n.who === 'money' ? canViewMoney(me) : isAdmin(me)));
   // FLG-03 AC2: a badge with the number of my open cases
   const supabase = await createClient();

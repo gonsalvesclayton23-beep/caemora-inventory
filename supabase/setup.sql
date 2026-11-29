@@ -3485,6 +3485,11 @@ select d.id, d.day, d.orders, d.note, d.entered_by, d.entered_at, d.updated_by, 
        person_name(d.entered_by) as entered_by_name, person_name(d.updated_by) as updated_by_name, d.units
   from daily_dispatch d;
 
+-- ===== supabase/migrations/20261129000028_sales_super_admin.sql
+-- SAL-01: sales are entered and changed by the super admin only; everyone who can sign in reads them (unchanged).
+drop policy admin_write on company_sales;
+create policy super_admin_write on company_sales for all to authenticated using (is_super_admin()) with check (is_super_admin());
+
 -- ===== supabase/seed.sql
 -- Reference data. Safe to re-run.
 
