@@ -31,5 +31,10 @@ export const RULE_LABELS: Record<string, string> = {
   payment_missing_reference: 'Payment without reference',
   settled_month_edit: 'Edit to settled month',
   check_with_supplier: 'Check with supplier',
+  missing_invoice_file: 'No invoice attached',
+  not_in_shipment: 'Not in a shipment',
+  dispatch_not_entered: 'Daily dispatch not entered',
+  reorder_needed: 'Reorder needed',
+  stock_count_overdue: 'Stock count overdue',
   raise_amazon_case: 'Raise Amazon case',
 };

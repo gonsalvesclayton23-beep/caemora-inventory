@@ -4,7 +4,7 @@ import { signOut } from '@/app/login/actions';
 import { APP_NAME, NAV } from '@/lib/nav';
 import { createClient } from '@/lib/supabase/server';
 
-const ROLE_LABEL = { admin: 'Admin', data_entry: 'Data entry', viewer: 'Viewer' } as const;
+const ROLE_LABEL = { admin: 'Admin', data_entry: 'Data entry', viewer: 'Viewer', dispatch: 'Dispatch' } as const;
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const me = await getProfile();
@@ -22,7 +22,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     );
   }
 
-  const nav = NAV.filter((n) => n.who === 'all' || (n.who === 'money' ? canViewMoney(me) : isAdmin(me)));
+  // a Dispatch login sees only the dashboard and Daily dispatch (DSP-01)
+  const nav = me.role === 'dispatch' ? NAV.filter((n) => n.href === '/' || n.who === 'dispatch')
+    : NAV.filter((n) => n.who === 'all' || (n.who === 'dispatch' ? me.role !== 'viewer' : n.who === 'money' ? canViewMoney(me) : isAdmin(me)));
   // FLG-03 AC2: a badge with the number of my open cases
   const supabase = await createClient();
   const { count: myCases } = await supabase.from('v_my_cases').select('id', { count: 'exact', head: true });

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Filters } from '@/components/Filters';
 import { referenceData } from '@/lib/data';
-import { queryLines } from '@/lib/queries';
+import { invoiceFilesFor, invoiceKey, queryLines } from '@/lib/queries';
 import { PURCHASES_ALL_MONTHS_LIMIT, PURCHASES_ONE_MONTH_LIMIT } from '@/lib/limits';
 import { createClient } from '@/lib/supabase/server';
 import { money, monthLabel } from '@/lib/format';
@@ -23,6 +23,8 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
   // PUR-06 AC4: lines split across boxes, or partly boxed
   const supabase = await createClient();
   const ids = (lines ?? []).map((l) => l.id);
+  // INV-F1: each line's invoice file, opened from here (there is no separate Invoices tab)
+  const files = await invoiceFilesFor((lines ?? []) as any[]);
   const boxSummary = new Map<number, { summary: string; box_count: number; boxed_qty: number }>();
   for (let i = 0; i < ids.length; i += 300) {
     const { data } = await supabase.from('v_line_boxes').select('purchase_line_id, summary, box_count, boxed_qty').in('purchase_line_id', ids.slice(i, i + 300));
@@ -148,7 +150,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
                         <td className="num">{money(r.line.unit_price, r.line.currency)}</td>
                         <td className="num">{money(r.line.courier_per_unit, r.line.currency)}</td>
                         <td className="num">{money(r.value, r.line.currency)}</td>
-                        <td>{r.line.invoice_no ?? <span className="text-amber-600">—</span>}</td>
+                        <td><InvoiceCell line={r.line} files={files} /></td>
                         <td className={`num ${g.shipment && r.received < r.units ? 'text-amber-600' : ''}`}>{g.shipment ? r.received : '—'}</td>
                       </tr>
                     ))}
@@ -209,7 +211,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
                 <td className="num">{money(l.unit_price, l.currency)}</td>
                 <td className="num">{money(l.courier_per_unit, l.currency)}</td>
                 <td className="num">{money(l.line_total, l.currency)}</td>
-                <td>{l.invoice_no ?? <span className="text-amber-600">—</span>}</td>
+                <td><InvoiceCell line={l} files={files} /></td>
                 <td className="text-xs">{l.amazon_shipment_id ?? l.tracking_no ?? ''}<div className="text-slate-500">{l.shipment_status?.replace('_', ' ')}</div>
                   {(() => { const b = boxSummary.get(l.id); return b && (b.box_count > 1 || b.boxed_qty < l.qty) ? <div className="text-slate-600 dark:text-slate-300">{b.summary}</div> : null; })()}
                 </td>
@@ -221,5 +223,20 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
       </div>
       </>}
     </div>
+  );
+}
+
+/** INV-F1: the invoice number with a link to its file, or a warning when no file is attached. */
+function InvoiceCell({ line, files }: { line: any; files: Map<string, { id: number; file_name: string }[]> }) {
+  if (!line.invoice_no) return <span className="text-amber-600">—</span>;
+  const k = invoiceKey(line);
+  const f = k ? files.get(k) : undefined;
+  return (
+    <span className="whitespace-nowrap">
+      {line.invoice_no}{' '}
+      {f?.length
+        ? f.map((x) => <a key={x.id} href={`/invoices/file/${x.id}`} target="_blank" rel="noreferrer" title={x.file_name} className="text-indigo-600 hover:underline dark:text-indigo-400">📎</a>)
+        : <span className="text-xs text-amber-600">no file</span>}
+    </span>
   );
 }

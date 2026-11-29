@@ -11,6 +11,8 @@ import { FxCard } from '@/components/FxCard';
 import { latestRate, last30Days } from '@/lib/fx';
 import { UK_TZ } from '@/lib/tz';
 import { CompanyTicker } from '@/components/CompanyTicker';
+import { DispatchChart } from '@/components/DispatchChart';
+import { dispatchSeries } from '@/lib/dispatch';
 import { last12Months, SALES_COMPANIES, salesTiles } from '@/lib/sales';
 import { SalesBars } from '@/components/SalesBars';
 
@@ -24,7 +26,7 @@ export default async function Dashboard() {
 
   // DSH-01/02: the current month is the UK month; all monthly figures come from dashboard_monthly()
   const month = monthStart(new Date());
-  await supabase.rpc('refresh_count_overdue', {});   // INV-04: never waits on the daily job
+  await supabase.rpc('refresh_daily_checks', {});   // INV-04, DSP-03, not-in-shipment: never wait on the daily job
   const [{ data: flags }, { count: inTransit }, { data: latest }, { data: monthly }] = await Promise.all([
     supabase.from('flags').select('rule, severity').eq('status', 'open').limit(10000),
     supabase.from('shipments').select('id', { count: 'exact', head: true }).eq('status', 'in_transit'),
@@ -73,6 +75,9 @@ export default async function Dashboard() {
   const { data: originRows } = await supabase.rpc('dashboard_by_origin', { p_months: 12, p_end: month });
   const originData = Object.fromEntries(ORIGINS.map((o) => [o.code, originSeries((originRows ?? []) as any[], o.code, today)]));
 
+  // DSP-02: MFN orders dispatched per day, last 30 days
+  const { data: dispatchRows } = await supabase.from('daily_dispatch').select('day, orders, note').gte('day', new Date(Date.parse(today) - 31 * 86400000).toISOString().slice(0, 10));
+
   // DSH-04: each company's sales, last 12 months (typed in by an admin for now)
   const months12 = last12Months(today);
   const { data: salesRows } = await supabase.from('company_sales').select('company_code, month, amount_gbp')
@@ -115,6 +120,15 @@ export default async function Dashboard() {
             </div>
           ))}
         </div>
+      </section>
+
+      {/* DSP-02: daily MFN orders dispatched */}
+      <section className="card">
+        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-medium">MFN orders dispatched, last 30 days</h2>
+          {me.role !== 'viewer' && <Link href="/dispatch" className="text-sm text-indigo-600 hover:underline dark:text-indigo-400">Enter today&apos;s dispatch</Link>}
+        </div>
+        <DispatchChart data={dispatchSeries((dispatchRows ?? []) as any[], today)} />
       </section>
 
       {/* DSH-02: spend by currency, never added together or converted */}

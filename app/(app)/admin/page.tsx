@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import { AcknowledgeForm, FxRow, SettingsForm, UserRow, VatRow } from './forms';
 import { CaseRulesForm } from '../cases/forms';
 import { CountDayForm } from '../inventory/forms';
+import { DispatchDaysForm } from '../dispatch/DispatchDaysForm';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Admin' };
@@ -16,7 +17,7 @@ export default async function AdminPage() {
   const { periods, companies } = await referenceData();
   const [{ data: users }, { data: settings }, { data: fx }] = await Promise.all([
     supabase.from('profiles').select('id, full_name, email, role, active').order('active', { ascending: true }).order('full_name'),
-    supabase.from('settings').select('key, value, description').not('key', 'like', 'margin_%').not('key', 'like', 'case_%').not('key', 'like', 'inventory_%').order('key'),
+    supabase.from('settings').select('key, value, description').not('key', 'like', 'margin_%').not('key', 'like', 'case_%').not('key', 'like', 'inventory_%').not('key', 'like', 'dispatch_%').neq('key', 'purchase_checks_from').order('key'),
     supabase.from('v_fx').select('month, inr_per_gbp, source').order('month', { ascending: false }),
   ]);
   // FLG-03: which flag types create cases, who gets them, due time; INV-04: the weekly count day
@@ -25,6 +26,8 @@ export default async function AdminPage() {
     supabase.from('settings').select('value').eq('key', 'case_due_working_days').maybeSingle(),
     supabase.from('settings').select('value').eq('key', 'inventory_count_day').maybeSingle(),
   ]);
+  const { data: dispatchRow } = await supabase.from('settings').select('value').eq('key', 'dispatch_days').maybeSingle();
+  const dispatchDays = String(dispatchRow?.value ?? '1,2,3,4,5,6').split(',').map(Number);
   const casePeople = (users ?? []).filter((u: any) => u.active && (u.role === 'admin' || u.role === 'data_entry'))
     .map((u: any) => ({ id: u.id, name: u.full_name || u.email, role: u.role }));
   const { data: vatHistory } = await supabase.from('v_company_vat_history')
@@ -36,7 +39,7 @@ export default async function AdminPage() {
 
       <section className="card">
         <h2 className="font-medium">Users</h2>
-        <p className="text-sm text-slate-500">Invite people from Supabase (Authentication → Users → Invite). They appear here as inactive; set a role and tick Active.</p>
+        <p className="text-sm text-slate-500">Invite people from Supabase (Authentication → Users → Invite). They appear here as inactive; set a role and tick Active. A Dispatch login can only enter the daily dispatch figure and see the dashboard.</p>
         {(users ?? []).map((u) => <UserRow key={u.id} u={u} />)}
       </section>
 
@@ -73,6 +76,12 @@ export default async function AdminPage() {
         <h2 className="font-medium">Inventory</h2>
         <p className="text-sm text-slate-500">The weekly stock count at 2 Copperfield Crescent is due on this day. If it isn&apos;t done, a &quot;Stock count overdue&quot; flag is raised the next day.</p>
         <CountDayForm day={Number(dayRow?.value ?? 0)} />
+      </section>
+
+      <section className="card space-y-3">
+        <h2 className="font-medium">Daily dispatch</h2>
+        <p className="text-sm text-slate-500">The days the dispatch team enters the day&apos;s MFN orders. If a ticked day isn&apos;t entered, a &quot;Daily dispatch not entered&quot; flag is raised the next day.</p>
+        <DispatchDaysForm days={dispatchDays} />
       </section>
 
       <section className="card space-y-3">

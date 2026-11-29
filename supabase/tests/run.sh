@@ -19,6 +19,8 @@ $PSQL -d caemora_test -f supabase/tests/auth_stub.sql
 $PSQL -d caemora_test -f supabase/tests/grants.sql
 for f in supabase/migrations/*.sql; do $PSQL -d caemora_test -f "$f"; done
 $PSQL -d caemora_test -f supabase/seed.sql
+# purchase checks that only apply "from now on" (INV-F1) start after the older test files have run
+$PSQL -d caemora_test -c "update settings set value = '\"2100-01-01T00:00:00Z\"' where key = 'purchase_checks_from'"
 $PSQL -d caemora_test -f supabase/tests/tests.sql >/dev/null
 $PSQL -d caemora_test -f supabase/tests/pur06.sql >/dev/null
 $PSQL -d caemora_test -f supabase/tests/ui04.sql >/dev/null
@@ -35,6 +37,7 @@ $PSQL -d caemora_test -f supabase/tests/duplicates.sql >/dev/null
 $PSQL -d caemora_test -f supabase/tests/cae.sql >/dev/null
 $PSQL -d caemora_test -f supabase/tests/losses.sql >/dev/null
 $PSQL -d caemora_test -f supabase/tests/inventory.sql >/dev/null
+$PSQL -d caemora_test -f supabase/tests/dispatch.sql >/dev/null
 # MRG-09 AC6: upgrade a database that already has margin lines
 $PSQL -d postgres -c "drop database if exists caemora_upgrade" -c "create database caemora_upgrade"
 $PSQL -d caemora_upgrade -f supabase/tests/auth_stub.sql
