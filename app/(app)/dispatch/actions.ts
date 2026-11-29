@@ -2,21 +2,25 @@
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { friendlyError, type Result } from '@/lib/data';
-import { validateOrders } from '@/lib/dispatch';
+import { validateOrders, validateUnits } from '@/lib/dispatch';
 
-/** DSP-01: the day's MFN orders (all accounts and platforms), entered once the labels are taken; saving a day again corrects it. */
+/** DSP-01/DSP-04: the day's merchant fulfilled orders and units (all accounts and platforms), entered once the labels are taken;
+ *  saving a day again corrects it. */
 export async function saveDispatch(_: unknown, f: FormData): Promise<Result> {
   const day = String(f.get('day') ?? '');
   const raw = String(f.get('orders') ?? '');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return { error: 'Choose the day.' };
   const err = validateOrders(raw);
   if (err) return { error: err };
+  const rawUnits = String(f.get('units') ?? '');
+  const uErr = validateUnits(rawUnits, raw);
+  if (uErr) return { error: uErr };
   const note = String(f.get('note') ?? '').trim() || null;
   const supabase = await createClient();
   const { data: existing } = await supabase.from('daily_dispatch').select('id').eq('day', day).maybeSingle();
   const { error } = existing
-    ? await supabase.from('daily_dispatch').update({ orders: Number(raw), note }).eq('id', existing.id)
-    : await supabase.from('daily_dispatch').insert({ day, orders: Number(raw), note });
+    ? await supabase.from('daily_dispatch').update({ orders: Number(raw), units: Number(rawUnits), note }).eq('id', existing.id)
+    : await supabase.from('daily_dispatch').insert({ day, orders: Number(raw), units: Number(rawUnits), note });
   if (error) return { error: friendlyError(error) };
   revalidatePath('/dispatch');
   revalidatePath('/');
