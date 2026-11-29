@@ -95,7 +95,7 @@ New logins start **inactive**: an admin sets the role and ticks Active. A **Disp
 - **Stock changes two ways only.** A received **Home (UK)** box adds its good units (received − defective), and corrections to its counts add or take away the difference; Amazon (FBA) boxes never change home stock. A **count** replaces the figure. Sales, losses and purchases do not change it: the weekly count corrects it. A count replaces everything saved before it; deliveries saved after it add on, shown as "130 (counted 100 on 29 Nov 2026, +30 received since)". Home boxes received before 29 Nov 2026 were not added: stock starts from the first count.
 - **New count**: a sheet with every product and an empty box; the date can change, "Counted by" is whoever is signed in. Only products with a figure are in the count; the rest keep their stock ("Not in this count"). Each count shows the difference from what was expected (e.g. "−5 against expected"). A saved count can be corrected; old and new, who and when are kept. Admins and the India team count; viewers read.
 - **Reorder levels and quantities** are set per product by an admin (on the product's inventory page). At or below its level a product is **Reorder**; with no level it never is. It then raises a **"Reorder needed: …, stock 180, order 300"** case for **everyone** (every admin and India team member sees it in My cases). When one person marks it **Ordered** (supplier reference and date), it shows **On order** with who ordered it, and the case closes for everyone. When stock goes back above the level it returns to OK and leaves the list. The **Reorder list** shows stock, level, quantity to order, last count, last supplier and price, and exports to CSV for a supplier.
-- **Weekly count**: due on the count day (Admin → Inventory; Sunday to begin with). A count in the 7 days up to it covers it. The screen shows "Count due today", the next due date, or the overdue message; the day after a missed count day a **"Stock count overdue: due Sunday 29 Nov 2026"** flag is raised (by the daily job, and whenever the dashboard or Inventory is opened), and it clears when a count is saved.
+- **Weekly count**: due on the count day (Admin → Inventory; Sunday to begin with). A count in the 7 days up to it covers it. The screen shows "Count due today", the next due date, or the overdue message; the day after a missed count day a **"Stock count overdue: due Sunday 29 Nov 2026"** flag is raised (by the daily job, or by the first page opened that day), and it clears when a count is saved.
 - Every count, delivery, correction and setting change is kept with who and when (product history, and the Audit log).
 
 ## 6d. Daily dispatch (DSP-01..DSP-03)
@@ -103,7 +103,7 @@ New logins start **inactive**: an admin sets the role and ticks Active. A **Disp
 - One figure a day: the **total merchant-fulfilled (MFN) orders dispatched**, for all accounts and platforms together. The dispatch team enters it on **Daily dispatch** once the day's labels have been taken, with an optional note (e.g. "printer down"). Saving a day again corrects it; who entered it and who corrected it, and when, are kept (and in the Audit log). Whole numbers, 0 or more.
 - The team has its own **Dispatch** login (created in Supabase, role set in Admin). Admins and the India team can also enter it; viewers read it.
 - The **Dashboard** shows the last 30 days as a line. A day not entered is a **gap**, not 0; a day with a note has an orange dot. Hover or tap a day for its figure and note.
-- **Dispatch days** are set in Admin → Daily dispatch (Monday to Saturday to begin with). If a dispatch day isn't entered, a **"Daily dispatch not entered: Monday 23 Nov 2026"** flag is raised the next day (by the daily job, and whenever the dashboard or Daily dispatch is opened), and it clears when the day is entered. Only days from 29 Nov 2026 are checked. This flag doesn't create a case to begin with (Admin → Cases can turn it on, for Everyone).
+- **Dispatch days** are set in Admin → Daily dispatch (Monday to Saturday to begin with). If a dispatch day isn't entered, a **"Daily dispatch not entered: Monday 23 Nov 2026"** flag is raised the next day (by the daily job, or by the first page opened that day), and it clears when the day is entered. Only days from 29 Nov 2026 are checked. This flag doesn't create a case to begin with (Admin → Cases can turn it on, for Everyone).
 
 ## 6b. Losses (LOS-01..LOS-04)
 
@@ -176,6 +176,15 @@ The product master holds each product's name, its listings (company, FNSKU, ASIN
 
 Every add, change and delete made in the app is recorded with who and when, plus sign-ins, sign-outs and failed sign-ins (with the email typed). Viewing pages is not recorded. The log cannot be edited or deleted, by anyone. Admins see it in plain English, with every time shown in **UK time or India time** (a switch at the top; UK unless India is picked; the CSV export uses the same zone and says which): area, what happened, which record, and only the fields that changed (old → new). Filter by person, area, action and dates; export to CSV.
 
+## 11a. Speed (NFR-07)
+
+Every page should open within a second: its frame and a grey outline of the page appear at once, and the figures fill in straight after.
+- The app's server runs in **London** (Vercel region `lhr1`, set in `vercel.json`), next to the Supabase database (London, eu-west-2). Every trip to the database is a few milliseconds, not a trip across the Atlantic.
+- Your login is checked once per page, and your profile and the company / supplier / month lists are read once, however many parts of the page need them.
+- The Dashboard reads all its figures at the same time.
+- The daily checks (stock count overdue, daily dispatch not entered, not in a shipment) run once a day, not on every open.
+- On a copy of the live data every Dashboard and Purchases query takes under 100 ms (`bash scripts/perf/time-queries.sh`; the slowest, all purchase lines, about 55 ms).
+
 ## 12. What runs on its own
 
 | What | When | Needs |
@@ -184,7 +193,7 @@ Every add, change and delete made in the app is recorded with who and when, plus
 | Nightly flag refresh and monthly rates from payments | 02:15 nightly | the Supabase `pg_cron` job in the README (optional) |
 | Daily £→₹ rate from the ECB | about 15:30 UK time | Vercel cron + `CRON_SECRET` + `SUPABASE_SERVICE_ROLE_KEY` |
 | Cases opening and closing | when a flag opens or clears | nothing |
-| Stock count overdue, daily dispatch not entered, not in a shipment | with the daily £→₹ job, and whenever the Dashboard (or Inventory / Daily dispatch) is opened | nothing |
+| Stock count overdue, daily dispatch not entered, not in a shipment | once a day: by the daily £→₹ job or the first Dashboard, Inventory or Daily dispatch page opened that UK day, whichever is first (NFR-07). Changing the count day or dispatch days in Admin re-checks at once | nothing |
 
 ## 13. How a change goes live
 
@@ -192,7 +201,7 @@ Every add, change and delete made in the app is recorded with who and when, plus
 2. Merge the pull request on GitHub. Vercel redeploys the site.
 3. `supabase/setup.sql` is the full database for a brand-new project only, never for the live one.
 
-Updates so far, in order: dashboard and invoices (22 Nov) → boxes (25 Nov) → daily FX (25 Nov) → companies and VAT (26 Nov) → margins (26 Nov) → margin platforms (26 Nov) → audit log (27 Nov) → cases and receiving (27 Nov) → company sales (27 Nov) → dashboard India/China charts (28 Nov) → margin fees (28 Nov) → no duplicate products (28 Nov) → CAE product IDs (28 Nov) → losses (28 Nov) → inventory (29 Nov) → dispatch and purchase checks (29 Nov).
+Updates so far, in order: dashboard and invoices (22 Nov) → boxes (25 Nov) → daily FX (25 Nov) → companies and VAT (26 Nov) → margins (26 Nov) → margin platforms (26 Nov) → audit log (27 Nov) → cases and receiving (27 Nov) → company sales (27 Nov) → dashboard India/China charts (28 Nov) → margin fees (28 Nov) → no duplicate products (28 Nov) → CAE product IDs (28 Nov) → losses (28 Nov) → inventory (29 Nov) → dispatch and purchase checks (29 Nov) → speed (29 Nov).
 
 ## 14. Decisions log
 
@@ -214,6 +223,7 @@ Updates so far, in order: dashboard and invoices (22 Nov) → boxes (25 Nov) →
 | 29 Nov 2026 | INV-01..06: Inventory at 2 Copperfield Crescent. Stock products only; deliveries add good units (received − defective); deliveries before go-live not added; a count replaces what was saved before it; a count in the 7 days up to the count day covers it; overdue checked daily and on opening; reorder cases go to Everyone and close for all when one person marks Ordered; the overdue flag doesn't create a case to begin with |
 | 29 Nov 2026 | DSP-01..03: a daily MFN dispatch figure, one total for all accounts and platforms, entered by a new **Dispatch** login (Dashboard and Daily dispatch only); line chart of the last 30 days on the dashboard, gaps for days not entered; dispatch days Monday to Saturday (editable); a missed day is flagged the next day, no case to begin with |
 | 29 Nov 2026 | INV-F1: the Invoices tab is removed; invoice files are opened and attached from Purchases. "No invoice attached" is flagged for stock lines entered from 29 Nov 2026 only (older lines are not flagged) and creates a case for whoever entered the line. Shipments are linked to purchases: a stock line entered from 29 Nov 2026 and not fully boxed 14 days after its invoice date is flagged "Not in a shipment" (no case to begin with). /invoices now opens Purchases |
+| 29 Nov 2026 | NFR-07: pages open within 1 second. App server moved to London (lhr1) next to the database; one login check per page (the Dispatch-only check moved from the middleware into the app layout); company / supplier / month lists read once per page; the Dashboard reads everything at once; the daily checks run once a day (daily job or first page opened) instead of on every Dashboard open; a grey outline of the page shows while it loads |
 | 28 Nov 2026 | LOS-01..04: Losses tab. Four types (the two "damaged return" items are one type); net loss = landed cost + refund − recovered, in £; admins and India team record, viewers read, admin deletes; recordable in settled months; a lost box offers "Record as loss" (by button, never automatic) |
 | 28 Nov 2026 | DSH-07: platform logos added to the dashboard ticker after the companies; Amazon and OnBuy shown as names (their logos aren't in the free icon set; Clayton can supply files) |
 | 28 Nov 2026 | MRG-22 AC5: the calculator display turns red for any loss (negative profit or ROI), not only below the ROI target |

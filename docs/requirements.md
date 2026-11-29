@@ -574,7 +574,7 @@ These apply to every screen and are checked on each release.
 | NFR-04 | ₹ and £ are never added together; every amount carries its currency | Totals shown per currency |
 | NFR-05 | Hosting stays under £40 a month for up to 10 users (Supabase Pro $25 + Vercel Pro $20, about £35) | Monthly Supabase and Vercel invoices. Vercel Pro is needed because the free Hobby plan is for non-commercial use only |
 | NFR-06 | Daily backup of the database | Supabase Pro daily backups (kept 7 days) |
-| NFR-07 | Fast: every page opens in under 2 seconds, and searching, filtering and saving respond in under 1 second, on the India team's laptops and office internet | Timed on the India team's laptops before each release; any slower page is fixed before release |
+| NFR-07 | Fast: every page opens in under 1 second (its frame and a loading outline at once, figures filling in straight after), and searching, filtering and saving respond in under 1 second, on the India team's laptops and office internet | Timed on the India team's laptops before each release; any slower page is fixed before release |
 | NFR-08 | No passwords or secret keys in the spreadsheet, repo or chat | Review before each import |
 | NFR-09 | Responsive: anything taking over half a second shows a loading sign, the screen never freezes, and long lists (e.g. all 1,245 purchase lines for Jan–Nov 2026) open and scroll smoothly | Tested with the full imported data on a laptop before each release |
 
@@ -626,6 +626,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 22 Nov 2026 | Jan–Oct 2026 are ready to settle (REC-04) |
 | 25 Nov 2026 | Daily FX rate shown on the dashboard for information only; costs and balances keep the monthly Wise rate (UI-04) |
 | 25 Nov 2026 | Speed targets set: pages under 2 seconds, actions under 1 second (NFR-07, NFR-09) |
+| 29 Nov 2026 | NFR-07 tightened: pages open within 1 second. The app's server moved to London next to the database; the dashboard reads everything at once; the daily checks run once a day instead of on every open |
 | 25 Nov 2026 | Daily rate (UI-04) converts purchases invoiced from 25 Nov 2026, at the ECB rate of the invoice date (last published on weekends), saved on each purchase; earlier purchases keep the monthly Wise rate (LC-03). The dashboard compares it with the current month's Wise rate only |
 | 25 Nov 2026 | PUR-06: receipts per box for split lines; UK/FBM boxes may mix companies; "30 of 50 shipped"; box contents change only while In transit |
 
