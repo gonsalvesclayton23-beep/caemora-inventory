@@ -23,11 +23,22 @@ export interface DispatchRow { day: string; orders: number; units?: number | nul
 /** One point on the chart: a day, or a week (Monday to Sunday) for 6 and 12 months. null = nothing entered (a gap). */
 export interface DispatchDay { day: string; orders: number | null; units: number | null; note: string | null }
 
-export type DispatchPeriod = '30d' | 'last_month' | '3m' | '6m' | '12m';
+export type DispatchPeriod = '30d' | 'last_month' | '3m' | '6m' | '12m' | 'custom';
+export interface CustomPeriod { from: string; to: string }
 export const DISPATCH_PERIODS: { key: DispatchPeriod; label: string }[] = [
   { key: '30d', label: 'Last 30 days' }, { key: 'last_month', label: 'Last month' },
   { key: '3m', label: 'Last 3 months' }, { key: '6m', label: 'Last 6 months' }, { key: '12m', label: 'Last 12 months' },
+  { key: 'custom', label: 'Custom' },   // DSP-05
 ];
+
+/** DSP-05 AC1: a custom period needs both dates, To not before From and not after today. */
+export function validateCustomPeriod(from: string, to: string, today: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from ?? '') || !/^\d{4}-\d{2}-\d{2}$/.test(to ?? '')) return 'Choose both dates';
+  if (to < from) return "To can't be before From";
+  if (to > today) return "To can't be later than today";
+  return null;
+}
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
 
 function addMonths(iso: string, n: number) {
   const [y, m, d] = iso.split('-').map(Number);
@@ -39,7 +50,13 @@ function addMonths(iso: string, n: number) {
 const monthStartOf = (iso: string) => `${iso.slice(0, 7)}-01`;
 
 /** DSP-04 AC5: the days a period covers, and the period of the same length just before it (to compare with). */
-export function periodRange(period: DispatchPeriod, today: string) {
+export function periodRange(period: DispatchPeriod, today: string, custom?: CustomPeriod) {
+  if (period === 'custom') {
+    // DSP-05 AC3: compared with the same number of days just before; over about 3 months (92 days) it is weekly
+    const from = custom?.from ?? addDays(today, -29), to = custom?.to ?? today;
+    const n = daysBetween(from, to) + 1;
+    return { from, to, bucket: (n > 92 ? 'week' : 'day') as 'day' | 'week', prevFrom: addDays(from, -n), prevTo: addDays(from, -1) };
+  }
   if (period === 'last_month') {
     const from = addMonths(monthStartOf(today), -1);
     const prevFrom = addMonths(from, -1);
@@ -55,9 +72,9 @@ const short = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('
 
 /** DSP-02/DSP-04: the chart's points for a period (the last 30 days by default). A day with no entry is a gap, not 0;
  *  a day entered before units existed has a gap in the units line. 6 and 12 months show weekly totals of the days entered. */
-export function dispatchSeries(rows: DispatchRow[], today: string, period: DispatchPeriod = '30d'): DispatchDay[] {
+export function dispatchSeries(rows: DispatchRow[], today: string, period: DispatchPeriod = '30d', custom?: CustomPeriod): DispatchDay[] {
   const by = new Map(rows.map((r) => [r.day.slice(0, 10), r]));
-  const { from, to, bucket } = periodRange(period, today);
+  const { from, to, bucket } = periodRange(period, today, custom);
   const num = (v: unknown) => (v == null ? null : Number(v));
   if (bucket === 'day') {
     const out: DispatchDay[] = [];
@@ -101,8 +118,8 @@ function figures(rows: DispatchRow[], from: string, to: string): PeriodFigures {
 const pct = (now: number, before: number) => (before > 0 ? Math.round(((now - before) / before) * 100) : null);
 
 /** DSP-04 AC6: totals for the period (units per order from days with both figures), and the change on the period before. */
-export function periodTotals(rows: DispatchRow[], today: string, period: DispatchPeriod) {
-  const r = periodRange(period, today);
+export function periodTotals(rows: DispatchRow[], today: string, period: DispatchPeriod, custom?: CustomPeriod) {
+  const r = periodRange(period, today, custom);
   const now = figures(rows, r.from, r.to);
   const prev = figures(rows, r.prevFrom, r.prevTo);
   return { ...now, prev, range: r, change: { orders: pct(now.orders, prev.orders), units: pct(now.units, prev.units) } };

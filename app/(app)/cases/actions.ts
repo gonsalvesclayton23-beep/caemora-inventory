@@ -13,37 +13,47 @@ export async function reassignCase(_: unknown, f: FormData): Promise<Result> {
   return error ? { error: friendlyError(error) } : { ...done(id), status: 'Reassigned.' };
 }
 
-export async function startCase(_: unknown, f: FormData): Promise<Result> {
+/** FLG-04 AC5: there are no status buttons any more; a resolved case can be reopened. */
+export async function reopenCase(_: unknown, f: FormData): Promise<Result> {
   const id = Number(f.get('id'));
   const supabase = await createClient();
-  const { error } = await supabase.rpc('set_case_status', { p_case: id, p_status: text(f, 'status') === 'open' ? 'open' : 'in_progress' });
-  return error ? { error: friendlyError(error) } : { ...done(id), status: 'Updated.' };
+  const { error } = await supabase.rpc('set_case_status', { p_case: id, p_status: 'open' });
+  return error ? { error: friendlyError(error) } : { ...done(id), status: 'Reopened.' };
 }
 
-export async function resolveCase(_: unknown, f: FormData): Promise<Result> {
-  const id = Number(f.get('id'));
-  const supabase = await createClient();
-  const { error } = await supabase.rpc('resolve_case', { p_case: id, p_note: text(f, 'note') });
-  return error ? { error: friendlyError(error) } : { ...done(id), status: 'Resolved.' };
-}
+const ticked = (f: FormData) => f.getAll('case').map(Number).filter((n) => Number.isInteger(n) && n > 0);
 
-export async function setCaseReference(_: unknown, f: FormData): Promise<Result> {
-  const id = Number(f.get('id'));
+/** FLG-04 AC2: one reference (e.g. one Amazon case ID) on every ticked case of the shipment. */
+export async function saveGroupReference(_: unknown, f: FormData): Promise<Result> {
+  const ids = ticked(f);
+  if (!ids.length) return { error: 'Tick at least one case.' };
   const supabase = await createClient();
-  const { error } = await supabase.rpc('set_case_reference', { p_case: id, p_ref: text(f, 'ref') });
-  return error ? { error: friendlyError(error) } : { ...done(id), status: 'Saved.' };
-}
-
-export async function resolveShortage(_: unknown, f: FormData): Promise<Result> {
-  const id = Number(f.get('id'));
-  const raw = text(f, 'gbp');
-  const gbp = raw === '' ? null : Number(raw);
-  if (gbp != null && !(gbp >= 0)) return { error: 'Enter the £ amount as a number, e.g. 38.22' };
-  const supabase = await createClient();
-  const { error } = await supabase.rpc('resolve_shortage', { p_case: id, p_outcome: text(f, 'outcome'), p_gbp: gbp, p_note: text(f, 'note') || null });
+  const { error } = await supabase.rpc('set_case_reference_many', { p_cases: ids, p_ref: text(f, 'ref') });
   if (error) return { error: friendlyError(error) };
   revalidatePath('/shipments', 'layout');
-  return { ...done(id), status: 'Resolved.' };
+  ids.forEach((id) => done(id));
+  return { ok: true, status: `Reference saved on ${ids.length} case${ids.length === 1 ? '' : 's'}.` };
+}
+
+/** FLG-04 AC3: resolve every ticked case at once, each with its own outcome (shortages) and the shared note. All or nothing. */
+export async function resolveGroup(_: unknown, f: FormData): Promise<Result> {
+  const ids = ticked(f);
+  if (!ids.length) return { error: 'Tick at least one case.' };
+  const note = text(f, 'note');
+  const items = [];
+  for (const id of ids) {
+    const outcome = text(f, `outcome_${id}`);
+    const raw = text(f, `gbp_${id}`).replace(/[£,\s]/g, '');
+    const gbp = raw === '' ? null : Number(raw);
+    if (gbp != null && !(gbp >= 0)) return { error: 'Enter £ amounts as numbers, e.g. 38.22' };
+    items.push({ case: id, outcome: outcome || null, gbp, note: note || null });
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('resolve_cases', { p_items: items });
+  if (error) return { error: friendlyError(error) };
+  revalidatePath('/shipments', 'layout');
+  ids.forEach((id) => done(id));
+  return { ok: true, status: `Resolved ${ids.length} case${ids.length === 1 ? '' : 's'}.` };
 }
 
 /** Admin: which flag types create cases, who gets them, and the due time. */

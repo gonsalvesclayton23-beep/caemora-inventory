@@ -94,3 +94,29 @@ export const TONE = {
   red: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300', amber: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
   blue: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300', green: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
 } as const;
+
+// ---------------------------------------------------------------- FLG-04: related cases, dealt with together
+export interface GroupableCase { id: number; group_key: string | null; group_label: string | null; status: string; due_on: string;
+  assigned_to: string | null; shared: boolean; staff_ok: boolean; [k: string]: any }
+
+/** FLG-04 AC4: the Cases list: one row per shipment or invoice, in the order they first appear; the group's earliest due date. */
+export function groupCases<C extends GroupableCase>(cases: C[]) {
+  const groups: { key: string; label: string | null; cases: C[]; due_on: string }[] = [];
+  const at = new Map<string, number>();
+  for (const c of cases) {
+    const key = c.group_key ?? `case${c.id}`;
+    const i = at.get(key);
+    if (i == null) { at.set(key, groups.length); groups.push({ key, label: c.group_label, cases: [c], due_on: c.due_on }); }
+    else { groups[i].cases.push(c); if (c.due_on < groups[i].due_on) groups[i].due_on = c.due_on; }
+  }
+  return groups;
+}
+
+/** FLG-04 AC1/AC3: this case's open group: the ones you can act on (ticked), and the rest (listed only). Same rule as case_for_actor(). */
+export function relatedCases<C extends GroupableCase>(c: C, all: C[], me: { id: string; admin: boolean; staff: boolean }) {
+  const open = all.filter((x) => x.group_key != null && x.group_key === c.group_key && x.status !== 'resolved');
+  if (!open.some((x) => x.id === c.id) && c.status !== 'resolved') open.unshift(c);
+  const canAct = (x: C) => me.admin || (me.staff && x.staff_ok && (x.assigned_to === me.id || x.shared));
+  open.sort((a, b) => a.id - b.id);
+  return { mine: open.filter(canAct), others: open.filter((x) => !canAct(x)) };
+}
