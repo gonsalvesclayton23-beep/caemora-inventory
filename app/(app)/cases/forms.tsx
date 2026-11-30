@@ -1,34 +1,82 @@
 'use client';
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
 import type { Result } from '@/lib/data';
 import { OUTCOMES } from '@/lib/cases';
-import { reassignCase, resolveCase, resolveShortage, saveCaseRules, setCaseReference, startCase } from './actions';
+import { reassignCase, reopenCase, resolveGroup, saveCaseRules, saveGroupReference } from './actions';
 
 const Msg = ({ s }: { s: Result | null }) =>
   s?.error ? <span className="text-sm text-red-600">{s.error}</span> : s?.ok ? <span className="text-sm text-emerald-600">{s.status ?? 'Saved.'}</span> : null;
 const ghost = 'btn-ghost border border-slate-300 dark:border-slate-700';
 type Person = { id: string; name: string; role: string };
 
-export function StatusForm({ id, status }: { id: number; status: string }) {
-  const [s, action, pending] = useActionState(startCase, null);
+/** FLG-04 AC5: no status buttons; a resolved case can be reopened by its owner or an admin. */
+export function ReopenForm({ id }: { id: number }) {
+  const [s, action, pending] = useActionState(reopenCase, null);
   return (
     <form action={action} className="flex items-center gap-2">
       <input type="hidden" name="id" value={id} />
-      {status === 'open' && <button name="status" value="in_progress" className={ghost} disabled={pending}>Start: mark In progress</button>}
-      {status === 'in_progress' && <button name="status" value="open" className={ghost} disabled={pending}>Back to Open</button>}
-      {status === 'resolved' && <button name="status" value="open" className={ghost} disabled={pending}>Reopen</button>}
+      <button className={ghost} disabled={pending}>Reopen</button>
       <Msg s={s} />
     </form>
   );
 }
 
-export function ResolveForm({ id }: { id: number }) {
-  const [s, action, pending] = useActionState(resolveCase, null);
+export type GroupCase = { id: number; title: string; rule: string; entity_type: string; external_ref: string | null; assigned_name?: string | null };
+
+/** FLG-04 AC1–AC3: every open case for this shipment (or invoice) that you can act on, ticked; one reference for them all,
+ *  each product's outcome, one note, and one button. Cases belonging to someone else are listed but can't be ticked. */
+export function GroupForm({ current, mine, others, groupLabel }: { current: number; mine: GroupCase[]; others: GroupCase[]; groupLabel: string | null }) {
+  const [rs, refAction, refPending] = useActionState(saveGroupReference, null);
+  const [s, action, pending] = useActionState(resolveGroup, null);
+  const [on, setOn] = useState<Record<number, boolean>>(Object.fromEntries(mine.map((c) => [c.id, true])));
+  const shortage = mine.some((c) => c.entity_type === 'shipment_items');
+  const amazon = mine.some((c) => c.rule === 'raise_amazon_case');
+  const n = mine.filter((c) => on[c.id]).length;
+  const ref = mine.find((c) => c.external_ref)?.external_ref ?? '';
   return (
-    <form action={action} className="space-y-2">
-      <input type="hidden" name="id" value={id} />
-      <label className="block"><span className="label">What was done</span><textarea name="note" rows={2} className="input" required /></label>
-      <div className="flex items-center gap-2"><button className="btn" disabled={pending}>Resolve</button><Msg s={s} /></div>
+    <form className="space-y-3">
+      {mine.length > 1 && <p className="text-sm">There {mine.length === 2 ? 'is 1 other open case' : `are ${mine.length - 1} other open cases`} for <strong>{groupLabel ?? 'this'}</strong>. Deal with them together: tick the ones this applies to.</p>}
+      <div className="overflow-x-auto">
+        <table className="table">
+          <thead><tr><th></th><th>Case</th>{shortage && <><th>What happened</th><th className="num">£ reimbursed</th></>}</tr></thead>
+          <tbody>
+            {mine.map((c) => (
+              <tr key={c.id} className={c.id === current ? 'bg-indigo-50/60 dark:bg-indigo-950/30' : ''}>
+                <td><input type="checkbox" name="case" value={c.id} checked={!!on[c.id]} onChange={(e) => setOn((x) => ({ ...x, [c.id]: e.target.checked }))} aria-label={`Include: ${c.title}`} /></td>
+                <td className="text-sm">{c.title}{c.id === current && <span className="ml-1 text-xs text-slate-500">(this case)</span>}</td>
+                {shortage && (c.entity_type === 'shipment_items' ? (
+                  <>
+                    <td><select name={`outcome_${c.id}`} defaultValue={c.rule === 'raise_amazon_case' ? 'amazon_reimbursed' : 'supplier_credit_note'} className="input" style={{ width: '13rem' }}>
+                      {Object.entries(OUTCOMES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                      <option value="">No outcome (close with the note)</option>
+                    </select></td>
+                    <td className="num"><input name={`gbp_${c.id}`} inputMode="decimal" style={{ width: '7rem' }} className="input text-right" aria-label={`£ reimbursed: ${c.title}`} /></td>
+                  </>
+                ) : <><td colSpan={2} className="text-xs text-slate-500">closes with the note</td></>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {others.length > 0 && (
+        <div className="text-xs text-slate-500">
+          Also open for {groupLabel ?? 'this'}, belonging to someone else: {others.map((c) => `${c.title} (${c.assigned_name ?? '—'})`).join('; ')}
+        </div>
+      )}
+      {shortage && (
+        <div className="flex flex-wrap items-end gap-2">
+          <label><span className="label">{amazon ? 'Amazon case ID (one for the whole shipment)' : 'Supplier reference'}</span>
+            <input name="ref" defaultValue={ref} className="input w-64" placeholder={amazon ? 'e.g. 15155500001' : 'e.g. email of 3 Dec'} /></label>
+          <button formAction={refAction} className={ghost} disabled={refPending || !n}>{refPending ? 'Saving…' : `Save on ${n} case${n === 1 ? '' : 's'}`}</button>
+          <Msg s={rs} />
+        </div>
+      )}
+      <label className="block"><span className="label">What was done{shortage ? ' (optional for outcomes above)' : ''}</span>
+        <textarea name="note" rows={2} className="input" placeholder={shortage ? 'e.g. one Amazon claim for the whole shipment' : 'e.g. invoice requested from the supplier'} /></label>
+      <div className="flex items-center gap-2">
+        <button formAction={action} className="btn" disabled={pending || !n}>{pending ? 'Resolving…' : n > 1 ? `Resolve all ${n}` : 'Resolve'}</button>
+        <Msg s={s} />
+      </div>
     </form>
   );
 }
@@ -45,36 +93,6 @@ export function ReassignForm({ id, people, current }: { id: number; people: Pers
         <input name="note" placeholder="Note, e.g. Raj has the invoice" className="input" />
       </div>
       <div className="flex items-center gap-2"><button className={ghost} disabled={pending}>Reassign</button><Msg s={s} /></div>
-    </form>
-  );
-}
-
-export function ReferenceForm({ id, current, amazon }: { id: number; current: string | null; amazon: boolean }) {
-  const [s, action, pending] = useActionState(setCaseReference, null);
-  return (
-    <form action={action} className="flex flex-wrap items-end gap-2">
-      <input type="hidden" name="id" value={id} />
-      <label><span className="label">{amazon ? 'Amazon case ID' : 'Reference'}</span><input name="ref" defaultValue={current ?? ''} className="input w-56" /></label>
-      <button className={ghost} disabled={pending}>Save</button><Msg s={s} />
-    </form>
-  );
-}
-
-export function OutcomeForm({ id, amazon }: { id: number; amazon: boolean }) {
-  const [s, action, pending] = useActionState(resolveShortage, null);
-  return (
-    <form action={action} className="space-y-2">
-      <input type="hidden" name="id" value={id} />
-      <div className="grid gap-2 sm:grid-cols-3">
-        <label><span className="label">What happened</span>
-          <select name="outcome" defaultValue={amazon ? 'amazon_reimbursed' : 'supplier_credit_note'} className="input">
-            {Object.entries(OUTCOMES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select>
-        </label>
-        <label><span className="label">£ amount (Amazon reimbursed)</span><input name="gbp" inputMode="decimal" className="input" /></label>
-        <label><span className="label">Note</span><input name="note" placeholder="e.g. credit note CN-9" className="input" /></label>
-      </div>
-      <div className="flex items-center gap-2"><button className="btn" disabled={pending}>Record outcome and close</button><Msg s={s} /></div>
     </form>
   );
 }

@@ -20,10 +20,24 @@ export async function saveCount(_: unknown, f: FormData): Promise<Result> {
   }
   if (!lines.length) return { error: 'Enter at least one count.' };
   const supabase = await createClient();
-  const { error } = await supabase.rpc('save_stock_count', { p_date: date, p_lines: lines });
+  const session = Number(f.get('session')) || null;   // INV-07: rows already saved from this sheet are part of the same count
+  const { error } = await supabase.rpc('save_stock_count', { p_date: date, p_lines: lines, p_session: session });
   if (error) return { error: friendlyError(error) };
   done();
   redirect(`/inventory?counted=${lines.length}`);
+}
+
+/** INV-07: save one product's count from the count sheet. The first row saved starts the count; the sheet passes its
+ *  number back with the next rows, so they all go into the same count. */
+export async function saveOneCount(productId: number, date: string, qty: string, session: number | null): Promise<{ ok?: boolean; error?: string; session?: number }> {
+  const err = validateCount(qty);
+  if (err || qty.trim() === '') return { error: err ?? 'Enter a number of units, 0 or more' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: 'Enter the date of the count.' };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc('save_stock_count', { p_date: date, p_lines: [{ product_id: productId, qty: qty.trim() }], p_session: session });
+  if (error) return { error: friendlyError(error) ?? 'Could not save.' };
+  done();
+  return { ok: true, session: Number(data) };
 }
 
 export async function correctCount(_: unknown, f: FormData): Promise<Result> {

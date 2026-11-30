@@ -119,6 +119,9 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | SAL-01 | Sales tab for everyone; sales entered by the super admin only, for all seven companies | All (enter: Super admin) | Built |
 | SAL-02 | Caemora Group sales: all seven companies together, on top of the tab and the dashboard | All | Built |
 | SAL-03 | Sales period switch, comparisons (period before, same months last year), line chart, yearly totals | All | Built |
+| INV-07 | Save next to each count on the count sheet, plus Save all | Admin, Data entry | Built |
+| DSP-05 | Custom period (From/To) for daily dispatch; past dispatches follow the period | All | Built |
+| FLG-04 | Related cases (same shipment or invoice) shown together and resolved in one go; no status buttons | Admin, Data entry | Built |
 | ACC-02 | Change my password | All | Built |
 | ACC-03 | Audit trail of every change, by user | Admin, Viewer | Agreed |
 | ACC-04 | Login history for each user | Admin | Agreed |
@@ -630,6 +633,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 22 Nov 2026 | Jan–Oct 2026 are ready to settle (REC-04) |
 | 25 Nov 2026 | Daily FX rate shown on the dashboard for information only; costs and balances keep the monthly Wise rate (UI-04) |
 | 25 Nov 2026 | Speed targets set: pages under 2 seconds, actions under 1 second (NFR-07, NFR-09) |
+| 30 Nov 2026 | INV-07, DSP-05, FLG-04: per-row Save on counts (one visit = one count); custom dispatch period; related cases resolved together with one reference, no status buttons (Reopen kept) |
 | 29 Nov 2026 | SAL-01..03: Sales tab; super admin enters sales for all seven companies; Caemora Group = all seven, separate from Caemora Ltd; periods, comparisons with the period before and last year, line chart, calendar-year totals (changes DSH-04: admins no longer enter sales) |
 | 29 Nov 2026 | DSP-04: units dispatched alongside merchant fulfilled orders (required, never fewer than orders); chart period switch (30 days, last calendar month, 3/6/12 months, weekly for 6 and 12) with totals compared with the period before; "MFN" renamed "Merchant fulfilled orders" |
 | 29 Nov 2026 | ROLE-01: a super admin (Clayton, the only one) above admin. Only the super admin activates logins, changes any role or name, and overrides the monthly ₹/£ rate; admins keep everything else and see the users and rates read-only (changes ACC-01) |

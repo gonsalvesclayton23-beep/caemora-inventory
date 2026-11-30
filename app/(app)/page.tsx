@@ -12,7 +12,6 @@ import { latestRate, last30Days } from '@/lib/fx';
 import { UK_TZ } from '@/lib/tz';
 import { CompanyTicker } from '@/components/CompanyTicker';
 import { DispatchPanel } from '@/components/DispatchPanel';
-import { periodRange } from '@/lib/dispatch';
 import { GROUP_COMPANIES, GROUP_NAME, groupMonth, last12Months, salesTiles } from '@/lib/sales';
 import { SalesBars } from '@/components/SalesBars';
 
@@ -54,8 +53,8 @@ export default async function Dashboard() {
       : Promise.resolve({ data: [] as any[] }),
     // DSH-06: units, goods and courier per month for India (₹) and China (£)
     supabase.rpc('dashboard_by_origin', { p_months: 12, p_end: month }),
-    // DSP-02/DSP-04: merchant fulfilled orders and units per day; up to 12 months and the 12 before, for the period switch
-    supabase.from('daily_dispatch').select('day, orders, units, note').gte('day', periodRange('12m', today).prevFrom).order('day').limit(1000),
+    // DSP-02/DSP-04/DSP-05: merchant fulfilled orders and units per day, every day entered, for the period switch (Custom included)
+    supabase.from('daily_dispatch').select('day, orders, units, note').order('day').limit(5000),
     // DSH-04: each company's sales, last 12 months (typed in by an admin for now)
     supabase.from('company_sales').select('company_code, month, amount_gbp')
       .in('company_code', [...GROUP_COMPANIES]).gte('month', months12[0]).lte('month', months12[11]),

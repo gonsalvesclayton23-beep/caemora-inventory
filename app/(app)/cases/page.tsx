@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { getProfile, isAdmin } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
-import { CASE_STATUS, caseState, parseCaseFilters, TONE } from '@/lib/cases';
+import { CASE_STATUS, caseState, groupCases, parseCaseFilters, TONE } from '@/lib/cases';
 import { dateLabel } from '@/lib/format';
 import { UK_TZ } from '@/lib/tz';
 
@@ -31,7 +31,7 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
     <div className="space-y-4">
       <h1 className="text-2xl font-semibold">{me.role === 'data_entry' ? 'My cases' : 'Cases'}</h1>
       <p className="text-sm text-slate-500">
-        A case is a flag that needs someone to act. {admin ? 'Choose which flag types create cases, and who gets them, on the Admin page.' : 'It closes by itself when the problem is fixed, or press Resolve and say what was done.'}
+        A case is a flag that needs someone to act. {admin ? 'Choose which flag types create cases, and who gets them, on the Admin page.' : 'It closes by itself when the problem is fixed, or open it and resolve it. Cases for the same shipment or invoice are shown together and can be resolved in one go.'}
       </p>
       <form className="flex flex-wrap items-end gap-2">
         {admin && (
@@ -63,15 +63,23 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
         <table className="table">
           <thead><tr><th>What is wrong</th><th>Type</th>{me.role !== 'data_entry' && <th>Assigned to</th>}<th>Due</th><th>Status</th></tr></thead>
           <tbody>
-            {(cases ?? []).map((c: any) => {
-              const st = caseState(c, today);
+            {/* FLG-04 AC4: one row per shipment or invoice; open it to deal with all of its cases together */}
+            {groupCases((cases ?? []) as any[]).map((g) => {
+              const c = [...g.cases].sort((a, b) => a.due_on.localeCompare(b.due_on))[0];
+              const st = caseState({ status: g.cases.some((x) => x.status === 'open') ? 'open' : c.status, due_on: g.due_on }, today);
+              const many = g.cases.length > 1;
+              const names = [...new Set(g.cases.map((x) => x.assigned_name ?? '—'))].join(', ');
+              const types = [...new Set(g.cases.map((x) => x.rule_label))].join(', ');
               return (
-                <tr key={c.id}>
-                  <td><Link href={`/cases/${c.id}`} className="font-medium hover:underline">{c.title}</Link>
-                    {c.external_ref && <div className="text-xs text-slate-500">{c.rule === 'raise_amazon_case' ? 'Amazon case' : 'Ref'} {c.external_ref}</div>}</td>
-                  <td className="whitespace-nowrap text-xs">{c.rule_label}</td>
-                  {me.role !== 'data_entry' && <td className="whitespace-nowrap">{c.assigned_name ?? '—'}</td>}
-                  <td className={`whitespace-nowrap ${st.label === 'Overdue' ? 'font-medium text-red-600 dark:text-red-400' : ''}`}>{dateLabel(c.due_on)}</td>
+                <tr key={g.key}>
+                  <td>
+                    <Link href={`/cases/${c.id}`} className="font-medium hover:underline">{many ? `${g.label ?? 'Related cases'} · ${g.cases.length} cases` : c.title}</Link>
+                    {many && <ul className="mt-0.5 text-xs text-slate-500">{g.cases.map((x) => <li key={x.id}>{x.title}</li>)}</ul>}
+                    {c.external_ref && <div className="text-xs text-slate-500">{c.rule === 'raise_amazon_case' ? 'Amazon case' : 'Ref'} {c.external_ref}</div>}
+                  </td>
+                  <td className="whitespace-nowrap text-xs">{types}</td>
+                  {me.role !== 'data_entry' && <td className="whitespace-nowrap">{names}</td>}
+                  <td className={`whitespace-nowrap ${st.label === 'Overdue' ? 'font-medium text-red-600 dark:text-red-400' : ''}`}>{dateLabel(g.due_on)}</td>
                   <td><span className={`whitespace-nowrap rounded px-2 py-0.5 text-xs ${TONE[st.tone]}`}>{st.label}</span></td>
                 </tr>
               );
