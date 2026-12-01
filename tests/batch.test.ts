@@ -59,8 +59,8 @@ test('FLG-04 AC4: the Cases list shows one row per shipment or invoice', () => {
   const g = groupCases(list);
   assert.deepEqual(g.map((x) => [x.label, x.cases.map((y) => y.id)]), [['FBA15A', [1, 3, 4]], ['line', [2]]]);
   assert.equal(g[0].due_on, '2026-12-01', 'the earliest due date of the group');
-  assert.match(read('app/(app)/cases/page.tsx'), /groupCases\(/);
-  assert.match(read('app/(app)/cases/page.tsx'), /cases`/, 'e.g. "FBA15A · 3 cases"');
+  assert.match(read('app/(app)/issues/TodoView.tsx'), /groupCases\(/);
+  assert.match(read('app/(app)/issues/TodoView.tsx'), /cases`/, 'e.g. "FBA15A · 3 cases"');
 });
 
 test('FLG-04 AC1/AC3: a case lists the open cases for the same shipment or invoice; only yours can be ticked', () => {

@@ -28,7 +28,7 @@ export function caseLink(c: { entity_type: string; entity_id: number; shipment_i
   if (c.entity_type === 'shipments') return `/shipments/${c.entity_id}`;
   if (c.entity_type === 'shipment_items') return c.shipment_id ? `/shipments/${c.shipment_id}` : '/shipments';
   if (c.entity_type === 'payments') return '/reconciliation';
-  return '/flags';
+  return '/issues?view=warnings';
 }
 
 export function resolutionLabel(r: string | null | undefined): string {

@@ -59,11 +59,10 @@ There is exactly **one super admin** (Clayton, ROLE-01): everything an admin can
 | **Purchases** | All purchase lines for a month, **grouped by shipment** (PUR-07): each shipment's header shows its ID, company, destination, status, products, units, ₹ and £ totals and what was received; its products are listed underneath. Lines not yet in a box are under "Not in a shipment yet". A switch shows the old plain list. Each invoice number shows 📎 to open its file, or **no file** (INV-F1). On a line, **Attach invoice** uploads the file. Filters: month, company, search. CSV export (one row per line). "+ New purchase" enters one invoice |
 | **Shipments** | Boxes in transit and received. On a box: destination, status, tracking, and per product **sent / received / defective / short**, who counted it and when, the count history, and the shortage follow-up |
 | **Products** | Product master and the agreed courier rate card (admin edits) |
-| **Flags** | Automatic warnings (see §7); admins acknowledge or resolve |
+| **Issues** | Flags and cases together (FLG-05): **To do** (opens first: everything with an owner and a due date) and **All warnings** (every automatic warning). See §7 and §8 |
 | **Inventory** | Home stock at 2 Copperfield Crescent per product, weekly counts, reorder levels, reorder list and shared reorder cases (see §6c) |
 | **Daily dispatch** | The day's total merchant fulfilled orders and the units in them, entered by the dispatch team once the labels are taken (see §6d) |
 | **Losses** | Lost shipments, damaged returns, refunds without the item back and expired goods; net loss per month; monthly report and CSV (see §6b) |
-| **Cases** | Flags that need someone to act, each with an owner and due date (see §8) |
 | **Reconciliation** | Per supplier, company and month: opening, purchases, credit notes, payments, closing; settle or reopen a month (admin, viewer) |
 | **Landed cost** | ₹ and £ per unit by product, company and month; per unit received (admin, viewer) |
 | **Product margins** | One line per product, compared across Amazon, eBay, Shopify, OnBuy and Etsy (see §10) |
@@ -137,7 +136,9 @@ There is exactly **one super admin** (Clayton, ROLE-01): everything an admin can
 - A box marked **Lost** shows **Record as loss**: one loss per product in the box, with each line's own landed cost, and how many units are already recorded (so nothing is counted twice).
 - The tab shows the month's losses and totals, and a **monthly report** for the last 12 months (net loss by type and company). CSV export with the same filters.
 
-## 7. Flags
+## 7. Flags (shown on Issues → All warnings)
+
+**Flags and cases are one tab, Issues (FLG-05, 1 Dec 2026).** It opens on **To do**: the cases (warnings that need someone to act, with an owner and a due date; the India team sees only theirs), with related ones for one shipment or invoice as one row. **All warnings** lists every flag with filters (type, company, severity; Open, Seen, Resolved); a warning that has a to-do shows who has it and when it is due, and links to it. An admin can **Mark seen**, **Resolve**, or **Assign to…** any warning: that makes it a to-do for someone (with an optional note), even a type that doesn't create cases by itself; money warnings only go to an admin. The old Flags and Cases addresses open Issues. The red badge on Issues counts your open to-dos; the dashboard's warning tiles open All warnings.
 
 Raised and cleared automatically on every save (and nightly if the Supabase scheduled job is enabled). Thresholds are in Admin.
 
@@ -168,7 +169,7 @@ A flag a person resolved stays resolved; one cleared automatically re-opens if t
 - A **case** is a flag that needs someone to act. It has an **owner**, a **status** (Open, In progress, Resolved; it changes by itself: **In progress** once a reference is added, **Resolved** when resolved; there are no status buttons, FLG-04) and a **due date** (3 working days, Mon–Fri; bank holidays not skipped).
 - **Which flags create cases** and **who gets them** are set in **Admin → Cases**: the person who entered it, a named person, the admin, or **Everyone** (every admin and India team member sees it; it closes for all when one person acts). To begin with: no invoice number, no invoice date, no price and courier above rate card go to the person who entered the line; "Check with supplier" and "Raise Amazon case" go to the admin until someone is chosen. Lines with no person (spreadsheet imports) go to the admin.
 - **Payment and money cases only ever go to an admin**, and the India team never sees them.
-- People see their open cases on the **Cases** tab, with a red number badge on the Cases menu item (since 28 Nov 2026 not on the dashboard). Overdue cases are red.
+- People see their open cases on **Issues → To do**, with a red number badge on the Issues menu item (since 28 Nov 2026 not on the dashboard). Overdue cases are red.
 - A case **closes by itself** when the problem is fixed ("Resolved by fix"). Otherwise the owner presses **Resolve** and must add a note. An admin can **reassign** with a note; the history keeps every step.
 - **Shortage cases:** enter the **Amazon case ID** ("Case raised with Amazon"; also saved on the box line for the future Amazon claims screen, SHP-05). Close with the **outcome**: units found, replacement sent, supplier credit note, or Amazon reimbursed (with the £ amount). The box then shows "Shortage resolved".
 - **Related cases are dealt with together (FLG-04).** Cases about one **shipment** (e.g. three products short in one Amazon box) are related, and so are purchase-line cases for one **invoice** (e.g. "No invoice attached" on three lines of one invoice; a line with no invoice number goes with its shipment). The **Cases** list shows them as one row ("FBA15XYZ · 3 cases", earliest due date). Opening any of them shows every open case of that shipment or invoice you can act on, ticked: enter **one** Amazon case ID or supplier reference for all of them, each product's outcome and £ amount, one note, and press **Resolve all**. Each case still gets its own history entry; if one line is wrong (e.g. "Amazon reimbursed" with no £), nothing is saved. Cases belonging to someone else are listed but can't be ticked. A resolved case has a **Reopen** button for its owner or an admin.
@@ -226,7 +227,7 @@ Every page should open within a second: its frame and a grey outline of the page
 2. Merge the pull request on GitHub. Vercel redeploys the site.
 3. `supabase/setup.sql` is the full database for a brand-new project only, never for the live one.
 
-Updates so far, in order: dashboard and invoices (22 Nov) → boxes (25 Nov) → daily FX (25 Nov) → companies and VAT (26 Nov) → margins (26 Nov) → margin platforms (26 Nov) → audit log (27 Nov) → cases and receiving (27 Nov) → company sales (27 Nov) → dashboard India/China charts (28 Nov) → margin fees (28 Nov) → no duplicate products (28 Nov) → CAE product IDs (28 Nov) → losses (28 Nov) → inventory (29 Nov) → dispatch and purchase checks (29 Nov) → speed (29 Nov) → super admin, part 1 then part 2 as separate queries (29 Nov) → dispatch units (29 Nov) → sales tab (29 Nov) → row counts and case groups (30 Nov) → operating costs (1 Dec) → product owners and costs in ₹ (1 Dec).
+Updates so far, in order: dashboard and invoices (22 Nov) → boxes (25 Nov) → daily FX (25 Nov) → companies and VAT (26 Nov) → margins (26 Nov) → margin platforms (26 Nov) → audit log (27 Nov) → cases and receiving (27 Nov) → company sales (27 Nov) → dashboard India/China charts (28 Nov) → margin fees (28 Nov) → no duplicate products (28 Nov) → CAE product IDs (28 Nov) → losses (28 Nov) → inventory (29 Nov) → dispatch and purchase checks (29 Nov) → speed (29 Nov) → super admin, part 1 then part 2 as separate queries (29 Nov) → dispatch units (29 Nov) → sales tab (29 Nov) → row counts and case groups (30 Nov) → operating costs (1 Dec) → product owners and costs in ₹ (1 Dec) → issues (1 Dec).
 
 ## 14. Decisions log
 
@@ -259,6 +260,7 @@ Updates so far, in order: dashboard and invoices (22 Nov) → boxes (25 Nov) →
 | 1 Dec 2026 | INV-08: a product owner per product (anyone in the company, from the colleagues list; an admin sets it); an Action column for everyone: "Contact for reorder: <name>" (no unit count), "No product owner set", or who ordered it; the reorder case names the contact; reorder cases still go to everyone |
 | 1 Dec 2026 | OPX-04: operating costs in £ and ₹ (£ costs also lock the day's rate); totals in both on Enter costs with a 12-month chart and a £ / ₹ switch; the overview has the switch too. Fixed: after "Cost added" the currency box and the amount's label could disagree |
 | 1 Dec 2026 | AUD-05: the audit log shows people's names, not emails (failed sign-ins show the name if the email is someone's, otherwise the email typed) |
+| 1 Dec 2026 | FLG-05: Flags and Cases merged into one "Issues" tab, opening on To do (cases, grouped by shipment/invoice), with All warnings (every flag) one click away. Admins can Assign any warning as a to-do (money ones to admins only). Old /flags and /cases addresses redirect; each case keeps its own page |
 | 28 Nov 2026 | LOS-01..04: Losses tab. Four types (the two "damaged return" items are one type); net loss = landed cost + refund − recovered, in £; admins and India team record, viewers read, admin deletes; recordable in settled months; a lost box offers "Record as loss" (by button, never automatic) |
 | 28 Nov 2026 | DSH-07: platform logos added to the dashboard ticker after the companies; Amazon and OnBuy shown as names (their logos aren't in the free icon set; Clayton can supply files) |
 | 28 Nov 2026 | MRG-22 AC5: the calculator display turns red for any loss (negative profit or ROI), not only below the ROI target |

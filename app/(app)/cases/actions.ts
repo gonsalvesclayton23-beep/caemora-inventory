@@ -3,7 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { friendlyError, type Result } from '@/lib/data';
 
-const done = (id: number): Result => { revalidatePath('/cases'); revalidatePath(`/cases/${id}`); revalidatePath('/', 'layout'); return { ok: true }; };
+const done = (id: number): Result => { revalidatePath('/issues'); revalidatePath(`/cases/${id}`); revalidatePath('/', 'layout'); return { ok: true }; };
 const text = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 
 export async function reassignCase(_: unknown, f: FormData): Promise<Result> {

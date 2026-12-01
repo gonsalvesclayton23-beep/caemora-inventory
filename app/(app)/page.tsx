@@ -12,6 +12,7 @@ import { latestRate, last30Days } from '@/lib/fx';
 import { UK_TZ } from '@/lib/tz';
 import { CompanyTicker } from '@/components/CompanyTicker';
 import { DispatchPanel } from '@/components/DispatchPanel';
+import { issuesHref } from '@/lib/issues';
 import { GROUP_COMPANIES, GROUP_NAME, groupMonth, last12Months, salesTiles } from '@/lib/sales';
 import { SalesBars } from '@/components/SalesBars';
 
@@ -163,8 +164,8 @@ export default async function Dashboard() {
       <OriginCharts series={originData} />
 
       <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Link href="/flags" className="card"><div className="text-sm text-slate-500">Open flags</div><div className="text-2xl font-semibold tabular-nums">{flags?.length ?? 0}</div></Link>
-        <Link href="/flags?severity=critical" className="card"><div className="text-sm text-slate-500">Critical</div><div className="text-2xl font-semibold tabular-nums text-red-600">{critical}</div></Link>
+        <Link href={issuesHref('warnings')} className="card"><div className="text-sm text-slate-500">Open warnings</div><div className="text-2xl font-semibold tabular-nums">{flags?.length ?? 0}</div></Link>
+        <Link href={issuesHref('warnings', { severity: 'critical' })} className="card"><div className="text-sm text-slate-500">Critical</div><div className="text-2xl font-semibold tabular-nums text-red-600">{critical}</div></Link>
         <Link href="/shipments" className="card"><div className="text-sm text-slate-500">In transit</div><div className="text-2xl font-semibold tabular-nums">{inTransit ?? 0}</div></Link>
         <div className="card"><div className="text-sm text-slate-500">Units this month</div><div className="text-2xl font-semibold tabular-nums">{(thisMonth?.units ?? 0).toLocaleString('en-GB')}</div></div>
       </section>
