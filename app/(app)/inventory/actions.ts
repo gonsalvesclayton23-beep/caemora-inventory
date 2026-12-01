@@ -40,6 +40,16 @@ export async function saveOneCount(productId: number, date: string, qty: string,
   return { ok: true, session: Number(data) };
 }
 
+/** INV-08 AC1: an admin sets (or clears) who to contact to reorder this product. */
+export async function setOwner(_: unknown, f: FormData): Promise<Result> {
+  const raw = String(f.get('owner') ?? '');
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('set_product_owner', { p_product: Number(f.get('product')), p_colleague: raw ? Number(raw) : null });
+  if (error) return { error: friendlyError(error) };
+  done();
+  return { ok: true, status: 'Saved.' };
+}
+
 export async function correctCount(_: unknown, f: FormData): Promise<Result> {
   const err = validateCount(String(f.get('qty') ?? ''));
   if (err || String(f.get('qty') ?? '').trim() === '') return { error: err ?? 'Enter a number of units, 0 or more' };

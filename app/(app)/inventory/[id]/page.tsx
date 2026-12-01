@@ -3,9 +3,9 @@ import { notFound } from 'next/navigation';
 import { getProfile, isAdmin } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { dateLabel } from '@/lib/format';
-import { againstExpected, reorderText, statusOf, stockText, type InventoryRow } from '@/lib/inventory';
+import { againstExpected, reorderAction, reorderText, statusOf, stockText, type InventoryRow } from '@/lib/inventory';
 import { UK_TZ } from '@/lib/tz';
-import { CorrectCountForm, OrderedForm, ReorderForm } from '../forms';
+import { CorrectCountForm, OrderedForm, OwnerForm, ReorderForm } from '../forms';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Stock history' };
@@ -23,6 +23,8 @@ export default async function ProductStock({ params }: { params: Promise<{ id: s
     supabase.from('v_stock_history').select('*').eq('product_id', id).order('at', { ascending: false }).limit(500),
   ]);
   if (!r) notFound();
+  // INV-08: the colleagues an admin can choose as product owner (the list itself is admin-only)
+  const { data: people } = isAdmin(me) ? await supabase.from('colleagues').select('id, name, active').order('active', { ascending: false }).order('name') : { data: [] };
   const row = r as InventoryRow & Record<string, any>;
   const st = statusOf(row);
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: UK_TZ }).format(new Date());
@@ -36,10 +38,13 @@ export default async function ProductStock({ params }: { params: Promise<{ id: s
         <div><div className="text-slate-500">Status</div><div className={`text-lg font-semibold ${st.tone === 'red' ? 'text-red-600 dark:text-red-400' : ''}`}>{st.label}</div></div>
         <div><div className="text-slate-500">Reorder level</div><div className="text-lg font-semibold">{row.reorder_level ?? '—'}</div><div className="text-xs text-slate-500">{reorderText(row.reorder_qty)}</div></div>
         <div><div className="text-slate-500">Last bought</div><div>{row.last_supplier ?? '—'}{row.last_price != null && <> · {row.last_price_currency === 'GBP' ? '£' : '₹'}{Number(row.last_price).toFixed(2)}</>}</div></div>
+        <div className="sm:col-span-4"><span className="text-slate-500">Product owner (contact for reorder): </span><span className="font-medium">{row.owner_name ?? 'Not set'}</span>
+          {reorderAction(row).text && <span className={`ml-2 ${reorderAction(row).tone === 'red' ? 'text-red-600 dark:text-red-400' : 'text-amber-600'}`}>· {reorderAction(row).text}</span>}</div>
         {row.on_order_ref && <div className="sm:col-span-4 text-amber-700 dark:text-amber-400">On order: {row.on_order_ref}, {dateLabel(row.on_order_date)} by {row.on_order_by_name ?? '—'}</div>}
       </div>
 
-      {isAdmin(me) && <div className="card"><h2 className="mb-2 font-medium">Reorder settings</h2><ReorderForm product={id} level={row.reorder_level} qty={row.reorder_qty} /></div>}
+      {isAdmin(me) && <div className="card space-y-3"><h2 className="font-medium">Reorder settings</h2><ReorderForm product={id} level={row.reorder_level} qty={row.reorder_qty} />
+        <OwnerForm product={id} current={row.owner_id ?? null} people={(people ?? []).map((p: any) => ({ id: p.id, name: p.active ? p.name : `${p.name} (left)` }))} /></div>}
       {staff && st.key === 'reorder' && <div className="card"><h2 className="mb-2 font-medium">Ordered it?</h2><OrderedForm product={id} today={today} /></div>}
 
       <div className="card overflow-x-auto">

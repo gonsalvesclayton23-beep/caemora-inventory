@@ -3,8 +3,11 @@
 export interface AuditRow {
   table_name: string; action: string; row_key: string | null;
   old_data: Record<string, any> | null; new_data: Record<string, any> | null;
+  changed_by_name?: string | null;
 }
-export interface Lookups { products?: Map<number, string>; marginProducts?: Map<number, string>; vendors?: Map<number, string> }
+export interface Lookups { products?: Map<number, string>; marginProducts?: Map<number, string>; vendors?: Map<number, string>;
+  /** AUD-05: login email (lower case) → the person's name, so sign-ins show names, not emails */
+  people?: Map<string, string> }
 
 export const AUDIT_PAGE_SIZE = 100;
 
@@ -88,7 +91,12 @@ function recordLabel(r: AuditRow, d: Record<string, any>, l: Lookups): string {
   const t = r.table_name;
   const join = (...xs: unknown[]) => xs.filter((x) => x != null && x !== '').map(String).join(' · ');
   switch (t) {
-    case 'auth': return d.email ?? '';
+    // AUD-05: the person's name, not their email. A failed sign-in with an email nobody has shows the email typed.
+    case 'auth': {
+      const name = r.changed_by_name ?? (d.email ? l.people?.get(String(d.email).toLowerCase()) : undefined);
+      if (r.action === 'SIGN_IN_FAILED') return name ? `${name} (wrong password)` : `${d.email ?? ''} (no such login)`;
+      return name ?? 'Unknown user';
+    }
     case 'purchase_lines': return join(d.description ?? l.products?.get(Number(d.product_id)), d.invoice_no) || `Line ${r.row_key}`;
     case 'shipments': return join(d.tracking_no, d.amazon_shipment_id) || `Shipment ${r.row_key}`;
     case 'shipment_items': return join(l.products?.get(Number(d.product_id)), d.shipment_id && `shipment ${d.shipment_id}`) || `Box item ${r.row_key}`;
@@ -98,7 +106,7 @@ function recordLabel(r: AuditRow, d: Record<string, any>, l: Lookups): string {
     case 'settings': return d.description ?? d.key ?? r.row_key ?? '';
     case 'fx_rates': return d.month ? monthLong(d.month) : (r.row_key ?? '');
     case 'flags': return join(RULE[d.rule] ?? d.rule, d.message).replace(' · ', ': ');
-    case 'profiles': return join(d.full_name, d.email);
+    case 'profiles': return d.full_name || (d.email ? String(d.email).split('@')[0] : `User ${r.row_key}`);
     case 'companies': return join(d.name, d.code);
     case 'listings': return join(l.products?.get(Number(d.product_id)), d.company_code, d.fnsku);
     case 'margin_products': return d.name ?? `Margin line ${r.row_key}`;

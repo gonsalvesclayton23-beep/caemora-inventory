@@ -125,6 +125,9 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | OPX-01 | Operating costs tab and colleagues list, admins and super admin only | Admin, Super admin | Built |
 | OPX-02 | Enter salaries per colleague and other costs per category (date paid, company, £ or ₹); copy last month | Admin, Super admin | Built |
 | OPX-03 | Operating cost totals, comparisons, % of sales, line chart, breakdowns, yearly totals | Admin, Super admin | Built |
+| OPX-04 | Operating costs in £ and ₹; 12-month chart on Enter costs; £ / ₹ switch | Admin, Super admin | Built |
+| INV-08 | Product owner per product; Action column "Contact for reorder: <name>" | All (set: Admin) | Built |
+| AUD-05 | Audit log shows names, not emails | Admin | Built |
 | ACC-02 | Change my password | All | Built |
 | ACC-03 | Audit trail of every change, by user | Admin, Viewer | Agreed |
 | ACC-04 | Login history for each user | Admin | Agreed |
@@ -636,6 +639,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 22 Nov 2026 | Jan–Oct 2026 are ready to settle (REC-04) |
 | 25 Nov 2026 | Daily FX rate shown on the dashboard for information only; costs and balances keep the monthly Wise rate (UI-04) |
 | 25 Nov 2026 | Speed targets set: pages under 2 seconds, actions under 1 second (NFR-07, NFR-09) |
+| 1 Dec 2026 | INV-08, OPX-04, AUD-05: product owner and "Contact for reorder"; operating costs in £ and ₹ with a monthly chart; names instead of emails in the audit log |
 | 1 Dec 2026 | OPX-01..03: Operating costs for admins and the super admin; ₹ at the daily rate of the date paid; each cost tied to a company; copy last month; % of sales from the Sales tab |
 | 30 Nov 2026 | INV-07, DSP-05, FLG-04: per-row Save on counts (one visit = one count); custom dispatch period; related cases resolved together with one reference, no status buttons (Reopen kept) |
 | 29 Nov 2026 | SAL-01..03: Sales tab; super admin enters sales for all seven companies; Caemora Group = all seven, separate from Caemora Ltd; periods, comparisons with the period before and last year, line chart, calendar-year totals (changes DSH-04: admins no longer enter sales) |

@@ -47,7 +47,7 @@ test('AUD AC4: sign-in, sign-out and failed sign-in are described', () => {
   const ok = describeEntry({ table_name: 'auth', action: 'SIGN_IN', row_key: null, old_data: null, new_data: { email: 'a@x.test' } });
   const out = describeEntry({ table_name: 'auth', action: 'SIGN_OUT', row_key: null, old_data: null, new_data: { email: 'a@x.test' } });
   const bad = describeEntry({ table_name: 'auth', action: 'SIGN_IN_FAILED', row_key: null, old_data: null, new_data: { email: 'guess@x.test' } });
-  assert.deepEqual([ok.area, ok.action, out.action, bad.action, bad.record], ['Sign-in', 'Signed in', 'Signed out', 'Failed sign-in', 'guess@x.test']);
+  assert.deepEqual([ok.area, ok.action, out.action, bad.action, bad.record], ['Sign-in', 'Signed in', 'Signed out', 'Failed sign-in', 'guess@x.test (no such login)']);   // AUD-05 wording
 });
 
 test('AUD AC5: filters by person, area, action and dates; 100 per page, newest first', () => {

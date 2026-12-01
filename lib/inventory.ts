@@ -3,6 +3,7 @@
 export interface InventoryRow {
   name: string; stock: number | null; counted: number | null; counted_on: string | null; received_since: number;
   reorder_level: number | null; reorder_qty: number | null; on_order_ref: string | null;
+  on_order_date?: string | null; on_order_by_name?: string | null; owner_name?: string | null;
 }
 
 const longDate = (iso: string) => new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -62,4 +63,12 @@ export function countSchedule(today: string, countDay: number, lastCountedOn: st
   return { state: 'overdue' as const, due, label: `Stock count overdue: due ${dayName(due)} ${longDate(due)}` };
 }
 
-export const REORDER_EXPORT_COLUMNS = ['product', 'stock', 'reorder_level', 'order_qty', 'last_counted', 'last_supplier', 'last_price', 'last_price_currency', 'on_order_ref', 'on_order_date'] as const;
+export const REORDER_EXPORT_COLUMNS = ['product', 'stock', 'reorder_level', 'order_qty', 'last_counted', 'last_supplier', 'last_price', 'last_price_currency', 'on_order_ref', 'on_order_date', 'action'] as const;
+
+/** INV-08 AC2: what to do next: who to contact to reorder (the product owner), who ordered it, or nothing. */
+export function reorderAction(r: InventoryRow): { text: string; tone: 'red' | 'amber' | 'grey' } {
+  const st = statusOf(r).key;
+  if (st === 'reorder') return r.owner_name ? { text: `Contact for reorder: ${r.owner_name}`, tone: 'red' } : { text: 'No product owner set', tone: 'amber' };
+  if (st === 'on_order') return { text: `Ordered${r.on_order_by_name ? ` by ${r.on_order_by_name}` : ''}${r.on_order_date ? `, ${longDate(r.on_order_date)}` : ''}${r.on_order_ref ? ` (ref ${r.on_order_ref})` : ''}`, tone: 'grey' };
+  return { text: '', tone: 'grey' };
+}

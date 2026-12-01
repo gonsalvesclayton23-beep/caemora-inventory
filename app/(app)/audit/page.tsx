@@ -81,7 +81,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
               return (
                 <tr key={r.id}>
                   <td className="whitespace-nowrap text-xs">{auditTime(r.changed_at, zone)}</td>
-                  <td className="whitespace-nowrap">{r.changed_by_name || r.changed_by_email || (r.changed_by ? 'Unknown user' : r.action === 'SIGN_IN_FAILED' ? '—' : 'System')}</td>
+                  <td className="whitespace-nowrap">{r.changed_by_name || (r.changed_by ? 'Unknown user' : r.action === 'SIGN_IN_FAILED' ? '—' : 'System')}</td>
                   <td className="whitespace-nowrap">{d.area}</td>
                   <td className={`whitespace-nowrap font-medium ${actionTone[r.action] ?? ''}`}>{d.action}</td>
                   <td className="max-w-xs">{d.record}</td>

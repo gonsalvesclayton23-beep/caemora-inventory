@@ -10,10 +10,22 @@ type Opt = { value: string; label: string };
 export type CostDraft = { id?: number; paid_on: string; category: string; colleague_id: number | null; company_code: string; description: string | null; currency: string; amount: number | string; repeats_monthly: boolean };
 
 /** OPX-02 AC1/AC2: one cost: date paid, category, whose salary (salaries), company, what it is, £ or ₹, amount, repeats monthly. */
-export function CostForm({ draft, categories, colleagues, companies }: {
-  draft: CostDraft; categories: Opt[]; colleagues: (Opt & { company: string | null; currency: string })[]; companies: Opt[];
-}) {
-  const [s, action, pending] = useActionState(saveCost, null);
+type CostFormProps = { draft: CostDraft; categories: Opt[]; colleagues: (Opt & { company: string | null; currency: string })[]; companies: Opt[] };
+
+/** After each save the form is made fresh (round + 1), so every box, the currency and its label start again together.
+ *  The last message is kept above it. */
+export function CostForm(props: CostFormProps) {
+  const [round, setRound] = useState(0);
+  const [last, setLast] = useState<Result | null>(null);
+  return <CostFormInner key={round} {...props} last={last} onSaved={(r) => { setLast(r); setRound((n) => n + 1); }} />;
+}
+
+function CostFormInner({ draft, categories, colleagues, companies, last, onSaved }: CostFormProps & { last: Result | null; onSaved: (r: Result) => void }) {
+  const [s, action, pending] = useActionState(async (prev: Result | null, f: FormData) => {
+    const r = await saveCost(prev, f);
+    if (r.ok && !draft.id) onSaved(r);   // a correction keeps its form (the page moves on); a new cost starts a fresh one
+    return r;
+  }, null);
   const [cat, setCat] = useState(draft.category);
   const [who, setWho] = useState(draft.colleague_id ? String(draft.colleague_id) : '');
   const [company, setCompany] = useState(draft.company_code);
@@ -27,7 +39,7 @@ export function CostForm({ draft, categories, colleagues, companies }: {
     if (c) setCurrency(c.currency);
   };
   return (
-    <form action={action} className="grid gap-3 sm:grid-cols-4" key={draft.id ?? 'new'}>
+    <form action={action} className="grid gap-3 sm:grid-cols-4">
       {draft.id && <input type="hidden" name="id" value={draft.id} />}
       <label><span className="label">Date paid</span><input type="date" name="paid_on" defaultValue={draft.paid_on} className="input" required /></label>
       <label><span className="label">Category</span>
@@ -58,7 +70,7 @@ export function CostForm({ draft, categories, colleagues, companies }: {
       <div className="flex flex-wrap items-center gap-3 sm:col-span-4">
         <button className="btn" disabled={pending}>{pending ? 'Saving…' : draft.id ? 'Save correction' : 'Add cost'}</button>
         {currency === 'INR' && <span className="text-xs text-slate-500">₹ is converted to £ at the day&apos;s rate of the date paid (or that month&apos;s rate before 25 Nov 2026).</span>}
-        <Msg s={s} />
+        <Msg s={s ?? last} />
       </div>
     </form>
   );

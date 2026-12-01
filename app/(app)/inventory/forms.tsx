@@ -2,7 +2,7 @@
 import { useActionState } from 'react';
 import type { Result } from '@/lib/data';
 import { COUNT_DAYS } from '@/lib/inventory';
-import { correctCount, markOrdered, saveCountDay, setReorder } from './actions';
+import { correctCount, markOrdered, saveCountDay, setOwner, setReorder } from './actions';
 
 const Msg = ({ s }: { s: Result | null }) =>
   s?.error ? <span className="text-sm text-red-600">{s.error}</span> : s?.ok ? <span className="text-sm text-emerald-600">{s.status ?? 'Saved.'}</span> : null;
@@ -52,6 +52,23 @@ export function CountDayForm({ day }: { day: number }) {
         <select name="day" defaultValue={day} className="input w-44">{COUNT_DAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}</select>
       </label>
       <button className="btn" disabled={pending}>Save</button><Msg s={s} />
+    </form>
+  );
+}
+
+/** INV-08 AC1: the product owner: the person to contact to reorder it (from the colleagues list on Operating costs). */
+export function OwnerForm({ product, current, people }: { product: number; current: number | null; people: { id: number; name: string }[] }) {
+  const [s, action, pending] = useActionState(setOwner, null);
+  return (
+    <form action={action} className="flex flex-wrap items-end gap-2">
+      <input type="hidden" name="product" value={product} />
+      <label><span className="label">Product owner (contact for reorder)</span>
+        <select name="owner" defaultValue={current ?? ''} className="input" style={{ width: '16rem' }}>
+          <option value="">Not set</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+      </label>
+      <button className={ghost} disabled={pending}>Save</button><Msg s={s} />
+      {!people.length && <span className="text-xs text-slate-500">Add people on Operating costs → Colleagues first.</span>}
     </form>
   );
 }
