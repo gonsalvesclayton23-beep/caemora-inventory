@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { getProfile } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { dateLabel } from '@/lib/format';
-import { reorderText, statusOf } from '@/lib/inventory';
+import { reorderText, statusOf, reorderAction } from '@/lib/inventory';
 import { UK_TZ } from '@/lib/tz';
 import { OrderedForm } from '../forms';
 
@@ -25,7 +25,7 @@ export default async function ReorderList() {
       <p className="text-sm text-slate-500">Products at or below their reorder level. Each has a case for every admin and India team member; marking it Ordered closes it for everyone.</p>
       <div className="card overflow-x-auto">
         <table className="table">
-          <thead><tr><th>Product</th><th className="num">Stock</th><th className="num">Reorder level</th><th>Order</th><th>Last count</th><th>Last supplier · price</th><th>Status</th></tr></thead>
+          <thead><tr><th>Product</th><th className="num">Stock</th><th className="num">Reorder level</th><th>Order</th><th>Last count</th><th>Last supplier · price</th><th>Action</th><th>Ordered?</th></tr></thead>
           <tbody>
             {(data ?? []).map((r: any) => {
               const st = statusOf(r);
@@ -37,13 +37,13 @@ export default async function ReorderList() {
                   <td className="whitespace-nowrap">{reorderText(r.reorder_qty)}</td>
                   <td className="whitespace-nowrap text-xs">{dateLabel(r.counted_on)}</td>
                   <td className="text-xs">{r.last_supplier ?? '—'}{r.last_price != null && <> · {r.last_price_currency === 'GBP' ? '£' : '₹'}{Number(r.last_price).toFixed(2)}</>}</td>
-                  <td>{st.key === 'on_order'
-                    ? <span className="text-xs text-amber-700 dark:text-amber-400">On order: {r.on_order_ref}, {dateLabel(r.on_order_date)} ({r.on_order_by_name})</span>
+                  <td>{(() => { const a = reorderAction(r); return a.text ? <span className={`text-xs ${a.tone === 'red' ? 'font-medium text-red-600 dark:text-red-400' : a.tone === 'amber' ? 'text-amber-600' : 'text-slate-500'}`}>{a.text}</span> : null; })()}</td>
+                  <td>{st.key === 'on_order' ? <span className="text-xs text-amber-700 dark:text-amber-400">On order</span>
                     : me.role !== 'viewer' ? <OrderedForm product={r.product_id} today={today} /> : <span className="text-xs text-red-600">Reorder</span>}</td>
                 </tr>
               );
             })}
-            {!data?.length && <tr><td colSpan={7} className="py-6 text-center text-slate-500">Nothing needs reordering.</td></tr>}
+            {!data?.length && <tr><td colSpan={8} className="py-6 text-center text-slate-500">Nothing needs reordering.</td></tr>}
           </tbody>
         </table>
       </div>

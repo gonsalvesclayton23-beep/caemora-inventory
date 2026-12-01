@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { getProfile } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { dateLabel } from '@/lib/format';
-import { filterInventory, statusOf, stockText, type InventoryRow } from '@/lib/inventory';
+import { filterInventory, reorderAction, statusOf, stockText, type InventoryRow } from '@/lib/inventory';
 import { countStatus } from './data';
 
 export const dynamic = 'force-dynamic';
@@ -48,7 +48,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
 
       <div className="card overflow-x-auto">
         <table className="table">
-          <thead><tr><th>Product</th><th className="num">Stock</th><th>Last count</th><th className="num">Reorder level</th><th>Status</th></tr></thead>
+          <thead><tr><th>Product</th><th className="num">Stock</th><th>Last count</th><th className="num">Reorder level</th><th>Status</th><th>Action</th></tr></thead>
           <tbody>
             {rows.map((r) => {
               const st = statusOf(r);
@@ -58,12 +58,13 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
                   <td className="num">{stockText(r)}</td>
                   <td className="whitespace-nowrap text-xs">{r.counted_on ? <>{dateLabel(r.counted_on)} · {r.counted_by_name ?? '—'}{!r.in_last_count && <div className="text-slate-500">Not in this count</div>}</> : '—'}</td>
                   <td className="num">{r.reorder_level ?? <span className="text-slate-400">—</span>}</td>
-                  <td><span className={`whitespace-nowrap rounded px-2 py-0.5 text-xs ${TONE[st.tone]}`}>{st.label}</span>
-                    {st.key === 'on_order' && <div className="text-xs text-slate-500">{r.on_order_ref}{r.on_order_date ? ` · ${dateLabel(r.on_order_date)}` : ''}</div>}</td>
+                  <td><span className={`whitespace-nowrap rounded px-2 py-0.5 text-xs ${TONE[st.tone]}`}>{st.label}</span></td>
+                  {/* INV-08: who to contact to reorder, or who ordered it */}
+                  <td>{(() => { const a = reorderAction(r); return a.text ? <span className={`text-xs ${a.tone === 'red' ? 'font-medium text-red-600 dark:text-red-400' : a.tone === 'amber' ? 'text-amber-600' : 'text-slate-500'}`}>{a.text}</span> : null; })()}</td>
                 </tr>
               );
             })}
-            {!rows.length && <tr><td colSpan={5} className="py-6 text-center text-slate-500">No products match.</td></tr>}
+            {!rows.length && <tr><td colSpan={6} className="py-6 text-center text-slate-500">No products match.</td></tr>}
           </tbody>
         </table>
       </div>

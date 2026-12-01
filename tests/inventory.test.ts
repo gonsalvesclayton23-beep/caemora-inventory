@@ -95,6 +95,6 @@ test('INV-04 AC4: the count day is a setting: Saturday moves the due date', () =
 
 // INV-05 -------------------------------------------------------------------------------------
 test('INV-05 AC1/AC4: the reorder list shows stock, level, quantity, last count, last supplier and price, and exports', () => {
-  assert.deepEqual(REORDER_EXPORT_COLUMNS, ['product', 'stock', 'reorder_level', 'order_qty', 'last_counted', 'last_supplier', 'last_price', 'last_price_currency', 'on_order_ref', 'on_order_date']);
+  assert.deepEqual(REORDER_EXPORT_COLUMNS, ['product', 'stock', 'reorder_level', 'order_qty', 'last_counted', 'last_supplier', 'last_price', 'last_price_currency', 'on_order_ref', 'on_order_date', 'action']);   // INV-08 added the action
   assert.match(readFileSync('app/(app)/inventory/reorder/page.tsx', 'utf8'), /Export/);
 });

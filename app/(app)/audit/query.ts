@@ -19,12 +19,14 @@ export async function auditPage(f: AuditFilters, limit: number, offset: number) 
   const pIds = ids('product_id', ['purchase_lines', 'shipment_items', 'listings']);
   const vIds = ids('vendor_id', ['payments', 'credit_notes']);
   const mIds = [...new Set([...ids('margin_product_id', ['margin_lines']), ...ids('a_id', ['margin_match_dismissed']), ...ids('b_id', ['margin_match_dismissed'])])];
-  const [p, v, m] = await Promise.all([
+  const [p, v, m, who] = await Promise.all([
     pIds.length ? supabase.from('products').select('id, name').in('id', pIds) : { data: [] },
     vIds.length ? supabase.from('vendors').select('id, name').in('id', vIds) : { data: [] },
     mIds.length ? supabase.from('margin_products').select('id, name').in('id', mIds) : { data: [] },
+    rows.some((r) => r.table_name === 'auth') ? supabase.from('profiles').select('email, full_name') : { data: [] },
   ]);
   const map = (d: any) => new Map<number, string>((d.data ?? []).map((x: any) => [x.id, x.name]));
-  const lookups: Lookups = { products: map(p), vendors: map(v), marginProducts: map(m) };
+  const people = new Map<string, string>(((who as any).data ?? []).filter((x: any) => x.email && x.full_name).map((x: any) => [String(x.email).toLowerCase(), x.full_name]));
+  const lookups: Lookups = { products: map(p), vendors: map(v), marginProducts: map(m), people };
   return { rows, error, count: count ?? 0, lookups };
 }

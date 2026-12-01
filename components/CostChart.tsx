@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 
 type Point = { month: string; total: number | null; salaries: number | null; other: number | null; lastYearTotal: number | null };
 const mon = (iso: string, long = false) => new Date(`${iso}T00:00:00Z`).toLocaleString('en-GB', { month: 'short', year: long ? 'numeric' : '2-digit', timeZone: 'UTC' });
-const gbp = (n: number) => `£${Math.round(n).toLocaleString('en-GB')}`;
+// OPX-04: £ or ₹ (₹ grouped the Indian way: ₹1,08,000)
+const fmt = (cur: 'GBP' | 'INR') => (n: number) => (cur === 'INR' ? `₹${Math.round(n).toLocaleString('en-IN')}` : `£${Math.round(n).toLocaleString('en-GB')}`);
 function niceMax(v: number) {
   if (v <= 0) return 100;
   const p = 10 ** Math.floor(Math.log10(v)), n = v / p;
@@ -11,7 +12,8 @@ function niceMax(v: number) {
 }
 
 /** OPX-03 AC3: operating cost per month: the total (always), salaries, everything else, and the total a year earlier (dashed). */
-export function CostChart({ data, showLastYear }: { data: Point[]; showLastYear: boolean }) {
+export function CostChart({ data, showLastYear, currency = 'GBP', highlight }: { data: Point[]; showLastYear: boolean; currency?: 'GBP' | 'INR'; highlight?: string }) {
+  const gbp = fmt(currency);
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(640);
   const [active, setActive] = useState<number | null>(null);
@@ -55,7 +57,7 @@ export function CostChart({ data, showLastYear }: { data: Point[]; showLastYear:
       </div>
       {!any ? <p className="py-8 text-center text-sm text-slate-500">No costs entered for this period yet</p> : (
         <div ref={box} className="relative" onMouseLeave={() => setActive(null)}>
-          <svg width={width} height={H} role="img" aria-label="Operating cost per month" className="block">
+          <svg width={width} height={H} role="img" aria-label={`Operating cost per month, in ${currency === 'INR' ? 'rupees' : 'pounds'}`} className="block">
             {[0, 0.5, 1].map((f) => (
               <g key={f}>
                 <line x1={left} x2={width - right} y1={y(f * max)} y2={y(f * max)} stroke="var(--chart-grid)" strokeWidth={1} />
@@ -65,6 +67,9 @@ export function CostChart({ data, showLastYear }: { data: Point[]; showLastYear:
             {tickIdx.map((i) => (
               <text key={i} x={x(i)} y={H - 8} textAnchor={data.length === 1 ? 'middle' : i === 0 ? 'start' : i === data.length - 1 ? 'end' : 'middle'} fontSize={11} fill="var(--chart-text)">{mon(data[i].month)}</text>
             ))}
+            {highlight && data.findIndex((d) => d.month === highlight) >= 0 && (() => { const i = data.findIndex((d) => d.month === highlight);
+              const w = Math.max(hit, 16), x0 = Math.max(left, x(i) - w / 2), x1 = Math.min(width - right, x(i) + w / 2);
+              return <rect x={x0} y={top} width={Math.max(0, x1 - x0)} height={plotH} fill="var(--chart-grid)" opacity={0.6} />; })()}
             {active != null && <line x1={x(active)} x2={x(active)} y1={top} y2={top + plotH} stroke="var(--chart-text)" strokeWidth={1} strokeDasharray="3 3" />}
             {[...lines].reverse().map((l) => path(l.get).map((p, i) => <path key={`${l.key}${i}`} d={p} fill="none" stroke={l.colour} strokeWidth={l.w} strokeDasharray={l.dash} strokeLinejoin="round" strokeLinecap="round" />))}
             {lines.filter((l) => !l.dash).map((l) => data.map((d, i) => {
