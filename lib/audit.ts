@@ -36,6 +36,9 @@ export const AREAS: Record<string, string> = {
   stock_events: 'Stock',
   count_sessions: 'Stock count',
   daily_dispatch: 'Daily dispatch',
+  operating_costs: 'Operating cost',
+  colleagues: 'Colleague',
+  cost_categories: 'Cost category',
 };
 export const AUDIT_ACTIONS: Record<string, string> = {
   INSERT: 'Added', UPDATE: 'Changed', DELETE: 'Deleted',
@@ -102,6 +105,9 @@ function recordLabel(r: AuditRow, d: Record<string, any>, l: Lookups): string {
     case 'margin_lines': return join(l.marginProducts?.get(Number(d.margin_product_id)) ?? `Margin line ${d.margin_product_id}`, PLATFORM[d.channel] ?? d.channel);
     case 'margin_match_dismissed': return join(l.marginProducts?.get(Number(d.a_id)) ?? `line ${d.a_id}`, l.marginProducts?.get(Number(d.b_id)) ?? `line ${d.b_id}`).replace(' · ', ' and ');
     case 'invoice_files': return d.file_name ?? d.path ?? `File ${r.row_key}`;
+    case 'operating_costs': return join(d.category, d.description, d.paid_on, d.amount != null && `${d.currency === 'INR' ? '₹' : '£'}${d.amount}`) || `Cost ${r.row_key}`;
+    case 'colleagues': return join(d.name, d.job) || `Colleague ${r.row_key}`;
+    case 'cost_categories': return d.label ?? d.code ?? '';
     default: return d.name ?? d.description ?? r.row_key ?? '';
   }
 }

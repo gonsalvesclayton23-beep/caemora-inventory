@@ -6,6 +6,7 @@ export const NAV: { href: string; label: string; who: 'all' | 'money' | 'admin' 
   { href: '/', label: 'Dashboard', who: 'all' },
   { href: '/margins', label: 'Product margins', who: 'all' },   // MRG-10: second, for everyone
   { href: '/sales', label: 'Sales', who: 'all' },                // SAL-01: everyone, Dispatch logins too
+  { href: '/costs', label: 'Operating costs', who: 'admin' },    // OPX-01: admins and the super admin only
   { href: '/purchases', label: 'Purchases', who: 'all' },
   { href: '/shipments', label: 'Shipments', who: 'all' },
   { href: '/inventory', label: 'Inventory', who: 'all' },
