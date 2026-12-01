@@ -54,7 +54,7 @@ export async function setFxRate(_: unknown, f: FormData): Promise<Result> {
 export async function acknowledgeBefore(_: unknown, f: FormData): Promise<Result> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc('acknowledge_flags_before', { p_month: String(f.get('month')), p_rule: String(f.get('rule') ?? '') || null });
-  revalidatePath('/flags');
+  revalidatePath('/issues');
   revalidatePath('/');
   return error ? { error: friendlyError(error) } : { ok: true, status: `${data} flags marked as seen` };
 }

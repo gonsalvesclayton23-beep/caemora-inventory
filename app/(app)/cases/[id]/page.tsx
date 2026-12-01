@@ -35,7 +35,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
 
   return (
     <div className="space-y-4">
-      <Link href="/cases" className="text-sm text-slate-500 hover:underline">← Cases</Link>
+      <Link href="/issues" className="text-sm text-slate-500 hover:underline">← Issues</Link>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <div className="text-xs text-slate-500">{c.rule_label}</div>

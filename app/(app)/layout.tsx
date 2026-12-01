@@ -32,8 +32,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // FLG-03 AC2: a badge with the number of my open cases
   const supabase = await createClient();
   const { count: myCases } = await supabase.from('v_my_cases').select('id', { count: 'exact', head: true });
-  const badge = (href: string) => href === '/cases' && myCases
-    ? <span className="ml-2 rounded-full bg-red-600 px-1.5 py-0.5 text-xs font-medium text-white" aria-label={`${myCases} open cases`}>{myCases}</span> : null;
+  const badge = (href: string) => href === '/issues' && myCases
+    ? <span className="ml-2 rounded-full bg-red-600 px-1.5 py-0.5 text-xs font-medium text-white" aria-label={`${myCases} to-dos`}>{myCases}</span> : null;
 
   return (
     <div className="min-h-dvh md:flex">

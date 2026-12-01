@@ -37,6 +37,6 @@ test('ROLE-01 AC2/AC4: a refused change says why instead of looking saved', () =
 });
 
 test('ROLE-01 AC1: the super admin can be given cases like an admin', () => {
-  for (const f of ['app/(app)/cases/page.tsx', 'app/(app)/cases/[id]/page.tsx'])
+  for (const f of ['app/(app)/issues/TodoView.tsx', 'app/(app)/cases/[id]/page.tsx'])
     assert.match(read(f), /'super_admin'/, f);
 });

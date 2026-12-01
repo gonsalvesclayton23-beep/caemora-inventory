@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import { friendlyError, type Result } from '@/lib/data';
 import { validateCount } from '@/lib/inventory';
 
-const done = () => { revalidatePath('/inventory', 'layout'); revalidatePath('/cases', 'layout'); revalidatePath('/', 'layout'); };
+const done = () => { revalidatePath('/inventory', 'layout'); revalidatePath('/issues'); revalidatePath('/cases', 'layout'); revalidatePath('/', 'layout'); };
 
 /** INV-02: save a count; only products with a figure are in it. */
 export async function saveCount(_: unknown, f: FormData): Promise<Result> {

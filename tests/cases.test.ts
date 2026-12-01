@@ -15,7 +15,8 @@ test('FLG-03 AC1: due 3 working days away (Mon–Fri): raised Fri 27 Nov → due
 });
 test('FLG-03 AC2: "My cases (2)", a Cases tab with a badge, and each case links to its line', () => {
   assert.equal(myCasesLabel(2), 'My cases (2)');
-  assert.deepEqual(NAV.find((n) => n.href === '/cases'), { href: '/cases', label: 'Cases', who: 'all' });
+  // FLG-05 (1 Dec 2026): the Cases tab is now part of Issues, which carries the badge
+  assert.deepEqual(NAV.find((n) => n.href === '/issues'), { href: '/issues', label: 'Issues', who: 'all' });
   assert.equal(caseLink({ entity_type: 'purchase_lines', entity_id: 131, shipment_id: null }), '/purchases/131');
   assert.equal(caseLink({ entity_type: 'shipment_items', entity_id: 9, shipment_id: 3 }), '/shipments/3');
   assert.equal(caseLink({ entity_type: 'shipments', entity_id: 3, shipment_id: null }), '/shipments/3');
