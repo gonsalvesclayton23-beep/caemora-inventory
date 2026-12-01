@@ -122,6 +122,9 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | INV-07 | Save next to each count on the count sheet, plus Save all | Admin, Data entry | Built |
 | DSP-05 | Custom period (From/To) for daily dispatch; past dispatches follow the period | All | Built |
 | FLG-04 | Related cases (same shipment or invoice) shown together and resolved in one go; no status buttons | Admin, Data entry | Built |
+| OPX-01 | Operating costs tab and colleagues list, admins and super admin only | Admin, Super admin | Built |
+| OPX-02 | Enter salaries per colleague and other costs per category (date paid, company, £ or ₹); copy last month | Admin, Super admin | Built |
+| OPX-03 | Operating cost totals, comparisons, % of sales, line chart, breakdowns, yearly totals | Admin, Super admin | Built |
 | ACC-02 | Change my password | All | Built |
 | ACC-03 | Audit trail of every change, by user | Admin, Viewer | Agreed |
 | ACC-04 | Login history for each user | Admin | Agreed |
@@ -633,6 +636,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 22 Nov 2026 | Jan–Oct 2026 are ready to settle (REC-04) |
 | 25 Nov 2026 | Daily FX rate shown on the dashboard for information only; costs and balances keep the monthly Wise rate (UI-04) |
 | 25 Nov 2026 | Speed targets set: pages under 2 seconds, actions under 1 second (NFR-07, NFR-09) |
+| 1 Dec 2026 | OPX-01..03: Operating costs for admins and the super admin; ₹ at the daily rate of the date paid; each cost tied to a company; copy last month; % of sales from the Sales tab |
 | 30 Nov 2026 | INV-07, DSP-05, FLG-04: per-row Save on counts (one visit = one count); custom dispatch period; related cases resolved together with one reference, no status buttons (Reopen kept) |
 | 29 Nov 2026 | SAL-01..03: Sales tab; super admin enters sales for all seven companies; Caemora Group = all seven, separate from Caemora Ltd; periods, comparisons with the period before and last year, line chart, calendar-year totals (changes DSH-04: admins no longer enter sales) |
 | 29 Nov 2026 | DSP-04: units dispatched alongside merchant fulfilled orders (required, never fewer than orders); chart period switch (30 days, last calendar month, 3/6/12 months, weekly for 6 and 12) with totals compared with the period before; "MFN" renamed "Merchant fulfilled orders" |
