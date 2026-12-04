@@ -4,6 +4,7 @@ import type { Result } from '@/lib/data';
 import { LOSS_PLATFORMS, LOSS_TYPES, lossValue } from '@/lib/losses';
 import { gbp } from '@/lib/margin';
 import { deleteLoss, landedCostFor, saveLosses } from './actions';
+import { ProductPicker, type PickedProduct } from '@/components/ProductPicker';
 
 export interface LossRowValues { id?: number; product_id: number | null; product_name: string; qty: string; unit_cost_gbp: string; refund_gbp: string; recovered_gbp: string; reference: string; notes: string; already?: number }
 export interface LossValues { occurred_on: string; type: string; company_code: string; platform: string; shipment_id: number | null; shipment_label?: string | null; rows: LossRowValues[] }
@@ -17,11 +18,11 @@ export function LossForm({ initial, products, companies, canEdit, canDelete, los
   const [s, action, pending] = useActionState<Result | null, FormData>(saveLosses, null);
   const [d, del, deleting] = useActionState<Result | null, FormData>(deleteLoss, null);
   const setRow = (i: number, patch: Partial<LossRowValues>) => setV((x) => ({ ...x, rows: x.rows.map((r, j) => (j === i ? { ...r, ...patch } : r)) }));
-  const pickProduct = async (i: number, name: string) => {
-    const hit = products.find((p) => p.name.toLowerCase() === name.trim().toLowerCase());
-    setRow(i, { product_name: name, product_id: hit?.id ?? null });
-    if (hit) {
-      const cost = await landedCostFor(hit.id);
+  // PRD-10: the product is chosen from the catalogue; its latest landed cost is offered
+  const pickProduct = async (i: number, p: PickedProduct | null) => {
+    setRow(i, { product_name: p?.name ?? '', product_id: p?.id ?? null });
+    if (p) {
+      const cost = await landedCostFor(p.id);
       if (cost != null) setRow(i, { unit_cost_gbp: cost.toFixed(2) });
     }
   };
@@ -53,7 +54,6 @@ export function LossForm({ initial, products, companies, canEdit, canDelete, los
           {v.shipment_label && <p className="text-sm text-slate-500 sm:col-span-2 lg:col-span-4">From lost shipment <span className="font-medium">{v.shipment_label}</span>: one loss per product.</p>}
         </fieldset>
 
-        <datalist id="loss-products">{products.map((p) => <option key={p.id} value={p.name} />)}</datalist>
         <fieldset disabled={!canEdit} className="card overflow-x-auto">
           <table className="table">
             <thead><tr><th>Product</th><th className="num">Units</th><th className="num">Cost / unit £</th><th className="num">Goods £</th>
@@ -65,8 +65,7 @@ export function LossForm({ initial, products, companies, canEdit, canDelete, los
                   <tr key={i}>
                     <td className="min-w-64">
                       {v.shipment_id ? <span className="font-medium">{r.product_name}</span>
-                        : <input list="loss-products" value={r.product_name} onChange={(e) => pickProduct(i, e.target.value)} placeholder="Start typing a product…" className={field} />}
-                      {!r.product_id && r.product_name && !v.shipment_id && <div className="text-xs text-amber-600">Pick a product from the list.</div>}
+                        : <ProductPicker value={r.product_id ? { id: r.product_id, name: r.product_name, cae_code: null } : null} onChange={(p) => pickProduct(i, p)} disabled={!canEdit} />}
                       {!!r.already && <div className="text-xs text-amber-600">{r.already} already recorded as lost from this box</div>}
                     </td>
                     <td className="num"><input value={r.qty} onChange={(e) => setRow(i, { qty: e.target.value })} inputMode="numeric" className={`${field} w-20 text-right`} /></td>

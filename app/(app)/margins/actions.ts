@@ -40,6 +40,8 @@ export async function saveMarginProduct(_: unknown, f: FormData): Promise<Result
   try { p = JSON.parse(String(f.get('payload'))); } catch { return { error: 'Could not read the form.' }; }
   const name = String(p.name ?? '').trim();
   if (!name) return { error: 'Enter the product name.' };
+  // PRD-10: a new margin line belongs to a catalogue product
+  if (!p.id && !p.product_id) return { error: 'Choose the catalogue product (or create it) first.' };
   const out: Record<string, unknown> = {
     id: p.id ?? null, product_id: p.product_id ?? null, name, asin: text(p.asin), fnsku: text(p.fnsku), owner: text(p.owner), notes: text(p.notes),
     product_cost_currency: p.product_cost_currency === 'GBP' ? 'GBP' : 'INR', courier_currency: p.courier_currency === 'GBP' ? 'GBP' : 'INR',

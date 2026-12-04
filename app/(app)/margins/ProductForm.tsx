@@ -5,6 +5,7 @@ import {
 } from '@/lib/margin';
 import type { Result } from '@/lib/data';
 import { checkMarginDuplicate, saveMarginProduct } from './actions';
+import { ProductPicker } from '@/components/ProductPicker';
 import type { PlatformValues, ProductValues } from './values';
 import { displayState, nudgePrice, receiptLines, roundTo99 } from '@/lib/calculator';
 
@@ -169,10 +170,17 @@ export function ProductForm({ initial, companies, settings, canEdit, costNote }:
 
       {/* entered once per product (MRG-09) */}
       <div className="card grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div><span className="label">Caemora product ID</span>
-          <div className="py-2 font-semibold tabular-nums">{v.cae_code ?? <span className="font-normal text-slate-500">Given when saved (next number)</span>}</div>
+        {/* PRD-10: every margin line belongs to a catalogue product and shows its CAE ID */}
+        <div className="sm:col-span-2 lg:col-span-4"><span className="label">Catalogue product</span>
+          <ProductPicker allowCreate disabled={!canEdit}
+            value={v.product_id ? { id: v.product_id, name: v.name, cae_code: v.cae_code ?? null } : null}
+            onChange={(p) => setV((x) => ({ ...x, product_id: p?.id ?? null, name: p?.name ?? x.name, cae_code: p ? p.cae_code : (x.id ? x.cae_code : null) }))} />
+          {!v.product_id && v.id && <p className="mt-1 text-xs text-amber-600">Not linked: this line was made before margin lines were linked to the catalogue. Choose its catalogue product (or create it); the line then takes that product&apos;s CAE ID.</p>}
         </div>
-        <div className="sm:col-span-2 lg:col-span-3"><label><span className="label">Product</span><input value={v.name} onChange={setP('name')} className="input" disabled={!canEdit} /></label>
+        <div><span className="label">Caemora product ID</span>
+          <div className="py-2 font-semibold tabular-nums">{v.cae_code ?? <span className="font-normal text-slate-500">The catalogue product&apos;s ID</span>}</div>
+        </div>
+        <div className="sm:col-span-2 lg:col-span-3"><label><span className="label">Name on this line</span><input value={v.name} onChange={setP('name')} className="input" disabled={!canEdit} /></label>
           {dup?.message && (
             <div role="alert" className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 p-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
               <span>{dup.message}</span>

@@ -1,6 +1,8 @@
 'use client';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { checkProductDuplicate, createProduct, savePurchase, searchProducts, type ProductHit, type PurchaseInput } from '../actions';
+import { nextCaeCode } from '../../products/actions';
+import { createNotice } from '@/lib/catalogue';
 import { money, monthLabel } from '@/lib/format';
 import { uploadInvoiceFile, type UploadedFile } from '@/lib/invoiceUpload';
 
@@ -265,6 +267,8 @@ function ProductSearch({ company, onPick }: { company: string; onPick: (p: Produ
   async function create() {
     setErr(null);
     if (dup?.message) { setErr(dup.message); return; }
+    // PRD-10: say first that this creates a catalogue product, with its CAE ID
+    if (!confirm(createNotice(q, await nextCaeCode()))) return;
     const res = await createProduct({ name: q, company, ...draft });
     if (res.error) setErr(res.error);
     else if (res.product) { pick(res.product); setCreating(false); setDraft({ fnsku: '', asin: '', channel: 'FBA' }); }
@@ -293,7 +297,7 @@ function ProductSearch({ company, onPick }: { company: string; onPick: (p: Produ
         </ul>
       )}
       {q.trim().length >= 3 && !creating && (
-        <button type="button" className="btn-ghost text-indigo-600" onClick={() => setCreating(true)}>+ Add “{q.trim()}” as a new product</button>
+        <button type="button" className="btn-ghost text-indigo-600" onClick={() => setCreating(true)}>+ Create “{q.trim()}” as a new catalogue product</button>
       )}
       {creating && (
         <div className="grid grid-cols-1 gap-2 rounded-lg border border-dashed border-slate-300 p-3 sm:grid-cols-4 dark:border-slate-700">

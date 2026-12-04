@@ -19,6 +19,8 @@ select expect((select count(*) from listings where asin = 'BDUPASIN01') = 2, 'PR
 
 -- MRG-19: the same checks on new margin lines
 select test_as(clayton());
+-- PRD-10: margin lines belong to catalogue products
+insert into products (name) values ('Dup Margin Soap 75g'), ('Dup Margin Soap 75g (pack of 2)');
 select save_margin_product('{"name": "Dup Margin Soap 75g", "asin": "BDUPMRG001", "product_cost": 90, "courier_cost": 70, "fx_rate": 115, "platforms": []}');
 select expect_error($$select save_margin_product('{"name": "dup margin soap – 75G", "product_cost": 1, "courier_cost": 0, "fx_rate": 115, "platforms": []}')$$, '%Already created: Dup Margin Soap 75g%');
 select expect_error($$select save_margin_product('{"name": "Other soap", "asin": "bdupmrg001", "product_cost": 1, "courier_cost": 0, "fx_rate": 115, "platforms": []}')$$, '%Already created: Dup Margin Soap 75g (ASIN BDUPMRG001)%');

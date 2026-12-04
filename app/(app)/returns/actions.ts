@@ -18,14 +18,16 @@ export async function saveReturn(_: unknown, f: FormData): Promise<Result> {
   if (!(qty != null && Number.isInteger(qty) && qty > 0)) return { error: 'Enter the quantity, 1 or more.' };
   if (kind === 'customer' && !text(f, 'platform')) return { error: 'Choose the platform.' };
   if (kind === 'removal' && !text(f, 'removal_order_id')) return { error: 'Enter the removal order ID.' };
-  if (!text(f, 'product_text') && !text(f, 'fnsku') && !text(f, 'asin')) return { error: 'Enter the product, its FNSKU or its ASIN.' };
+  // PRD-10: always a catalogue product (the database refuses anything else entered on screen)
+  const productId = Number(f.get('product_id')) || null;
+  if (!productId) return { error: 'Choose the product from the catalogue.' };
   const t = cleanTracking(text(f, 'tracking_no'));
   const dispatched = num(f, 'dispatched_qty');
   const refund = num(f, 'refund_gbp');
   if (refund != null && !(refund >= 0)) return { error: 'Enter the refund as £, e.g. 29.99' };
   const row = {
     kind, company_code: text(f, 'company'), platform: kind === 'customer' ? text(f, 'platform') : null,
-    product_text: text(f, 'product_text') || null, asin: text(f, 'asin') || null, fnsku: text(f, 'fnsku') || null, qty,
+    product_id: productId, asin: text(f, 'asin') || null, fnsku: text(f, 'fnsku') || null, qty,
     dispatched_qty: kind === 'removal' ? dispatched : null, removal_order_id: kind === 'removal' ? text(f, 'removal_order_id') : null,
     removal_date: kind === 'removal' ? text(f, 'removal_date') || null : null, return_reason: text(f, 'return_reason') || null,
     buyer: text(f, 'buyer') || null, order_ref: text(f, 'order_ref') || null, carrier: text(f, 'carrier') || t.carrier,
@@ -33,9 +35,8 @@ export async function saveReturn(_: unknown, f: FormData): Promise<Result> {
   };
   const id = Number(f.get('id')) || null;
   const supabase = await createClient();
-  // a correction re-matches the product if what identifies it changed
   const { data, error } = id
-    ? await supabase.from('returns').update({ ...row, product_id: null, matched_by: null }).eq('id', id).select('id')
+    ? await supabase.from('returns').update(row).eq('id', id).select('id')
     : await supabase.from('returns').insert(row).select('id');
   if (error) return { error: say(error) };
   if (!data?.length) return { error: 'Only an admin or the India team can do this.' };
