@@ -1,5 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { useSalesView } from './SalesView';
+import { linePath } from './salesLine';
 
 const label = (iso: string, long = false) =>
   new Date(`${iso}T00:00:00Z`).toLocaleString('en-GB', { month: 'short', ...(long ? { year: 'numeric' } : {}), timeZone: 'UTC' });
@@ -7,6 +9,7 @@ const gbp = (n: number) => `£${Math.round(n).toLocaleString('en-GB')}`;
 
 /** DSH-04: one company's sales per month, last 12 months. Hover or tap a month for its figure; months not entered show a dash. */
 export function SalesBars({ name, months }: { name: string; months: { month: string; amount: number | null }[] }) {
+  const view = useSalesView();   // DSH-08: bars or a line
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(240);
   const [active, setActive] = useState<number | null>(null);
@@ -29,6 +32,16 @@ export function SalesBars({ name, months }: { name: string; months: { month: str
     <div ref={box} className="relative mt-2" onMouseLeave={() => setActive(null)}>
       <svg width={width} height={H} role="img" aria-label={`${name}: sales per month, last 12 months`} className="block">
         <line x1={0} x2={width} y1={base} y2={base} stroke="var(--chart-grid)" strokeWidth={1} />
+        {view === 'line' && (() => {
+          // DSH-08: a line through the months entered; a month not entered breaks it (marked at the base)
+          const x = (i: number) => band * i + band / 2, y = (v: number) => base - (v / max) * plotH;
+          return (
+            <g>
+              {linePath(months.map((m) => m.amount), x, y).map((d, k) => <path key={k} d={d} fill="none" stroke="var(--series-1)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />)}
+              {months.map((m, i) => m.amount != null && <circle key={m.month} cx={x(i)} cy={y(m.amount)} r={active === i ? 4 : 2.5} fill="var(--series-1)" />)}
+            </g>
+          );
+        })()}
         {months.map((m, i) => {
           const cx = band * i + band / 2, x0 = cx - barW / 2;
           const h = m.amount ? Math.max(1, (m.amount / max) * plotH) : 0;
@@ -37,7 +50,7 @@ export function SalesBars({ name, months }: { name: string; months: { month: str
           return (
             <g key={m.month}>
               {active === i && <rect x={band * i} y={top} width={band} height={plotH} fill="var(--chart-grid)" opacity={0.5} />}
-              {h > 0 && <path fill="var(--series-1)"
+              {view === 'bars' && h > 0 && <path fill="var(--series-1)"
                 d={`M${x0},${base} V${yTop + r} Q${x0},${yTop} ${x0 + r},${yTop} H${x0 + barW - r} Q${x0 + barW},${yTop} ${x0 + barW},${yTop + r} V${base} Z`} />}
               {m.amount == null && <line x1={x0} x2={x0 + barW} y1={base - 2} y2={base - 2} stroke="var(--chart-text)" strokeWidth={1} strokeDasharray="2 2" />}
               {first && <text x={cx} y={H - 3} textAnchor={i === 0 ? 'start' : 'end'} dx={i === 0 ? -barW / 2 : barW / 2} fontSize={10} fill="var(--chart-text)">{label(m.month)}</text>}

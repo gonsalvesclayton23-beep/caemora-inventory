@@ -137,6 +137,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | PRD-10 | Products chosen from the catalogue everywhere; every product has a CAE ID; creating one (purchase, margins) shows a notice; margin lines linked to the catalogue | All | Built |
 | RET-06 | Amazon removal orders: products, parcels, Return/Disposal/Liquidation, two checks, claim window | All (edit: Admin, Data entry) | Built |
 | RET-07 | Customer returns: refund type, date, return postage; returnless = loss; SAFE-T claim / eBay case | All (edit: Admin, Data entry) | Built |
+| DSH-08 | Dashboard sales tiles: Line / Bars switch | All | Built |
 | ACC-02 | Change my password | All | Built |
 | ACC-03 | Audit trail of every change, by user | Admin, Viewer | Agreed |
 | ACC-04 | Login history for each user | Admin | Agreed |
