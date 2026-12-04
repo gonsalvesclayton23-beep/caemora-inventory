@@ -42,6 +42,10 @@ export const AREAS: Record<string, string> = {
   operating_costs: 'Operating cost',
   colleagues: 'Colleague',
   cost_categories: 'Cost category',
+  returns: 'Return',
+  return_parts: 'Returned item',
+  return_lists: 'Returns setting',
+  loss_reimbursements: 'Reimbursement',
 };
 export const AUDIT_ACTIONS: Record<string, string> = {
   INSERT: 'Added', UPDATE: 'Changed', DELETE: 'Deleted',
@@ -116,6 +120,10 @@ function recordLabel(r: AuditRow, d: Record<string, any>, l: Lookups): string {
     case 'operating_costs': return join(d.category, d.description, d.paid_on, d.amount != null && `${d.currency === 'INR' ? '₹' : '£'}${d.amount}`) || `Cost ${r.row_key}`;
     case 'colleagues': return join(d.name, d.job) || `Colleague ${r.row_key}`;
     case 'cost_categories': return d.label ?? d.code ?? '';
+    case 'returns': return join(d.removal_order_id && `removal ${d.removal_order_id}`, d.product_text, d.tracking_no) || `Return ${r.row_key}`;
+    case 'return_parts': return join(`${d.qty ?? ''} × ${d.condition ?? ''}`, d.action) || `Item ${r.row_key}`;
+    case 'return_lists': return join(d.kind, d.label);
+    case 'loss_reimbursements': return join(d.amount != null && `${d.currency === 'INR' ? '₹' : '£'}${d.amount}`, d.reference) || `Reimbursement ${r.row_key}`;
     default: return d.name ?? d.description ?? r.row_key ?? '';
   }
 }

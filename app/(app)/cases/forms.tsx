@@ -29,8 +29,14 @@ export function GroupForm({ current, mine, others, groupLabel }: { current: numb
   const [rs, refAction, refPending] = useActionState(saveGroupReference, null);
   const [s, action, pending] = useActionState(resolveGroup, null);
   const [on, setOn] = useState<Record<number, boolean>>(Object.fromEntries(mine.map((c) => [c.id, true])));
-  const shortage = mine.some((c) => c.entity_type === 'shipment_items');
-  const amazon = mine.some((c) => c.rule === 'raise_amazon_case');
+  // the outcomes a case can close with: box shortages (SHP-08) and returns (RET-05); anything else closes with the note
+  const outcomesOf = (c: GroupCase): [string, string][] | null =>
+    c.entity_type === 'shipment_items' ? Object.entries(OUTCOMES)
+    : c.entity_type === 'returns' && c.rule === 'check_amazon_reimbursement' ? [['reimbursed', 'Reimbursed'], ['not_reimbursed', 'Not reimbursed']]
+    : c.entity_type === 'returns' && ['chase_return', 'removal_short', 'platform_case'].includes(c.rule) ? [['not_recovered', 'Not recovered (a loss)'], ['reimbursed', 'Reimbursed (a loss and the £ back)']]
+    : null;
+  const shortage = mine.some((c) => outcomesOf(c) != null);
+  const amazon = mine.some((c) => ['raise_amazon_case', 'removal_short', 'check_amazon_reimbursement'].includes(c.rule));
   const n = mine.filter((c) => on[c.id]).length;
   const ref = mine.find((c) => c.external_ref)?.external_ref ?? '';
   return (
@@ -44,11 +50,11 @@ export function GroupForm({ current, mine, others, groupLabel }: { current: numb
               <tr key={c.id} className={c.id === current ? 'bg-indigo-50/60 dark:bg-indigo-950/30' : ''}>
                 <td><input type="checkbox" name="case" value={c.id} checked={!!on[c.id]} onChange={(e) => setOn((x) => ({ ...x, [c.id]: e.target.checked }))} aria-label={`Include: ${c.title}`} /></td>
                 <td className="text-sm">{c.title}{c.id === current && <span className="ml-1 text-xs text-slate-500">(this case)</span>}</td>
-                {shortage && (c.entity_type === 'shipment_items' ? (
+                {shortage && (outcomesOf(c) ? (
                   <>
-                    <td><select name={`outcome_${c.id}`} defaultValue={c.rule === 'raise_amazon_case' ? 'amazon_reimbursed' : 'supplier_credit_note'} className="input" style={{ width: '13rem' }}>
-                      {Object.entries(OUTCOMES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                      <option value="">No outcome (close with the note)</option>
+                    <td><select name={`outcome_${c.id}`} defaultValue={c.rule === 'raise_amazon_case' ? 'amazon_reimbursed' : c.entity_type === 'shipment_items' ? 'supplier_credit_note' : outcomesOf(c)![0][0]} className="input" style={{ width: '15rem' }}>
+                      {outcomesOf(c)!.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                      {c.entity_type === 'shipment_items' && <option value="">No outcome (close with the note)</option>}
                     </select></td>
                     <td className="num"><input name={`gbp_${c.id}`} inputMode="decimal" style={{ width: '7rem' }} className="input text-right" aria-label={`£ reimbursed: ${c.title}`} /></td>
                   </>
@@ -65,7 +71,7 @@ export function GroupForm({ current, mine, others, groupLabel }: { current: numb
       )}
       {shortage && (
         <div className="flex flex-wrap items-end gap-2">
-          <label><span className="label">{amazon ? 'Amazon case ID (one for the whole shipment)' : 'Supplier reference'}</span>
+          <label><span className="label">{amazon ? 'Amazon case or reimbursement ID' : mine.some((c) => c.rule === 'platform_case' || c.rule === 'chase_return') ? 'Platform or carrier case reference' : 'Supplier reference'}</span>
             <input name="ref" defaultValue={ref} className="input w-64" placeholder={amazon ? 'e.g. 15155500001' : 'e.g. email of 3 Dec'} /></label>
           <button formAction={refAction} className={ghost} disabled={refPending || !n}>{refPending ? 'Saving…' : `Save on ${n} case${n === 1 ? '' : 's'}`}</button>
           <Msg s={rs} />

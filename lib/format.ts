@@ -16,6 +16,8 @@ export const dateLabel = (iso: string | null | undefined) =>
   iso ? new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit', timeZone: 'UTC' }) : '—';
 
 export const RULE_LABELS: Record<string, string> = {
+  chase_return: 'Chase return', removal_short: 'Raise Amazon case (removal)', platform_case: 'Open platform case',
+  check_amazon_reimbursement: 'Check Amazon reimbursement', product_not_in_catalogue: 'Product not in catalogue', frequent_returns: 'Frequent returns',
   price_change: 'Price changed',
   courier_change: 'Courier changed',
   courier_above_price: 'Courier > product price',

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { getProfile } from '@/lib/auth';
+import { getProfile, isStaff } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { referenceData } from '@/lib/data';
 import { dateLabel, monthLabel } from '@/lib/format';
@@ -40,7 +40,7 @@ export default async function LossesPage({ searchParams }: { searchParams: Promi
         <h1 className="text-2xl font-semibold">Losses</h1>
         <div className="flex gap-2">
           <a href={`/losses/export?${qs}`} className="btn-ghost border border-slate-300 dark:border-slate-700">Export CSV</a>
-          {me.role !== 'viewer' && <Link href="/losses/new" className="btn">+ Record a loss</Link>}
+          {isStaff(me) && <Link href="/losses/new" className="btn">+ Record a loss</Link>}
         </div>
       </div>
       <p className="text-sm text-slate-500">Lost shipments, damaged returns, refunds where the buyer kept the item, and expired goods. Net loss = goods at landed cost + refund to the buyer − anything recovered. All in £.</p>

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { getProfile } from '@/lib/auth';
+import { getProfile, isStaff } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { referenceData } from '@/lib/data';
 import { UK_TZ } from '@/lib/tz';
@@ -14,7 +14,7 @@ const blankRow = { product_id: null, product_name: '', qty: '1', unit_cost_gbp: 
 /** LOS-01 / LOS-04: a new loss; with ?shipment=ID, one line per product of that lost box (loss_lines_for_shipment). */
 export default async function NewLoss({ searchParams }: { searchParams: Promise<{ shipment?: string }> }) {
   const me = await getProfile();
-  if (me.role === 'viewer') redirect('/losses');
+  if (!isStaff(me)) redirect('/losses');
   const sp = await searchParams;
   const supabase = await createClient();
   const [{ companies }, { data: products }] = await Promise.all([

@@ -10,6 +10,7 @@ export const NAV: { href: string; label: string; who: 'all' | 'money' | 'admin' 
   { href: '/purchases', label: 'Purchases', who: 'all' },
   { href: '/shipments', label: 'Shipments', who: 'all' },
   { href: '/inventory', label: 'Inventory', who: 'all' },
+  { href: '/returns', label: 'Returns', who: 'all' },              // RET-01: every role (Dispatch logins read)
   { href: '/dispatch', label: 'Daily dispatch', who: 'dispatch' },
   { href: '/products', label: 'Products', who: 'all' },
   { href: '/issues', label: 'Issues', who: 'all' },              // FLG-05: Flags and Cases together

@@ -60,6 +60,7 @@ export default async function ProductStock({ params }: { params: Promise<{ id: s
                   {h.kind === 'delivery' && <>+{h.change} received, <Link href={`/shipments/${h.shipment_id}`} className="underline">{h.box_label}</Link></>}
                   {h.kind === 'delivery_correction' && <>{h.change > 0 ? '+' : '−'}{Math.abs(h.change)} correction to received, <Link href={`/shipments/${h.shipment_id}`} className="underline">{h.box_label}</Link></>}
                   {h.kind === 'count_corrected' && <>Count corrected {h.old_qty} → {h.change}</>}
+                  {h.kind === 'return' && <>+{h.change} returned, <Link href={`/returns/${h.return_id}`} className="underline">{h.return_label}</Link></>}
                 </td>
                 <td className="num">{h.kind === 'count' || h.kind === 'count_corrected' ? `= ${h.change}` : `${h.change > 0 ? '+' : ''}${h.change}`}</td>
                 <td>{h.by_name ?? '—'}</td>
