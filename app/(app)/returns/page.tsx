@@ -3,7 +3,7 @@ import { getProfile, isAdmin, isStaff } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { referenceData } from '@/lib/data';
 import { dateLabel } from '@/lib/format';
-import { parseReturnFilters, receivedText, RETURN_STATUSES, statusLabel, trackingUrl } from '@/lib/returns';
+import { parseReturnFilters, receivedText, REMOVAL_STATUSES, REMOVAL_TYPES, removalStatusLabel, removalTypeLabel, RETURN_STATUSES, statusLabel, trackingUrl } from '@/lib/returns';
 import { returnLists } from './data';
 import { ReturnsNav } from './nav';
 
@@ -22,6 +22,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
   const f = parseReturnFilters(sp);
   const removal = f.kind === 'removal';
   const [{ companies }, lists, supabase] = await Promise.all([referenceData(), returnLists(), createClient()]);
+  if (removal) return <RemovalOrders me={me} sp={sp} companies={companies} />;
   let q = supabase.from('v_returns').select('*').eq('kind', f.kind).order('return_date', { ascending: false }).order('id', { ascending: false }).limit(500);
   if (f.company) q = q.eq('company_code', f.company);
   if (f.platform && !removal) q = q.eq('platform', f.platform);
@@ -73,6 +74,70 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
               );
             })}
             {!rows.length && <tr><td colSpan={7} className="py-6 text-center text-slate-500">Nothing here.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/** RET-06: the Amazon removals tab lists removal orders (each with its products and parcels). */
+async function RemovalOrders({ me, sp, companies }: { me: any; sp: Record<string, string | undefined>; companies: { code: string; name: string }[] }) {
+  const supabase = await createClient();
+  const f = parseReturnFilters(sp);
+  const rstatus = REMOVAL_STATUSES.some((x) => x.key === sp.rstatus) ? sp.rstatus! : null;
+  const rtype = REMOVAL_TYPES.some((x) => x.key === sp.type) ? sp.type! : null;
+  let q = supabase.from('v_removal_orders').select('*').order('requested_on', { ascending: false, nullsFirst: false }).order('id', { ascending: false }).limit(500);
+  if (f.company) q = q.eq('company_code', f.company);
+  if (rstatus) q = q.eq('status', rstatus);
+  if (rtype) q = q.eq('order_type', rtype);
+  if (f.month) { const end = new Date(`${f.month}T00:00:00Z`); end.setUTCMonth(end.getUTCMonth() + 1); q = q.gte('requested_on', f.month).lt('requested_on', end.toISOString().slice(0, 10)); }
+  if (f.q) {
+    // search the order ID, its products (name, FNSKU) and its parcels' tracking numbers
+    const s = f.q.replace(/[%,()]/g, ' ');
+    const [{ data: byLine }, { data: byParcel }] = await Promise.all([
+      supabase.from('v_removal_lines').select('order_id').or(`product_name.ilike.%${s}%,fnsku.ilike.%${s}%`).limit(500),
+      supabase.from('returns').select('removal_line_id').ilike('tracking_no', `%${s}%`).not('removal_line_id', 'is', null).limit(500),
+    ]);
+    const lineIds = (byParcel ?? []).map((x: any) => x.removal_line_id);
+    const { data: viaParcel } = lineIds.length ? await supabase.from('removal_lines').select('order_id').in('id', lineIds) : { data: [] };
+    const ids = [...new Set([...(byLine ?? []), ...(viaParcel ?? [])].map((x: any) => x.order_id))];
+    q = q.or(`removal_order_id.ilike.%${s}%${ids.length ? `,id.in.(${ids.join(',')})` : ''}`);
+  }
+  const { data, error } = await q;
+  const rows = (data ?? []) as any[];
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h1 className="text-2xl font-semibold">Returns</h1>
+        {isStaff(me) && <Link href="/returns/removals/new" className="btn">+ Add a removal order</Link>}
+      </div>
+      <ReturnsNav here="/returns?tab=removals" admin={isAdmin(me)} />
+      <form className="flex flex-wrap items-end gap-2">
+        <input type="hidden" name="tab" value="removals" />
+        <label><span className="label text-xs">Company</span><select name="company" defaultValue={f.company ?? ''} className="input w-40"><option value="">All</option>{companies.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
+        <label><span className="label text-xs">Type</span><select name="type" defaultValue={rtype ?? ''} className="input w-40"><option value="">All</option>{REMOVAL_TYPES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}</select></label>
+        <label><span className="label text-xs">Amazon status</span><select name="rstatus" defaultValue={rstatus ?? ''} className="input w-36"><option value="">Any</option>{REMOVAL_STATUSES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}</select></label>
+        <label><span className="label text-xs">Month requested</span><input type="month" name="month" defaultValue={f.month?.slice(0, 7) ?? ''} className="input w-40" /></label>
+        <label><span className="label text-xs">Search</span><input name="q" defaultValue={f.q ?? ''} placeholder="Removal ID, product or tracking no." className="input w-64" /></label>
+        <button className="btn">Show</button>
+      </form>
+      {error && <p className="text-red-600">{error.message}</p>}
+      <div className="card overflow-x-auto">
+        <table className="table">
+          <thead><tr><th>Removal order</th><th>Company</th><th>Type</th><th className="num">Products</th><th className="num">Requested</th><th className="num">Shipped</th><th className="num">Received</th><th className="num">Left to ship</th><th>Amazon status</th></tr></thead>
+          <tbody>
+            {rows.map((o) => (
+              <tr key={o.id}>
+                <td className="whitespace-nowrap"><Link href={`/returns/removals/${o.id}`} className="font-medium hover:underline">{o.removal_order_id}</Link><div className="text-xs text-slate-500">{dateLabel(o.requested_on)}</div></td>
+                <td className="text-xs">{o.company_name}</td><td className="text-xs">{removalTypeLabel(o.order_type)}</td>
+                <td className="num">{o.products}</td><td className="num">{o.requested}{o.cancelled > 0 && <div className="text-xs text-slate-500">{o.cancelled} cancelled</div>}{o.disposed > 0 && <div className="text-xs text-red-600">{o.disposed} disposed</div>}</td>
+                <td className="num">{o.shipped}{o.parcels > 0 && <div className="text-xs text-slate-500">{o.parcels} parcel{o.parcels === 1 ? '' : 's'}</div>}</td>
+                <td className={`num ${o.received < o.shipped ? 'text-amber-600' : ''}`}>{o.received}</td><td className="num">{o.outstanding}</td>
+                <td><span className="whitespace-nowrap rounded bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">{removalStatusLabel(o.status)}</span></td>
+              </tr>
+            ))}
+            {!rows.length && <tr><td colSpan={9} className="py-6 text-center text-slate-500">Nothing here.</td></tr>}
           </tbody>
         </table>
       </div>

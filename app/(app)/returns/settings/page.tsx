@@ -18,13 +18,13 @@ export default async function ReturnSettingsPage() {
   const me = await getProfile();
   if (!isAdmin(me)) redirect('/returns');
   const [lists, supabase] = await Promise.all([returnLists(), createClient()]);
-  const { data } = await supabase.from('settings').select('key, value').in('key', ['returns_chase_days', 'frequent_returns_count', 'frequent_returns_days']);
+  const { data } = await supabase.from('settings').select('key, value').in('key', ['returns_chase_days', 'frequent_returns_count', 'frequent_returns_days', 'removal_in_process_days', 'amazon_claim_days']);
   const values = Object.fromEntries((data ?? []).map((s: any) => [s.key, Number(s.value)]));
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-semibold">Returns</h1>
       <ReturnsNav here="/returns/settings" admin />
-      <div className="card space-y-2"><h2 className="font-medium">Days</h2><DaysForm values={values} /></div>
+      <div className="card space-y-2"><h2 className="font-medium">Days</h2><DaysForm values={values} /><p className="text-xs text-slate-500">Amazon claim window: check the current reimbursement time limits in Seller Central. Amazon cases are due a week before it closes.</p></div>
       <div className="grid gap-4 lg:grid-cols-2">
         {KINDS.map(([kind, title]) => (
           <div key={kind} className="card">

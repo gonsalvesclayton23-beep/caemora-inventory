@@ -136,7 +136,7 @@ select test_as(tanvi());
 select receive_return(ret('VXFREQ3'), '2026-11-30', 1, '[{"condition":"opened_sellable","qty":1}]');
 select test_as(clayton());
 select expect((select count(*) from cases where rule = 'platform_case' and entity_id = ret('VXFREQ3') and status = 'open'
-                and title = '1 short, Amazon FBM return VXFREQ3, Mercedes Benz Bonnet Raised Star Emblem') = 1, 'RET-05 AC2: "Open platform case"');
+                and title = 'SAFE-T claim: 1 short, Amazon FBM return VXFREQ3, Mercedes Benz Bonnet Raised Star Emblem' /* RET-07: named for the platform */) = 1, 'RET-05 AC2: "Open platform case"');
 
 -- RET-05 AC1: in transit for more than 14 days since its tracking date → "Chase return"; closed as not found → Not received (and a loss)
 select refresh_return_flags(null, '2026-12-08');

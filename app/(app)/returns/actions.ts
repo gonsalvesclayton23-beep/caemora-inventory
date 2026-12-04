@@ -25,6 +25,9 @@ export async function saveReturn(_: unknown, f: FormData): Promise<Result> {
   const dispatched = num(f, 'dispatched_qty');
   const refund = num(f, 'refund_gbp');
   if (refund != null && !(refund >= 0)) return { error: 'Enter the refund as £, e.g. 29.99' };
+  const postage = num(f, 'return_postage_gbp');
+  if (postage != null && !(postage >= 0)) return { error: 'Enter the return postage as £, e.g. 3.20' };
+  const refundType = text(f, 'refund_type') || null;
   const row = {
     kind, company_code: text(f, 'company'), platform: kind === 'customer' ? text(f, 'platform') : null,
     product_id: productId, asin: text(f, 'asin') || null, fnsku: text(f, 'fnsku') || null, qty,
@@ -32,6 +35,7 @@ export async function saveReturn(_: unknown, f: FormData): Promise<Result> {
     removal_date: kind === 'removal' ? text(f, 'removal_date') || null : null, return_reason: text(f, 'return_reason') || null,
     buyer: text(f, 'buyer') || null, order_ref: text(f, 'order_ref') || null, carrier: text(f, 'carrier') || t.carrier,
     tracking_no: t.number || null, tracking_date: text(f, 'tracking_date') || null, refund_gbp: refund, notes: text(f, 'notes') || null,
+    ...(kind === 'customer' ? { refund_type: refundType, refund_on: text(f, 'refund_on') || null, return_postage_gbp: postage } : {}),
   };
   const id = Number(f.get('id')) || null;
   const supabase = await createClient();
@@ -110,7 +114,7 @@ export async function saveListItem(_: unknown, f: FormData): Promise<Result> {
 
 export async function saveReturnDays(_: unknown, f: FormData): Promise<Result> {
   const supabase = await createClient();
-  for (const key of ['returns_chase_days', 'frequent_returns_count', 'frequent_returns_days']) {
+  for (const key of ['returns_chase_days', 'frequent_returns_count', 'frequent_returns_days', 'removal_in_process_days', 'amazon_claim_days']) {
     const v = Number(text(f, key));
     if (!(Number.isInteger(v) && v >= 1 && v <= 365)) return { error: 'Each number must be a whole number from 1 to 365.' };
     const { data, error } = await supabase.from('settings').update({ value: v }).eq('key', key).select('key');

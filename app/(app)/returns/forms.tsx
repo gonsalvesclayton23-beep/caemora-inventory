@@ -1,7 +1,7 @@
 'use client';
 import { useActionState, useState } from 'react';
 import type { Result } from '@/lib/data';
-import { validateParts } from '@/lib/returns';
+import { REFUND_TYPES, validateParts } from '@/lib/returns';
 import { ProductPicker, type PickedProduct } from '@/components/ProductPicker';
 import { actionPart, markRefurbished, markSentFba, receiveReturn, saveListItem, saveReturn, saveReturnDays } from './actions';
 
@@ -51,6 +51,13 @@ export function ReturnForm({ draft, companies, platforms, carriers, reasons }: {
           <label><span className="label">Buyer (optional)</span><input name="buyer" defaultValue={v('buyer')} className="input" /></label>
           <label><span className="label">Order / shipment ID</span><input name="order_ref" defaultValue={v('order_ref')} className="input" /></label>
           <label><span className="label">Refunded to buyer £</span><input name="refund_gbp" defaultValue={v('refund_gbp')} inputMode="decimal" className="input text-right" /></label>
+          {/* RET-07: how and when the buyer was refunded, and the return postage we paid */}
+          <label className="sm:col-span-2"><span className="label">How the buyer was refunded</span>
+            <select name="refund_type" defaultValue={v('refund_type')} className="input"><option value="">Not refunded yet</option>{REFUND_TYPES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}</select>
+            <span className="text-xs text-slate-500">A returnless refund means nothing comes back: it is recorded as a loss straight away.</span>
+          </label>
+          <label><span className="label">Refund date</span><input type="date" name="refund_on" defaultValue={v('refund_on')} className="input" /></label>
+          <label><span className="label">Return postage we paid £</span><input name="return_postage_gbp" defaultValue={v('return_postage_gbp')} inputMode="decimal" className="input text-right" /></label>
         </>
       )}
       <label><span className="label">Carrier</span>
@@ -185,6 +192,8 @@ export function DaysForm({ values }: { values: Record<string, number> }) {
       <label><span className="label text-xs">Days in transit before &quot;Chase return&quot;</span><input name="returns_chase_days" defaultValue={values.returns_chase_days} className="input" style={{ width: '7rem' }} /></label>
       <label><span className="label text-xs">Returns of one product…</span><input name="frequent_returns_count" defaultValue={values.frequent_returns_count} className="input" style={{ width: '7rem' }} /></label>
       <label><span className="label text-xs">…within days (Frequent returns)</span><input name="frequent_returns_days" defaultValue={values.frequent_returns_days} className="input" style={{ width: '7rem' }} /></label>
+      <label><span className="label text-xs">Days before &quot;Removal still in process&quot;</span><input name="removal_in_process_days" defaultValue={values.removal_in_process_days} className="input" style={{ width: '7rem' }} /></label>
+      <label><span className="label text-xs">Amazon claim window (days)</span><input name="amazon_claim_days" defaultValue={values.amazon_claim_days} className="input" style={{ width: '7rem' }} /></label>
       <button className="btn" disabled={pending}>Save</button><Msg s={s} />
     </form>
   );

@@ -12,14 +12,15 @@ export const metadata = { title: 'Add a return' };
 export default async function NewReturnPage({ searchParams }: { searchParams: Promise<{ kind?: string }> }) {
   const me = await getProfile();
   if (!isStaff(me)) redirect('/returns');
-  const kind = (await searchParams).kind === 'removal' ? 'removal' : 'customer';
+  // RET-06: an Amazon removal is entered as a removal order (its products, then its parcels)
+  if ((await searchParams).kind === 'removal') redirect('/returns/removals/new');
   const [{ companies }, lists] = await Promise.all([referenceData(), returnLists()]);
   return (
     <div className="space-y-4">
-      <Link href={kind === 'removal' ? '/returns?tab=removals' : '/returns'} className="text-sm text-slate-500 hover:underline">← Returns</Link>
-      <h1 className="text-2xl font-semibold">{kind === 'removal' ? 'Add an Amazon removal' : 'Add a customer return'}</h1>
+      <Link href="/returns" className="text-sm text-slate-500 hover:underline">← Returns</Link>
+      <h1 className="text-2xl font-semibold">Add a customer return</h1>
       <div className="card">
-        <ReturnForm draft={{ kind }} companies={companies.map((c) => ({ value: c.code, label: c.name }))} platforms={lists.opts('platform')}
+        <ReturnForm draft={{ kind: 'customer' }} companies={companies.map((c) => ({ value: c.code, label: c.name }))} platforms={lists.opts('platform')}
           carriers={lists.opts('carrier')} reasons={lists.of('return_reason').map((r) => r.label)} />
       </div>
     </div>

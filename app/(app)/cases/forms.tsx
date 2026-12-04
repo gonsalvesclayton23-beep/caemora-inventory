@@ -33,10 +33,10 @@ export function GroupForm({ current, mine, others, groupLabel }: { current: numb
   const outcomesOf = (c: GroupCase): [string, string][] | null =>
     c.entity_type === 'shipment_items' ? Object.entries(OUTCOMES)
     : c.entity_type === 'returns' && c.rule === 'check_amazon_reimbursement' ? [['reimbursed', 'Reimbursed'], ['not_reimbursed', 'Not reimbursed']]
-    : c.entity_type === 'returns' && ['chase_return', 'removal_short', 'platform_case'].includes(c.rule) ? [['not_recovered', 'Not recovered (a loss)'], ['reimbursed', 'Reimbursed (a loss and the £ back)']]
+    : c.entity_type === 'returns' && ['chase_return', 'removal_not_received', 'removal_short', 'platform_case'].includes(c.rule) ? [['not_recovered', 'Not recovered (a loss)'], ['reimbursed', 'Reimbursed (a loss and the £ back)']]
     : null;
   const shortage = mine.some((c) => outcomesOf(c) != null);
-  const amazon = mine.some((c) => ['raise_amazon_case', 'removal_short', 'check_amazon_reimbursement'].includes(c.rule));
+  const amazon = mine.some((c) => ['raise_amazon_case', 'removal_short', 'removal_not_received', 'check_amazon_reimbursement'].includes(c.rule));
   const n = mine.filter((c) => on[c.id]).length;
   const ref = mine.find((c) => c.external_ref)?.external_ref ?? '';
   return (

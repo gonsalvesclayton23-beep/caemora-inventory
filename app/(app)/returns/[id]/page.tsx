@@ -4,7 +4,7 @@ import { getProfile, isAdmin, isStaff } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { referenceData } from '@/lib/data';
 import { dateLabel } from '@/lib/format';
-import { receivedText, statusLabel, trackingUrl } from '@/lib/returns';
+import { platformClaim, receivedText, refundTypeLabel, statusLabel, trackingUrl } from '@/lib/returns';
 import { UK_TZ } from '@/lib/tz';
 import { returnLists } from '../data';
 import { ActionForm, ReceiveForm, RefurbishedForm, ReturnForm, SentForm } from '../forms';
@@ -57,7 +57,11 @@ export default async function ReturnPage({ params }: { params: Promise<{ id: str
         <div><div className="text-slate-500">Received</div><div className={`font-medium ${r.short_qty > 0 ? 'text-red-600' : ''}`}>{receivedText(r)}</div>
           {r.received_qty != null && <div className="text-xs text-slate-500">{dateLabel(r.received_on)} by {r.received_by_display ?? '—'}</div>}</div>
         {removal ? <div><div className="text-slate-500">FNSKU · ASIN</div><div>{r.fnsku ?? '—'} · {r.asin ?? '—'}</div></div>
-          : <div><div className="text-slate-500">Buyer · order</div><div>{r.buyer ?? '—'} · {r.order_ref ?? '—'}</div>{r.refund_gbp != null && <div className="text-xs">Refunded £{Number(r.refund_gbp).toFixed(2)}</div>}</div>}
+          : <div><div className="text-slate-500">Buyer · order</div><div>{r.buyer ?? '—'} · {r.order_ref ?? '—'}</div>
+            {(r.refund_type || r.refund_gbp != null) && <div className="text-xs">Refunded{r.refund_gbp != null && ` £${Number(r.refund_gbp).toFixed(2)}`}: {refundTypeLabel(r.refund_type)}{r.refund_on && `, ${dateLabel(r.refund_on)}`}</div>}
+            {r.return_postage_gbp != null && <div className="text-xs">Return postage £{Number(r.return_postage_gbp).toFixed(2)}</div>}
+            <div className="text-xs text-slate-500">Claims go through: {platformClaim(r.platform)}</div></div>}
+        {removal && r.removal_line_id && <div className="sm:col-span-3 text-xs">Parcel of <RemovalLink lineId={r.removal_line_id} /></div>}
         {r.import_ref && <div className="sm:col-span-3 text-xs text-slate-500">Imported: {r.import_ref}</div>}
         {r.notes && <div className="sm:col-span-4 text-slate-600 dark:text-slate-300">{r.notes}</div>}
       </div>
@@ -119,4 +123,11 @@ export default async function ReturnPage({ params }: { params: Promise<{ id: str
       )}
     </div>
   );
+}
+
+/** RET-06: a parcel links back to its removal order. */
+async function RemovalLink({ lineId }: { lineId: number }) {
+  const supabase = await createClient();
+  const { data } = await supabase.from('v_removal_lines').select('order_id, removal_order_id').eq('id', lineId).maybeSingle();
+  return data ? <Link href={`/returns/removals/${data.order_id}`} className="text-indigo-600 hover:underline dark:text-indigo-400">removal order {data.removal_order_id}</Link> : null;
 }

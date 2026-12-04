@@ -77,3 +77,38 @@ export function reasonsReport(rows: ReasonRow[], from: string, to: string) {
     byPlatform: tally(inRange, (r) => r.platform || 'Unknown'),
   };
 }
+
+// ---------------------------------------------------------------- RET-06: Amazon removal orders
+export const REMOVAL_TYPES = [
+  { key: 'return', label: 'Return to address', note: 'shipped back to us, in one or more parcels' },
+  { key: 'disposal', label: 'Disposal', note: 'Amazon destroys it; nothing comes back' },
+  { key: 'liquidation', label: 'Liquidation', note: 'Amazon sells it off and pays a little' },
+] as const;
+export const REMOVAL_STATUSES = [{ key: 'in_process', label: 'In process' }, { key: 'completed', label: 'Completed' }, { key: 'cancelled', label: 'Cancelled' }] as const;
+export const removalTypeLabel = (k: string) => REMOVAL_TYPES.find((t) => t.key === k)?.label ?? k;
+export const removalStatusLabel = (k: string) => REMOVAL_STATUSES.find((t) => t.key === k)?.label ?? k;
+
+/** RET-06: what is left to ship on a product of a removal order (cancelled units stay at Amazon; disposed ones are losses). */
+export const outstanding = (l: { requested_qty: number; cancelled_qty: number; disposed_qty: number; shipped_qty: number }) =>
+  Math.max(l.requested_qty - l.cancelled_qty - l.disposed_qty - l.shipped_qty, 0);
+
+/** RET-06: a removal order's product line must add up: cancelled + disposed can't be more than requested. */
+export function validateRemovalLine(l: { requested: string; cancelled: string; disposed: string }): string | null {
+  const n = (s: string) => (s.trim() === '' ? 0 : Number(s));
+  const r = Number(l.requested), c = n(l.cancelled), d = n(l.disposed);
+  if (!(Number.isInteger(r) && r > 0)) return 'Enter the requested quantity, 1 or more';
+  if (![c, d].every((x) => Number.isInteger(x) && x >= 0)) return 'Quantities are whole numbers, 0 or more';
+  if (c + d > r) return `Cancelled and disposed can't be more than requested (${r})`;
+  return null;
+}
+
+// ---------------------------------------------------------------- RET-07: how the buyer was refunded
+export const REFUND_TYPES = [
+  { key: 'after_inspection', label: 'After we inspected it' },
+  { key: 'first_scan', label: 'Refund on first scan (prepaid label)' },
+  { key: 'returnless', label: 'Returnless refund (nothing comes back)' },
+] as const;
+export const refundTypeLabel = (k: string | null) => REFUND_TYPES.find((t) => t.key === k)?.label ?? '—';
+
+/** RET-07 AC2: the platform's claim: SAFE-T claim (Amazon FBM), eBay case (eBay), otherwise a platform case. */
+export const platformClaim = (platform: string | null) => (platform === 'AMAZON_FBM' ? 'SAFE-T claim' : platform === 'EBAY' ? 'eBay case' : 'Platform case');

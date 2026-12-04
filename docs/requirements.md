@@ -135,6 +135,8 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | RET-04 | Return reasons report; Frequent returns warning | All | Built |
 | RET-05 | Cases for returns: chase, short removal or return, check Amazon reimbursement; outcomes create losses and reimbursements | Admin, Data entry | Built |
 | PRD-10 | Products chosen from the catalogue everywhere; every product has a CAE ID; creating one (purchase, margins) shows a notice; margin lines linked to the catalogue | All | Built |
+| RET-06 | Amazon removal orders: products, parcels, Return/Disposal/Liquidation, two checks, claim window | All (edit: Admin, Data entry) | Built |
+| RET-07 | Customer returns: refund type, date, return postage; returnless = loss; SAFE-T claim / eBay case | All (edit: Admin, Data entry) | Built |
 | ACC-02 | Change my password | All | Built |
 | ACC-03 | Audit trail of every change, by user | Admin, Viewer | Agreed |
 | ACC-04 | Login history for each user | Admin | Agreed |
@@ -646,6 +648,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 22 Nov 2026 | Jan–Oct 2026 are ready to settle (REC-04) |
 | 25 Nov 2026 | Daily FX rate shown on the dashboard for information only; costs and balances keep the monthly Wise rate (UI-04) |
 | 25 Nov 2026 | Speed targets set: pages under 2 seconds, actions under 1 second (NFR-07, NFR-09) |
+| 4 Dec 2026 | RET-06/07: removal orders modelled as Amazon does (order → products → parcels; disposal/liquidation); customer refunds recorded; removal fees later |
 | 4 Dec 2026 | PRD-10: catalogue-only product choice; CAE IDs for every product (existing margin IDs kept); creating a product shows a notice |
 | 4 Dec 2026 | RET-01..05: Returns section replaces the returns workbook; the existing Losses register is extended (LOS-05..07 next), not duplicated; everyone (admins and the India team) records losses; GS = Goasales, OB = Caemora Ltd |
 | 1 Dec 2026 | FLG-05: one Issues tab instead of Flags and Cases; opens on To do; admins can assign any warning as a to-do |
