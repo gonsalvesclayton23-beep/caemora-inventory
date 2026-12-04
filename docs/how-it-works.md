@@ -44,10 +44,12 @@ Lists always follow this order. Selling one product through several companies' a
 | Override the monthly ₹/£ rate | ✓ | see only | | | |
 | Admin page (settings, VAT, case rules, count and dispatch days) | ✓ | ✓ | | | |
 | Sales | enter | see | see | see | see |
+| Returns and removals | edit | edit | edit | read | read |
+| Losses (and reimbursements) | edit | edit | edit | read | read |
 | Operating costs (salaries, rent, …) | enter | enter | **hidden** | **hidden** | **hidden** |
 | Daily dispatch figure | edit | edit | edit | read | **edit; the only screen besides the Dashboard** |
 
-There is exactly **one super admin** (Clayton, ROLE-01): everything an admin can do, plus the only one who activates logins, changes any role or name, and overrides the monthly ₹/£ rate. The super admin can't be demoted or deactivated in the app (only directly in Supabase). New logins start **inactive**: the super admin sets the role and ticks Active. A **Dispatch** login (DSP-01) sees only the Dashboard, Daily dispatch and Sales; any other page sends it back to the Dashboard. All of these rules are enforced **in the database** (row-level security and triggers), so they hold whatever screen or script touches the data.
+There is exactly **one super admin** (Clayton, ROLE-01): everything an admin can do, plus the only one who activates logins, changes any role or name, and overrides the monthly ₹/£ rate. The super admin can't be demoted or deactivated in the app (only directly in Supabase). New logins start **inactive**: the super admin sets the role and ticks Active. A **Dispatch** login (DSP-01) sees only the Dashboard, Daily dispatch, Sales, Returns and Losses (the last two read only); any other page sends it back to the Dashboard. All of these rules are enforced **in the database** (row-level security and triggers), so they hold whatever screen or script touches the data.
 
 ## 4. The screens (menu order: Dashboard, Product margins, then the rest)
 
@@ -61,6 +63,7 @@ There is exactly **one super admin** (Clayton, ROLE-01): everything an admin can
 | **Products** | Product master and the agreed courier rate card (admin edits) |
 | **Issues** | Flags and cases together (FLG-05): **To do** (opens first: everything with an owner and a due date) and **All warnings** (every automatic warning). See §7 and §8 |
 | **Inventory** | Home stock at 2 Copperfield Crescent per product, weekly counts, reorder levels, reorder list and shared reorder cases (see §6c) |
+| **Returns** | Customer returns and Amazon removal orders: received, split by condition, an action for each item; To send to FBA; Return reasons; Settings (admin). See §6f |
 | **Daily dispatch** | The day's total merchant fulfilled orders and the units in them, entered by the dispatch team once the labels are taken (see §6d) |
 | **Losses** | Lost shipments, damaged returns, refunds without the item back and expired goods; net loss per month; monthly report and CSV (see §6b) |
 | **Reconciliation** | Per supplier, company and month: opening, purchases, credit notes, payments, closing; settle or reopen a month (admin, viewer) |
@@ -126,6 +129,18 @@ There is exactly **one super admin** (Clayton, ROLE-01): everything an admin can
 - **₹ is converted to £ at the daily rate of the date paid** (the same ECB rate purchases use, locked on the cost); costs paid before daily rates began (25 Nov 2026) use that month's rate.
 - **Copy last month** copies the previous month's costs marked "repeats monthly" (salaries, rent, subscriptions) into the month, on the same day of the month; colleagues who have left are skipped and nothing is copied twice. Then correct any amount that changed.
 - The tab shows, for the period chosen (the same switch as Sales: Last month, 3, 6, 12 months, This year, Last year, All): the **total operating cost**, salaries and all other costs, the change on the period before and on the same months last year (a rise shows red), and the cost **as a % of Caemora Group sales** (from the Sales tab); a **line chart** (total, salaries, other costs, last year dashed); and breakdowns **by category**, **salaries by colleague** and **by company** (each company's costs against its own sales). **Yearly totals** (January to December) with % of sales.
+
+## 6f. Returns (RET-01..RET-05)
+
+Replaces the "Return to Address Details 2026" workbook. Everyone can open **Returns** (Dispatch logins too); admins and the India team add and update; viewers and Dispatch logins read. Every change is in the Audit log.
+- **Two tabs:** **Customer returns** (eBay, Amazon FBM, Shopify, OnBuy, Etsy: platform, company, product, quantity, return reason, buyer, order ID, refunded to buyer £, carrier, tracking number and date) and **Amazon removals** (company, removal order ID and date, ASIN, FNSKU, product, removal and dispatched quantities, carrier, tracking). Filters: company, platform, status (**In transit**, **Received**, **Actioned**, **Not received**), month; search by product, tracking number or removal ID. A **Track** link opens the carrier's tracking page (Royal Mail, Evri, DPD, Parcelforce, UPS; set in Settings).
+- **Product matching:** by FNSKU, then ASIN, then name, against the catalogue. No match: "Product not in catalogue" (a warning on Issues). The app never creates products; an admin adds it on Products and the return is saved again.
+- **Receive** (at 2 Copperfield Crescent): date, quantity, and the condition(s) (New/Unopened, Opened/Sellable, Opened/Unsellable). One parcel can be split across conditions; the parts must add up. **Received by** is always the person signed in. A receipt can be corrected until an item has an action.
+- **Short:** a removal that arrives short ("Received: 1 of 2, 1 short") raises **Raise Amazon case (removal)**; a short customer return raises **Open platform case**.
+- **Action for each item** (from the Actions list): **Back to inventory** (home stock +n, history "+1 returned, removal 261112U1E"), **Refurbish for resale** (shows Refurbishing; "Refurbished" adds it to stock), **Send to Amazon FBA** (held out of home stock, listed on **To send to FBA** until **Sent** with its FBA shipment ID), **Dispose** (no stock change; a **loss** is created at the product's latest landed cost, with the reason chosen, e.g. Expired). Each action keeps the date, who and the remark. When every item has an action the return is **Actioned**. A disposal from an Amazon removal raises **Check Amazon reimbursement**.
+- **Chase return:** a return or removal still in transit more than **14 days** after its tracking date raises a case. Closed **Not recovered** → the return is **Not received** and a loss is recorded for the missing units; closed **Reimbursed £x** → a loss and a reimbursement. The short-arrival cases close the same way.
+- **Return reasons:** for a date range, the count of customer returns per reason, per product and per platform. **Frequent returns:** 3 or more customer returns of one product within 30 days raises a warning.
+- **Settings** (admin): the lists (conditions, actions and what each does, loss reasons, platforms, carriers with their tracking page, return reasons) and the days (14 for Chase return; 3 returns in 30 days).
 
 ## 6b. Losses (LOS-01..LOS-04)
 
@@ -227,7 +242,7 @@ Every page should open within a second: its frame and a grey outline of the page
 2. Merge the pull request on GitHub. Vercel redeploys the site.
 3. `supabase/setup.sql` is the full database for a brand-new project only, never for the live one.
 
-Updates so far, in order: dashboard and invoices (22 Nov) → boxes (25 Nov) → daily FX (25 Nov) → companies and VAT (26 Nov) → margins (26 Nov) → margin platforms (26 Nov) → audit log (27 Nov) → cases and receiving (27 Nov) → company sales (27 Nov) → dashboard India/China charts (28 Nov) → margin fees (28 Nov) → no duplicate products (28 Nov) → CAE product IDs (28 Nov) → losses (28 Nov) → inventory (29 Nov) → dispatch and purchase checks (29 Nov) → speed (29 Nov) → super admin, part 1 then part 2 as separate queries (29 Nov) → dispatch units (29 Nov) → sales tab (29 Nov) → row counts and case groups (30 Nov) → operating costs (1 Dec) → product owners and costs in ₹ (1 Dec) → issues (1 Dec).
+Updates so far, in order: dashboard and invoices (22 Nov) → boxes (25 Nov) → daily FX (25 Nov) → companies and VAT (26 Nov) → margins (26 Nov) → margin platforms (26 Nov) → audit log (27 Nov) → cases and receiving (27 Nov) → company sales (27 Nov) → dashboard India/China charts (28 Nov) → margin fees (28 Nov) → no duplicate products (28 Nov) → CAE product IDs (28 Nov) → losses (28 Nov) → inventory (29 Nov) → dispatch and purchase checks (29 Nov) → speed (29 Nov) → super admin, part 1 then part 2 as separate queries (29 Nov) → dispatch units (29 Nov) → sales tab (29 Nov) → row counts and case groups (30 Nov) → operating costs (1 Dec) → product owners and costs in ₹ (1 Dec) → issues (1 Dec) → returns (4 Dec).
 
 ## 14. Decisions log
 
@@ -261,6 +276,7 @@ Updates so far, in order: dashboard and invoices (22 Nov) → boxes (25 Nov) →
 | 1 Dec 2026 | OPX-04: operating costs in £ and ₹ (£ costs also lock the day's rate); totals in both on Enter costs with a 12-month chart and a £ / ₹ switch; the overview has the switch too. Fixed: after "Cost added" the currency box and the amount's label could disagree |
 | 1 Dec 2026 | AUD-05: the audit log shows people's names, not emails (failed sign-ins show the name if the email is someone's, otherwise the email typed) |
 | 1 Dec 2026 | FLG-05: Flags and Cases merged into one "Issues" tab, opening on To do (cases, grouped by shipment/invoice), with All warnings (every flag) one click away. Admins can Assign any warning as a to-do (money ones to admins only). Old /flags and /cases addresses redirect; each case keeps its own page |
+| 4 Dec 2026 | RET-01..05: Returns replaces the returns workbook. One register for customer returns and Amazon removals; products matched by FNSKU, ASIN, name (never created); received by the person signed in; split by condition; actions from an admin list (each says what it does: stock, refurbish, FBA, loss); disposals and missing units become losses in the existing Losses register (extended, not a second one; to be renamed "Refunds & losses" in LOS-05..07); cases: Chase return (14 days), Raise Amazon case (removal), Open platform case, Check Amazon reimbursement; Frequent returns warning (3 in 30 days). Every list and day count is a setting. Every role can open Returns; admins and the India team edit. GS = Goasales, OB = Caemora Ltd (for the import) |
 | 28 Nov 2026 | LOS-01..04: Losses tab. Four types (the two "damaged return" items are one type); net loss = landed cost + refund − recovered, in £; admins and India team record, viewers read, admin deletes; recordable in settled months; a lost box offers "Record as loss" (by button, never automatic) |
 | 28 Nov 2026 | DSH-07: platform logos added to the dashboard ticker after the companies; Amazon and OnBuy shown as names (their logos aren't in the free icon set; Clayton can supply files) |
 | 28 Nov 2026 | MRG-22 AC5: the calculator display turns red for any loss (negative profit or ROI), not only below the ROI target |

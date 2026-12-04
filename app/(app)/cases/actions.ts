@@ -46,12 +46,14 @@ export async function resolveGroup(_: unknown, f: FormData): Promise<Result> {
     const raw = text(f, `gbp_${id}`).replace(/[£,\s]/g, '');
     const gbp = raw === '' ? null : Number(raw);
     if (gbp != null && !(gbp >= 0)) return { error: 'Enter £ amounts as numbers, e.g. 38.22' };
-    items.push({ case: id, outcome: outcome || null, gbp, note: note || null });
+    items.push({ case: id, outcome: outcome || null, gbp, note: note || null, ref: text(f, 'ref') || null });   // ref: returns cases keep it on the reimbursement
   }
   const supabase = await createClient();
   const { error } = await supabase.rpc('resolve_cases', { p_items: items });
   if (error) return { error: friendlyError(error) };
   revalidatePath('/shipments', 'layout');
+  revalidatePath('/returns', 'layout');
+  revalidatePath('/losses', 'layout');
   ids.forEach((id) => done(id));
   return { ok: true, status: `Resolved ${ids.length} case${ids.length === 1 ? '' : 's'}.` };
 }

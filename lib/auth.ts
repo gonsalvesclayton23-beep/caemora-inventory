@@ -26,4 +26,6 @@ export const canViewMoney = (p: Profile) => p.role === 'super_admin' || p.role =
 /** The super admin has every admin right (ROLE-01 AC1). */
 export const isAdmin = (p: Profile) => p.role === 'super_admin' || p.role === 'admin';
 /** ROLE-01: only the super admin changes logins and overrides the monthly ₹/£ rate. */
+/** Admins and the India team enter data; viewers and Dispatch logins read (Dispatch enters only the daily dispatch figure). */
+export const isStaff = (p: Profile) => p.role === 'super_admin' || p.role === 'admin' || p.role === 'data_entry';
 export const isSuperAdmin = (p: Profile) => p.role === 'super_admin';
