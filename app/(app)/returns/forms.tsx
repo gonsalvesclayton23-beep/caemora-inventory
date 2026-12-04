@@ -2,6 +2,7 @@
 import { useActionState, useState } from 'react';
 import type { Result } from '@/lib/data';
 import { validateParts } from '@/lib/returns';
+import { ProductPicker, type PickedProduct } from '@/components/ProductPicker';
 import { actionPart, markRefurbished, markSentFba, receiveReturn, saveListItem, saveReturn, saveReturnDays } from './actions';
 
 const Msg = ({ s }: { s: Result | null }) =>
@@ -15,6 +16,10 @@ export function ReturnForm({ draft, companies, platforms, carriers, reasons }: {
   const [s, action, pending] = useActionState(saveReturn, null);
   const removal = draft.kind === 'removal';
   const v = (k: string) => (draft[k] == null ? '' : String(draft[k]));
+  // PRD-10: the product is chosen from the catalogue; on a removal the FNSKU or ASIN pre-selects it
+  const [product, setProduct] = useState<PickedProduct | null>(draft.product_id ? { id: draft.product_id, name: draft.product_name ?? '', cae_code: draft.product_cae ?? null } : null);
+  const [fnsku, setFnsku] = useState(v('fnsku'));
+  const [asin, setAsin] = useState(v('asin'));
   return (
     <form action={action} className="grid gap-3 sm:grid-cols-4">
       {draft.id && <input type="hidden" name="id" value={draft.id} />}
@@ -27,9 +32,9 @@ export function ReturnForm({ draft, companies, platforms, carriers, reasons }: {
           <label><span className="label">Removal order ID</span><input name="removal_order_id" defaultValue={v('removal_order_id')} className="input" required /></label>
           <label><span className="label">Removal date</span><input type="date" name="removal_date" defaultValue={v('removal_date')} className="input" /></label>
           <label><span className="label">Removal quantity</span><input name="qty" defaultValue={v('qty')} inputMode="numeric" className="input text-right" required /></label>
-          <label><span className="label">FNSKU</span><input name="fnsku" defaultValue={v('fnsku')} className="input" /></label>
-          <label><span className="label">ASIN</span><input name="asin" defaultValue={v('asin')} className="input" /></label>
-          <label className="sm:col-span-2"><span className="label">Product (if no FNSKU or ASIN)</span><input name="product_text" defaultValue={v('product_text')} className="input" /></label>
+          <label><span className="label">FNSKU</span><input name="fnsku" value={fnsku} onChange={(e) => setFnsku(e.target.value)} className="input" /></label>
+          <label><span className="label">ASIN</span><input name="asin" value={asin} onChange={(e) => setAsin(e.target.value)} className="input" /></label>
+          <div className="sm:col-span-2"><span className="label">Product (from the catalogue)</span><ProductPicker name="product_id" required value={product} onChange={setProduct} find={fnsku || asin} /></div>
           <label><span className="label">Dispatched quantity</span><input name="dispatched_qty" defaultValue={v('dispatched_qty')} inputMode="numeric" className="input text-right" /></label>
         </>
       ) : (
@@ -37,7 +42,7 @@ export function ReturnForm({ draft, companies, platforms, carriers, reasons }: {
           <label><span className="label">Platform</span>
             <select name="platform" defaultValue={v('platform')} className="input" required><option value="">Choose…</option>{platforms.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</select>
           </label>
-          <label className="sm:col-span-2"><span className="label">Product</span><input name="product_text" defaultValue={v('product_text') || v('product_name')} className="input" required /></label>
+          <div className="sm:col-span-2"><span className="label">Product (from the catalogue)</span><ProductPicker name="product_id" required value={product} onChange={setProduct} /></div>
           <label><span className="label">Quantity</span><input name="qty" defaultValue={v('qty')} inputMode="numeric" className="input text-right" required /></label>
           <label className="sm:col-span-2"><span className="label">Return reason</span>
             <input name="return_reason" defaultValue={v('return_reason')} list="return-reasons" className="input" placeholder="Choose or type" />

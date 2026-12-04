@@ -32,8 +32,9 @@ values ('customer', 'EBAY', 'ALS', 'Mercedes Benz Bonnet Raised Star Emblem', 1,
 select expect((select product_name = 'Mercedes Benz Bonnet Raised Star Emblem' and matched_by = 'name' and status = 'in_transit' and platform = 'EBAY'
                 from v_returns where id = ret('VX628237048GB')), 'RET-01 AC2: saved with status In transit');
 -- RET-01: no match → flagged "Product not in catalogue", and no product is created
-insert into returns (kind, platform, company_code, product_text, qty, carrier, tracking_no, tracking_date)
-values ('customer', 'EBAY', 'YD', 'Mystery widget', 1, 'evri', 'EVRI-MYSTERY', '2026-11-25');
+-- (PRD-10: only an imported row can be saved without a catalogue product)
+insert into returns (kind, platform, company_code, product_text, qty, carrier, tracking_no, tracking_date, import_ref)
+values ('customer', 'EBAY', 'YD', 'Mystery widget', 1, 'evri', 'EVRI-MYSTERY', '2026-11-25', 'test row');
 select expect((select product_id is null and matched_by = 'none' from returns where id = ret('EVRI-MYSTERY')), 'RET-01: no match');
 select expect(not exists (select 1 from products where name = 'Mystery widget'), 'RET-01: the product is never created');
 reset role;

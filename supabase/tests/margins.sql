@@ -2,6 +2,9 @@
 -- Same checks as before MRG-09; lines are now a product line (costs, rate) with one row per platform.
 -- Runs after companies.sql (CMR is at 8% there) and ui04.sql (daily rates 20, 24, 25 Nov exist).
 
+-- PRD-10: margin lines belong to catalogue products, so the products are set up first
+reset role;
+insert into products (name) values ('Antifungal Soap - KetoSkin AF 75g'), ('Colgate dental floss 50m (pack of 1)');
 set role authenticated;
 select test_as('00000000-0000-0000-0000-00000000000a');
 

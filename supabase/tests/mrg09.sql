@@ -1,4 +1,7 @@
 -- MRG-09: one product line, every platform. Runs after margins.sql (soap on Amazon at £9.49, floss on eBay).
+-- PRD-10: margin lines belong to catalogue products, so the products are set up first
+reset role;
+insert into products (name) values ('ENO Lemon 5g (pack of 6)');
 set role authenticated;
 select test_as('00000000-0000-0000-0000-00000000000a');
 

@@ -1,4 +1,7 @@
 -- MRG-11/13/14/15/16/17/18 in the database. Runs after origin.sql.
+-- PRD-10: margin lines belong to catalogue products, so the products are set up first
+reset role;
+insert into products (name) values ('Cost test'), ('FBM test');
 set role authenticated;
 select test_as(clayton());
 
