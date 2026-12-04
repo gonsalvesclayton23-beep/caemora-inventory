@@ -46,6 +46,8 @@ export const AREAS: Record<string, string> = {
   return_parts: 'Returned item',
   return_lists: 'Returns setting',
   loss_reimbursements: 'Reimbursement',
+  removal_orders: 'Removal order',
+  removal_lines: 'Removal order product',
 };
 export const AUDIT_ACTIONS: Record<string, string> = {
   INSERT: 'Added', UPDATE: 'Changed', DELETE: 'Deleted',
@@ -123,6 +125,8 @@ function recordLabel(r: AuditRow, d: Record<string, any>, l: Lookups): string {
     case 'returns': return join(d.removal_order_id && `removal ${d.removal_order_id}`, d.product_text, d.tracking_no) || `Return ${r.row_key}`;
     case 'return_parts': return join(`${d.qty ?? ''} × ${d.condition ?? ''}`, d.action) || `Item ${r.row_key}`;
     case 'return_lists': return join(d.kind, d.label);
+    case 'removal_orders': return join(d.removal_order_id, d.order_type) || `Removal ${r.row_key}`;
+    case 'removal_lines': return join(d.fnsku ?? d.product_text, d.requested_qty != null && `${d.requested_qty} requested`) || `Removal product ${r.row_key}`;
     case 'loss_reimbursements': return join(d.amount != null && `${d.currency === 'INR' ? '₹' : '£'}${d.amount}`, d.reference) || `Reimbursement ${r.row_key}`;
     default: return d.name ?? d.description ?? r.row_key ?? '';
   }
