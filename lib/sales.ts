@@ -14,8 +14,7 @@ export function last12Months(today: string): string[] {
 
 export interface SalesRow { company_code: string; month: string; amount_gbp: number | string }
 
-export function salesTiles(rows: SalesRow[], companies: { code: string; name: string }[], today: string) {
-  const months = last12Months(today);
+export function salesTiles(rows: SalesRow[], companies: { code: string; name: string }[], today: string, months = last12Months(today)) {
   return SALES_COMPANIES.map((code) => {
     const mine = new Map(rows.filter((r) => r.company_code === code).map((r) => [r.month.slice(0, 10), Number(r.amount_gbp)]));
     const series = months.map((month) => ({ month, amount: mine.has(month) ? mine.get(month)! : null }));
@@ -85,6 +84,10 @@ export function salesSeries(rows: Rows, p: { months: string[] }) {
     return { month, group: g.total, entered: g.entered, lastYearGroup: groupMonth(rows, addMonth(month, -12)).total, companies };
   });
 }
+
+/** DSH-09: the dashboard's "Sales, last 12 months" covers exactly the Sales tab's "Last 12 months": the 12 complete months
+ *  ending last month (the current month is still running, so it is left out of both). */
+export const dashboardSalesMonths = (today: string) => salesPeriod('12m', today).months;
 
 /** SAL-03 AC2: totals for the period, for the Group and each company, against the period before and the same months last year. */
 export function periodSummary(rows: Rows, period: SalesPeriod, today: string) {

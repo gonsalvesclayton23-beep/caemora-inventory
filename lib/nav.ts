@@ -17,6 +17,7 @@ export const NAV: { href: string; label: string; who: 'all' | 'money' | 'admin' 
   { href: '/losses', label: 'Refunds & losses', who: 'all' },
   { href: '/reconciliation', label: 'Reconciliation', who: 'money' },
   { href: '/landed-cost', label: 'Landed cost', who: 'money' },
+  { href: '/supplier-checks', label: 'Supplier checks', who: 'admin' },  // SUP-01..03: admins and the super admin only
   { href: '/audit', label: 'Audit log', who: 'admin' },
   { href: '/admin', label: 'Admin', who: 'admin' },
 ];

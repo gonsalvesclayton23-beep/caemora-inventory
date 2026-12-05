@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { friendlyError, type Result } from '@/lib/data';
 import { duplicateMessage, findDuplicates } from '@/lib/duplicates';
+import { validateWeight } from '@/lib/supplier';
 
 export interface ProductHit {
   id: number;
@@ -12,6 +13,8 @@ export interface ProductHit {
   agreed_courier_currency: 'INR' | 'GBP';
   listings: { id: number; company_code: string; channel: string; fnsku: string | null; asin: string | null }[];
   last: { unit_price: number | null; courier_per_unit: number; currency: 'INR' | 'GBP'; period_month: string } | null;
+  /** SUP-04: each supplier's last stock line for the product (vendor id → line) */
+  lastByVendor?: Record<number, { unit_price: number | null; courier_per_unit: number; currency: 'INR' | 'GBP'; period_month: string; invoice_no: string | null }>;
 }
 
 /** Search by name, FNSKU or ASIN. Returns the rate card and the last purchase of each product. */
@@ -36,13 +39,18 @@ export async function searchProducts(q: string): Promise<ProductHit[]> {
   if (!products.length) return [];
 
   const { data: recent } = await supabase.from('purchase_lines')
-    .select('product_id, unit_price, courier_per_unit, currency, period_month')
+    .select('product_id, vendor_id, unit_price, courier_per_unit, currency, period_month, invoice_no, category')
     .in('product_id', products.map((p) => p.id))
     .order('period_month', { ascending: false }).order('id', { ascending: false }).limit(300);
   const last = new Map<number, any>();
-  for (const r of recent ?? []) if (!last.has(r.product_id)) last.set(r.product_id, r);
+  const byVendor = new Map<number, Record<number, any>>();
+  for (const r of recent ?? []) {
+    if (!last.has(r.product_id)) last.set(r.product_id, r);
+    const v = byVendor.get(r.product_id) ?? byVendor.set(r.product_id, {}).get(r.product_id)!;
+    if (r.category === 'stock' && !v[r.vendor_id]) v[r.vendor_id] = r;
+  }
 
-  return products.slice(0, 20).map((p) => ({ ...p, last: last.get(p.id) ?? null }));
+  return products.slice(0, 20).map((p) => ({ ...p, last: last.get(p.id) ?? null, lastByVendor: byVendor.get(p.id) ?? {} }));
 }
 
 /** PRD-08: is this new product already created? Exact duplicates come back with the product, ready to use. */
@@ -85,8 +93,8 @@ export interface PurchaseInput {
   invoiceNo: string;
   invoiceDate: string;
   shipment: { mode: 'none' } | { mode: 'existing'; id: number } |
-    { mode: 'new'; boxNo: string; amazonShipmentId: string; trackingNo: string; courier: string; createdOn: string };
-  lines: { productId: number; listingId: number | null; description: string; qty: number; unitPrice: number | null; courierPerUnit: number; remarks: string }[];
+    { mode: 'new'; boxNo: string; amazonShipmentId: string; trackingNo: string; courier: string; createdOn: string; weightKg: string };
+  lines: { productId: number; listingId: number | null; description: string; qty: number; unitPrice: number | null; courierPerUnit: number; remarks: string; increaseReason?: string }[];
   invoiceFile?: { path: string; name: string; type: string; size: number } | null;
 }
 
@@ -101,10 +109,12 @@ export async function savePurchase(input: PurchaseInput) {
   if (input.shipment.mode === 'existing') shipmentId = input.shipment.id;
   if (input.shipment.mode === 'new') {
     const s = input.shipment;
+    const w = validateWeight(s.weightKg);   // SUP-01 AC1: a new box needs its weight
+    if ('error' in w) return { error: w.error };
     const { data, error } = await supabase.from('shipments').insert({
       period_month: input.month, company_code: input.company, box_no: s.boxNo || null,
       amazon_shipment_id: s.amazonShipmentId.trim().toUpperCase() || null, tracking_no: s.trackingNo.trim() || null,
-      courier: s.courier || null, created_on: s.createdOn || null,
+      courier: s.courier || null, created_on: s.createdOn || null, weight_kg: w.kg,
       channel: s.amazonShipmentId ? 'FBA' : 'FBM', status: 'in_transit',
     }).select('id').single();
     if (error) return { error: friendlyError(error) };
@@ -116,6 +126,7 @@ export async function savePurchase(input: PurchaseInput) {
     company_code: input.company, vendor_id: input.vendorId, description: l.description, qty: l.qty,
     unit_price: l.unitPrice, currency: input.currency, courier_per_unit: l.courierPerUnit || 0,
     invoice_no: input.invoiceNo.trim() || null, invoice_date: input.invoiceDate || null, remarks: l.remarks || null,
+    increase_reason: l.increaseReason?.trim() || null,   // SUP-04
   })));
   if (error) {
     if (input.shipment.mode === 'new' && shipmentId) await supabase.from('shipments').delete().eq('id', shipmentId);
@@ -134,7 +145,7 @@ export async function savePurchase(input: PurchaseInput) {
 }
 
 const LINE_FIELDS = ['qty', 'unit_price', 'courier_per_unit', 'currency', 'invoice_no', 'invoice_date', 'defective_qty', 'short_qty',
-  'checked_by', 'remarks', 'remarks_2', 'company_code', 'vendor_id', 'amazon_case_id', 'reimbursement_id', 'reimbursed_gbp'] as const;
+  'checked_by', 'remarks', 'remarks_2', 'company_code', 'vendor_id', 'amazon_case_id', 'reimbursement_id', 'reimbursed_gbp', 'increase_reason'] as const;
 
 export async function updateLine(_: unknown, form: FormData): Promise<Result> {
   const supabase = await createClient();

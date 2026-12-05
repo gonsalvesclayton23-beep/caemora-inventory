@@ -58,6 +58,8 @@ export default function EditLineForm({ line, companies, vendors, settled, admin,
         </div>
         <Field line={line} disabled={ro("remarks")} name="remarks" label="Remarks" />
         <Field line={line} disabled={ro("remarks_2")} name="remarks_2" label="Remarks 2" />
+        {/* SUP-04: needed when the courier or price is higher than this supplier's last line for the product */}
+        <Field line={line} disabled={ro("remarks")} name="increase_reason" label="Reason for a higher courier or price (if raised)" />
         {settled && admin && (
           <label className="block"><span className="label">Reason for changing a settled month *</span>
             <input className="input" name="reason" required placeholder="e.g. Vendor sent corrected invoice" />

@@ -5,6 +5,7 @@ import { nextCaeCode } from '../../products/actions';
 import { createNotice } from '@/lib/catalogue';
 import { money, monthLabel } from '@/lib/format';
 import { uploadInvoiceFile, type UploadedFile } from '@/lib/invoiceUpload';
+import { increaseNotice } from '@/lib/supplier';
 
 interface Props {
   companies: { code: string; name: string }[];
@@ -25,6 +26,7 @@ interface Line {
   unitPrice: string;
   courierPerUnit: string;
   remarks: string;
+  increaseReason: string;
 }
 
 const n = (s: string) => (s.trim() === '' ? null : Number(s));
@@ -62,7 +64,7 @@ export default function PurchaseForm(props: Props) {
   const month = invoiceDate ? `${invoiceDate.slice(0, 7)}-01` : '';
   const [shipMode, setShipMode] = useState<'new' | 'existing' | 'none'>(props.initialShipment ? 'existing' : 'new');
   const [shipId, setShipId] = useState<number | ''>(props.initialShipment?.id ?? '');
-  const [ship, setShip] = useState({ boxNo: '', amazonShipmentId: '', trackingNo: '', courier: '', createdOn: '' });
+  const [ship, setShip] = useState({ boxNo: '', amazonShipmentId: '', trackingNo: '', courier: '', createdOn: '', weightKg: '' });
   const [lines, setLines] = useState<Line[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -86,7 +88,7 @@ export default function PurchaseForm(props: Props) {
       key: keyRef.current++, product: p, listingId: listing?.id ?? null, qty: '',
       unitPrice: sameCur?.unit_price != null ? String(Number(sameCur.unit_price)) : '',
       courierPerUnit: agreed != null ? String(Number(agreed)) : sameCur ? String(Number(sameCur.courier_per_unit)) : '',
-      remarks: '',
+      remarks: '', increaseReason: '',
     }]);
   }
 
@@ -95,12 +97,17 @@ export default function PurchaseForm(props: Props) {
   function submit() {
     setError(null);
     if (!invoiceDate) { setError('Enter the invoice date.'); return; }
+    // SUP-04: every increase needs its reason before saving
+    const missing = lines.find((l) => !l.increaseReason.trim() && increaseNotice({ courier: n(l.courierPerUnit) ?? 0, price: n(l.unitPrice) }, l.product.lastByVendor?.[vendorId] ?? null, currency));
+    if (missing) { setError(`${missing.product.name}: give a reason for the increase.`); return; }
+    if (shipMode === 'new' && !ship.weightKg.trim()) { setError('Enter the box weight (kg), from the courier\'s waybill.'); return; }
     const input: PurchaseInput = {
       month, company, vendorId, currency, invoiceNo, invoiceDate,
       shipment: shipMode === 'new' ? { mode: 'new', ...ship } : shipMode === 'existing' && shipId ? { mode: 'existing', id: Number(shipId) } : { mode: 'none' },
       lines: lines.map((l) => ({
         productId: l.product.id, listingId: l.product.listings.find((x) => x.company_code === company)?.id ?? null,
         description: l.product.name, qty: n(l.qty) ?? 0, unitPrice: n(l.unitPrice), courierPerUnit: n(l.courierPerUnit) ?? 0, remarks: l.remarks,
+        increaseReason: l.increaseReason,
       })),
     };
     start(async () => {
@@ -169,6 +176,7 @@ export default function PurchaseForm(props: Props) {
             <Field label="Tracking no."><input className="input" inputMode="numeric" value={ship.trackingNo} onChange={(e) => setShip({ ...ship, trackingNo: e.target.value })} /></Field>
             <Field label="Courier"><input className="input" value={ship.courier} onChange={(e) => setShip({ ...ship, courier: e.target.value })} /></Field>
             <Field label="Shipment date"><input className="input" type="date" value={ship.createdOn} onChange={(e) => setShip({ ...ship, createdOn: e.target.value })} /></Field>
+            <Field label="Box weight (kg) *"><input className="input" inputMode="decimal" placeholder="e.g. 23" value={ship.weightKg} onChange={(e) => setShip({ ...ship, weightKg: e.target.value })} /></Field>
           </div>
         )}
         {shipMode === 'existing' && (
@@ -206,6 +214,18 @@ export default function PurchaseForm(props: Props) {
                   <Field label="Courier/unit"><input className="input" inputMode="decimal" value={l.courierPerUnit} onChange={(e) => update(l.key, { courierPerUnit: e.target.value })} /></Field>
                 </div>
                 <input className="input mt-2" placeholder="Remarks (optional)" value={l.remarks} onChange={(e) => update(l.key, { remarks: e.target.value })} />
+                {/* SUP-04: a courier or price above this supplier's last line needs a reason, kept on the line */}
+                {(() => {
+                  const notice = increaseNotice({ courier: n(l.courierPerUnit) ?? 0, price: n(l.unitPrice) }, l.product.lastByVendor?.[vendorId] ?? null, currency);
+                  if (!notice) return null;
+                  const prev = l.product.lastByVendor?.[vendorId];
+                  return (
+                    <label className="mt-2 block rounded-lg border border-amber-300 bg-amber-50 p-2 text-sm dark:border-amber-800 dark:bg-amber-950/40">
+                      <span className="text-amber-800 dark:text-amber-300">{notice} since {prev?.invoice_no ? `invoice ${prev.invoice_no}` : 'last time'} ({monthLabel(prev!.period_month)}). Reason *</span>
+                      <input className="input mt-1" value={l.increaseReason} onChange={(e) => update(l.key, { increaseReason: e.target.value })} placeholder="e.g. courier rate went up: see courier invoice" />
+                    </label>
+                  );
+                })()}
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
                   <ul className="space-y-0.5">{w.map((x) => <li key={x} className="text-amber-700 dark:text-amber-400">⚠ {x}</li>)}</ul>
                   <span className="tabular-nums text-slate-600 dark:text-slate-300">{money(lineTotal, currency)}</span>

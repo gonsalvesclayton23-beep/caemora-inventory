@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { friendlyError, type Result } from '@/lib/data';
 import { shortFromReceived } from '@/lib/cases';
+import { validateWeight } from '@/lib/supplier';
 
 const STATUSES = ['in_transit', 'received', 'received_partial', 'lost', 'cancelled'];
 
@@ -52,7 +53,12 @@ export async function saveShipment(_: unknown, form: FormData): Promise<Result> 
   if (status === 'received' && kept.some((i) => i.defective_qty + i.short_qty > 0)) status = 'received_partial';
   const receivedOn = s('received_on') ?? (status.startsWith('received') ? new Date().toISOString().slice(0, 10) : null);
 
+  // SUP-01: the box's weight (kg); can be filled in or corrected later, never blanked once entered
+  const rawWeight = s('weight_kg');
+  let weight: number | undefined;
+  if (rawWeight != null) { const w = validateWeight(rawWeight); if ('error' in w) return { error: w.error }; weight = w.kg; }
   const patch: Record<string, unknown> = {
+    ...(weight != null ? { weight_kg: weight } : {}),
     status, received_on: receivedOn, received_by: s('received_by'), tracking_no: s('tracking_no'), courier: s('courier'), notes: s('notes'),
   };
   // SHP-08: where the box went (only an admin sees this field; the database also refuses anyone else)
@@ -71,12 +77,14 @@ export async function saveShipment(_: unknown, form: FormData): Promise<Result> 
 export async function putInBox(input: {
   lines: { lineId: number; qty: number }[];
   shipmentId: number | null;
-  newBox: { company_code: string; box_no: string; amazon_shipment_id: string; tracking_no: string; courier: string; created_on: string; channel: string } | null;
+  newBox: { company_code: string; box_no: string; amazon_shipment_id: string; tracking_no: string; courier: string; created_on: string; channel: string; weight_kg: string } | null;
 }): Promise<Result & { shipmentId?: number }> {
   const supabase = await createClient();
   const lines = input.lines.filter((l) => l.qty > 0);
   if (!lines.length) return { error: 'Tick at least one line and give it a quantity.' };
   if (!input.shipmentId && !input.newBox?.company_code) return { error: 'Choose the company for the new box.' };
+  // SUP-01 AC1: a new box needs its weight
+  if (!input.shipmentId) { const w = validateWeight(input.newBox?.weight_kg); if ('error' in w) return { error: w.error }; input.newBox!.weight_kg = String(w.kg); }
   const { data, error } = await supabase.rpc('put_in_box', {
     p_lines: lines.map((l) => ({ line_id: l.lineId, qty: l.qty })),
     p_shipment: input.shipmentId,
@@ -99,6 +107,9 @@ export async function createShipment(_: unknown, form: FormData): Promise<Result
   const amazonId = s('amazon_shipment_id')?.toUpperCase() ?? null;
   const boxNo = s('box_no');
   if (!amazonId && !boxNo && !s('tracking_no')) return { error: 'Enter at least a box no., Amazon shipment ID or tracking no.' };
+  // SUP-01 AC1: the box's weight, from the courier's waybill
+  const weight = validateWeight(s('weight_kg'));
+  if ('error' in weight) return { error: weight.error };
 
   // AC3: the same Amazon shipment and box must not be created twice
   if (amazonId) {
@@ -113,9 +124,34 @@ export async function createShipment(_: unknown, form: FormData): Promise<Result
   const { data, error } = await supabase.from('shipments').insert({
     period_month: month, company_code: company, channel: s('channel') ?? (amazonId ? 'FBA' : 'FBM'),
     box_no: boxNo, amazon_shipment_id: amazonId, tracking_no: s('tracking_no'), courier: s('courier'),
-    created_on: s('created_on'), notes: s('notes'), status: 'in_transit',
+    created_on: s('created_on'), notes: s('notes'), status: 'in_transit', weight_kg: weight.kg,
   }).select('id').single();
   if (error) return { error: friendlyError(error) };
   revalidatePath('/shipments');
   redirect(`/shipments/${data.id}?created=1`);
+}
+
+/** SUP-03 AC1: the courier's own bill, uploaded (file first, from the browser) against the boxes it covers. */
+export async function addCourierInvoice(input: {
+  boxes: number[]; vendorId: number | null; courier: string; invoiceNo: string; invoiceDate: string; amount: string; currency: 'INR' | 'GBP';
+  file: { path: string; name: string } | null; notes: string;
+}): Promise<Result> {
+  const supabase = await createClient();
+  const amount = Number(input.amount);
+  if (!input.boxes.length) return { error: 'Tick at least one box this bill covers.' };
+  if (!input.invoiceNo.trim()) return { error: 'Enter the courier invoice number.' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.invoiceDate)) return { error: 'Enter the invoice date.' };
+  if (!(amount > 0)) return { error: 'Enter the amount on the bill.' };
+  if (!input.file) return { error: 'Attach the courier invoice (PDF or photo).' };
+  const { data, error } = await supabase.from('courier_invoices').insert({
+    vendor_id: input.vendorId, courier: input.courier.trim() || null, invoice_no: input.invoiceNo.trim(), invoice_date: input.invoiceDate,
+    amount, currency: input.currency, storage_path: input.file.path, file_name: input.file.name, notes: input.notes.trim() || null,
+  }).select('id').single();
+  if (error) return { error: friendlyError(error) };
+  const { error: e2 } = await supabase.from('courier_invoice_boxes').insert(input.boxes.map((b) => ({ invoice_id: data.id, shipment_id: b })));
+  if (e2) return { error: friendlyError(e2) };
+  for (const b of input.boxes) revalidatePath(`/shipments/${b}`);
+  revalidatePath('/shipments');
+  revalidatePath('/supplier-checks');
+  return { ok: true, status: `Courier invoice ${input.invoiceNo.trim()} saved for ${input.boxes.length} box${input.boxes.length === 1 ? '' : 'es'}.` };
 }
