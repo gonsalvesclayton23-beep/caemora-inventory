@@ -3,6 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { friendlyError, type Result } from '@/lib/data';
+import { PRICE_CHANGE_WAITING } from '@/lib/payments';
 import { PLATFORMS, validateCosts } from '@/lib/margin';
 import { duplicateMessage, findDuplicates, typeAhead } from '@/lib/duplicates';
 
@@ -86,7 +87,10 @@ export async function saveMarginProduct(_: unknown, f: FormData): Promise<Result
   revalidatePath('/margins');
   revalidatePath(`/margins/${data}`);
   if (!p.id) redirect(`/margins/${data}?saved=1`);
-  return { ok: true, status: 'Saved.' };
+  // PRD-12 AC2: a change to the product or courier cost is held for the super admin
+  const { data: held } = await supabase.from('price_change_requests').select('id').eq('kind', 'margin_cost').eq('entity_id', Number(data))
+    .eq('status', 'pending').gte('requested_at', new Date(Date.now() - 60_000).toISOString()).limit(1);
+  return { ok: true, status: held?.length ? PRICE_CHANGE_WAITING : 'Saved.' };
 }
 
 export async function applyTodaysRate(_: unknown, f: FormData): Promise<Result> {

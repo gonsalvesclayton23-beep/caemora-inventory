@@ -4,7 +4,8 @@ import { getProfile, isAdmin } from '@/lib/auth';
 import { referenceData } from '@/lib/data';
 import { compareProduct, findMatches, fxLabel, gbp, pct, PLATFORMS, sortLines, type Channel } from '@/lib/margin';
 import { createClient } from '@/lib/supabase/server';
-import { marginSettings } from './data';
+import { marginSettings, todaysRate } from './data';
+import { fxDrop } from '@/lib/payments';
 import { loadProducts } from './load';
 
 export const dynamic = 'force-dynamic';
@@ -22,9 +23,20 @@ export default async function MarginsPage({ searchParams }: { searchParams: Prom
   const dir = sp.dir === 'desc' ? 'desc' : 'asc';
   const me = await getProfile();
   const supabase = await createClient();
-  const [{ companies }, { settings }, { products, error }, { data: dismissed }] = await Promise.all([
+  const [{ companies }, { settings }, { products, error }, { data: dismissed }, fx, { data: alertPct }] = await Promise.all([
     referenceData(), marginSettings(), loadProducts(), supabase.from('margin_match_dismissed').select('a_id, b_id'),
+    todaysRate(), supabase.from('settings').select('value').eq('key', 'fx_drop_alert_pct').maybeSingle(),
   ]);
+  // FX-02 AC1: products whose margin was worked out at a rate well above today's: landed cost and lowest profit, then and now
+  const dropPct = Number(alertPct?.value ?? 2);
+  const lowestProfit = (c: ReturnType<typeof compareProduct>) => {
+    const ps = c.rows.filter((r) => r.state === 'priced').map((r) => r.result!.profit);
+    return ps.length ? Math.min(...ps) : null;
+  };
+  const dropped = fx.rate == null ? [] : fxDrop(products.filter((p) => p.costs.productCostCurrency === 'INR' || p.costs.courierCurrency === 'INR').map((p) => {
+    const then = compareProduct(p.costs, p.entries, settings), now = compareProduct({ ...p.costs, fxRate: fx.rate! }, p.entries, settings);
+    return { id: p.id, name: p.name, fxRate: Number(p.costs.fxRate), landedThen: then.landed, landedNow: now.landed, profitThen: lowestProfit(then), profitNow: lowestProfit(now) };
+  }), fx.rate, dropPct);
 
   let rows = products.map((p) => {
     const c = compareProduct(p.costs, p.entries, settings);
@@ -62,6 +74,27 @@ export default async function MarginsPage({ searchParams }: { searchParams: Prom
           {isAdmin(me) && <Link href="/margins/new" className="btn">New line</Link>}
         </div>
       </div>
+
+      {dropped.length > 0 && (
+        <details className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200">
+          <summary className="cursor-pointer font-medium">
+            The ₹/£ rate has dropped to {fx.rate!.toFixed(2)}: {dropped.length} product{dropped.length === 1 ? '' : 's'} were worked out at a rate more than {dropPct}% higher. Their landed cost goes up and profit down →
+          </summary>
+          <table className="table mt-2">
+            <thead><tr><th>Product</th><th className="num">Rate used</th><th className="num">Down</th><th className="num">Landed then</th><th className="num">Landed now</th><th className="num">Lowest profit then</th><th className="num">Lowest profit now</th></tr></thead>
+            <tbody>{dropped.map((d) => (
+              <tr key={d.id}>
+                <td><Link href={`/margins/${d.id}`} className="hover:underline">{d.name}</Link></td>
+                <td className="num">{d.fxRate.toFixed(2)}</td><td className="num">−{d.dropPct}%</td>
+                <td className="num">{gbp(d.landedThen)}</td><td className="num">{gbp(d.landedNow)}</td>
+                <td className="num">{d.profitThen == null ? '—' : gbp(d.profitThen)}</td>
+                <td className="num">{d.profitNow == null ? '—' : gbp(d.profitNow)}{d.profitChange != null && d.profitChange < 0 && <span className="ml-1 text-xs">({gbp(d.profitChange)})</span>}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+          <p className="mt-1 text-xs">Open a product and use &quot;Use today&apos;s rate&quot; once you accept the new rate. The warning level ({dropPct}%) is a setting.</p>
+        </details>
+      )}
 
       {isAdmin(me) && matches.length > 0 && (
         <Link href="/margins/matches" className="block rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">

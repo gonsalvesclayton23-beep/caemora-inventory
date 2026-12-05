@@ -1,11 +1,14 @@
 import Link from 'next/link';
-import { getProfile, isAdmin } from '@/lib/auth';
+import { getProfile, isAdmin, isStaff, isSuperAdmin } from '@/lib/auth';
+import { referenceData } from '@/lib/data';
 import { createClient } from '@/lib/supabase/server';
 import { money, monthLabel } from '@/lib/format';
 import { RateCardForm } from '../admin/forms';
+import { NewProductForm } from './NewProductForm';
+import { PriceChanges } from './PriceChanges';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Products' };
+export const metadata = { title: 'Products catalogue' };
 
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ q?: string; company?: string }> }) {
   const { q, company } = await searchParams;
@@ -18,6 +21,12 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   if (q) { const s = q.replace(/[%,()]/g, ' ').trim(); query = query.or(`name.ilike.%${s}%,cae_code.ilike.${s}%`); }
   if (company) query = query.eq('listings.company_code', company.toUpperCase());
   const { data: products, error } = await query;
+  const [{ companies }, { data: changes }] = await Promise.all([
+    referenceData(),
+    // PRD-12: agreed rate changes waiting for the super admin
+    supabase.from('v_price_change_requests').select('id, kind, entity_id, label, summary, requested_by, requested_by_name, requested_at')
+      .eq('status', 'pending').eq('kind', 'rate_card').order('requested_at'),
+  ]);
 
   // last purchase of each product, for a quick price check
   const ids = (products ?? []).map((p: any) => p.id);
@@ -30,13 +39,18 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">Products</h1>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <h1 className="text-2xl font-semibold">Products catalogue</h1>
+        {/* PRD-11 AC2: admins and the India team add products here */}
+        {isStaff(me) && <NewProductForm companies={companies} />}
+      </div>
+      <PriceChanges changes={changes ?? []} superAdmin={isSuperAdmin(me)} me={me.id} admin={isAdmin(me)} />
       <form className="flex flex-wrap gap-2">
         <input name="q" defaultValue={q} placeholder="Search name or CAE ID…" className="input max-w-md" />
         <input name="company" defaultValue={company} placeholder="Company (e.g. ARC)" className="input w-40 uppercase" />
         <button className="btn">Search</button>
       </form>
-      <p className="text-sm text-slate-500">The agreed courier rate is checked on every purchase from its “from” month. {isAdmin(me) ? 'Edit it in the right-hand column.' : 'Only an admin can change it.'}</p>
+      <p className="text-sm text-slate-500">The agreed courier rate is checked on every purchase from its “from” month. {isAdmin(me) ? (isSuperAdmin(me) ? 'Edit it in the right-hand column.' : 'Edit it in the right-hand column; a change to an existing rate waits for the super admin\'s approval.') : 'Only an admin can change it.'}</p>
       {error && <p className="text-red-600">{error.message}</p>}
       <div className="card overflow-x-auto">
         <table className="table">

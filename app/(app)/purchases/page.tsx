@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/server';
 import { money, monthLabel } from '@/lib/format';
 import { groupByShipment, type GroupItem, type GroupShipment } from '@/lib/purchase-groups';
 import { DESTINATIONS } from '@/lib/cases';
+import { canViewMoney, getProfile } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Purchases' };
@@ -71,6 +72,18 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
     }
   }
   const groups = grouped ? groupByShipment((lines ?? []) as any[], items, shipments, otherMonths) : [];
+
+  // PAY-01 AC1: Paid / Part paid / Unpaid on each invoice, for those who see money (v_supplier_invoices shows them nothing otherwise)
+  const me = await getProfile();
+  const pay = new Map<string, string>();
+  const payKey = (l: any) => `${l.vendor_id}|${l.company_code}|${l.currency}|${l.invoice_no?.trim() || `month:${l.period_month}`}`;
+  if (canViewMoney(me) && lines?.length) {
+    const keys = [...new Set((lines ?? []).map((l: any) => l.invoice_no?.trim()).filter(Boolean))] as string[];
+    for (let i = 0; i < keys.length; i += 300) {
+      const { data } = await supabase.from('v_supplier_invoices').select('vendor_id, company_code, currency, invoice_key, pay_status, before_linking').in('invoice_key', keys.slice(i, i + 300));
+      for (const x of data ?? []) if (!x.before_linking || x.pay_status !== 'unpaid') pay.set(payKey({ ...x, invoice_no: x.invoice_key }), x.pay_status);
+    }
+  }
 
   const totals = new Map<string, number>();
   for (const l of lines ?? []) totals.set(l.currency, (totals.get(l.currency) ?? 0) + Number(l.line_total));
@@ -151,7 +164,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
                         <td className="num">{money(r.line.unit_price, r.line.currency)}</td>
                         <td className="num">{money(r.line.courier_per_unit, r.line.currency)}</td>
                         <td className="num">{money(r.value, r.line.currency)}</td>
-                        <td><InvoiceCell line={r.line} files={files} /></td>
+                        <td><InvoiceCell line={r.line} files={files} pay={pay.get(payKey(r.line))} /></td>
                         <td className={`num ${g.shipment && r.received < r.units ? 'text-amber-600' : ''}`}>{g.shipment ? r.received : '—'}</td>
                       </tr>
                     ))}
@@ -212,7 +225,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
                 <td className="num">{money(l.unit_price, l.currency)}</td>
                 <td className="num">{money(l.courier_per_unit, l.currency)}</td>
                 <td className="num">{money(l.line_total, l.currency)}</td>
-                <td><InvoiceCell line={l} files={files} /></td>
+                <td><InvoiceCell line={l} files={files} pay={pay.get(payKey(l))} /></td>
                 <td className="text-xs">{l.amazon_shipment_id ?? l.tracking_no ?? ''}<div className="text-slate-500">{l.shipment_status?.replace('_', ' ')}</div>
                   {(() => { const b = boxSummary.get(l.id); return b && (b.box_count > 1 || b.boxed_qty < l.qty) ? <div className="text-slate-600 dark:text-slate-300">{b.summary}</div> : null; })()}
                 </td>
@@ -228,7 +241,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
 }
 
 /** INV-F1: the invoice number with a link to its file, or a warning when no file is attached. */
-function InvoiceCell({ line, files }: { line: any; files: Map<string, { id: number; file_name: string }[]> }) {
+function InvoiceCell({ line, files, pay }: { line: any; files: Map<string, { id: number; file_name: string }[]>; pay?: string }) {
   if (!line.invoice_no) return <span className="text-amber-600">—</span>;
   const k = invoiceKey(line);
   const f = k ? files.get(k) : undefined;
@@ -238,6 +251,8 @@ function InvoiceCell({ line, files }: { line: any; files: Map<string, { id: numb
       {f?.length
         ? f.map((x) => <a key={x.id} href={`/invoices/file/${x.id}`} target="_blank" rel="noreferrer" title={x.file_name} className="text-indigo-600 hover:underline dark:text-indigo-400">📎</a>)
         : <span className="text-xs text-amber-600">no file</span>}
+      {pay && <span className={`ml-1 rounded px-1 text-xs ${pay === 'paid' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200' : pay === 'part' ? 'bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>
+        {pay === 'paid' ? 'Paid' : pay === 'part' ? 'Part paid' : 'Unpaid'}</span>}
     </span>
   );
 }

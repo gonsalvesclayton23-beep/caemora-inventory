@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { canViewMoney, getProfile, isAdmin } from '@/lib/auth';
 import { byCompanyOrder, referenceData } from '@/lib/data';
@@ -43,6 +44,8 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold">Reconciliation</h1>
+        {/* PAY-02: pay a supplier against its invoices */}
+        {isAdmin(me) && <Link href="/reconciliation/pay" className="btn">Pay supplier</Link>}
         {isAdmin(me) && period && (period.status === 'open'
           ? <form action={settleMonth}><input type="hidden" name="month" value={month} /><button className="btn">Settle {monthLabel(month!)}</button></form>
           : <ReopenForm month={month!} />)}
