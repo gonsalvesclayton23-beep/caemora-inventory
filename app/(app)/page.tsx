@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { quoteOfDay } from '@/lib/quotes';
 import { canViewMoney, getProfile, isAdmin, isSuperAdmin } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { byCompanyOrder, referenceData } from '@/lib/data';
@@ -103,6 +104,15 @@ export default async function Dashboard() {
         </div>
         <Clocks />
       </header>
+
+      {/* DSH-10: a business-mindset quote, the same for everyone all day (UK date) */}
+      {(() => { const q = quoteOfDay(today); return (
+        <figure className="rounded-xl border-l-4 border-indigo-500 bg-indigo-50 px-4 py-3 dark:bg-indigo-950/40">
+          <div className="text-xs font-medium uppercase tracking-wide text-indigo-700 dark:text-indigo-300">Quote of the day</div>
+          <blockquote className="mt-1 text-lg font-medium text-slate-800 dark:text-slate-100">&ldquo;{q.text}&rdquo;</blockquote>
+          <figcaption className="mt-1 text-sm text-slate-600 dark:text-slate-400">— {q.by}</figcaption>
+        </figure>
+      ); })()}
 
       <CompanyTicker />
 

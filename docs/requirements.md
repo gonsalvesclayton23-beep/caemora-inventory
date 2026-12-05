@@ -145,11 +145,13 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | RET-07 | Customer returns: refund type, date, return postage; returnless = loss; SAFE-T claim / eBay case | All (edit: Admin, Data entry) | Built |
 | DSH-08 | Dashboard sales tiles: Line / Bars switch | All | Built |
 | DSH-09 | Dashboard sales total uses the Sales tab's 12 complete months, so they match | All | Built |
+| DSH-10 | A business-mindset quote of the day on the dashboard, the same for everyone all day | All | Built |
 | SUP-01 | Box weight on every new box; courier per box and per kg; usual per kg; chart | Admin, Super admin (weight: Admin, Data entry) | Built |
 | SUP-02 | Courier per unit by product and month: ups/downs, up and stayed up, extra paid; price alongside | Admin, Super admin | Built |
 | SUP-03 | Courier invoice uploaded per box(es); bill vs charged; "No courier invoice" case from 1 Jan 2027 | Admin, Data entry (compare: Admin) | Built |
 | SUP-12 | Suppliers in the app: add (admins, India team; also from New purchase), edit and switch off (admins); no near-duplicates | Admin, Data entry | Built |
 | SUP-13 | Supplier catalogue tab: supplier ID and type (manufacturer, supplier, courier…), address and contacts, specialities, lead time, terms, courier used, paperwork with expiry, each supplier's page with what you buy from it, New purchase from a supplier | All (add, upload: Admin, Data entry; edit, delete a document: Admin) | Built |
+| SUP-14 | Suppliers and Supplier checks in one menu item: tabs Catalogue (all) and Supplier checks (admins); old address redirects | All (checks: Admin) | Built |
 | SHP-09 | Deleting a box needs the super admin's approval: ask with a reason, approve or reject, withdraw | All who edit (approve: Super admin) | Built |
 | SUP-04 | A reason is required when courier or price is above the supplier's last line; box ₹/kg shown on the box | Admin, Data entry | Built |
 | LOS-05 | Refunds & losses: one register; reason (admin list), source linked to its record, value at landed cost (£ and ₹), "Value needed"; shortage case outcomes create losses | All (edit: Admin, Data entry) | Built |
@@ -674,6 +676,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 6 Dec 2026 | SUP-12 suppliers in the app; SHP-09 box deletion approved by the super admin |
 | 7 Dec 2026 | SUP-13 supplier catalogue: own menu tab, supplier IDs, manufacturer and courier types, details, paperwork, supplier page linked to New purchase |
 | 8 Dec 2026 | PRD-11/12 Products catalogue and price-change approval; PAY-01..04 payments linked to invoices (opening/closing for Peace), checks before paying (inform only); FX-01/02 rate-drop alert at 2% |
+| 9 Dec 2026 | SUP-14 Supplier checks as a tab inside Suppliers; DSH-10 quote of the day (fixed list in the app) |
 | 6 Dec 2026 | DSH-09 (changes DSH-04 AC3): the dashboard's 12 months are the Sales tab's complete months; SUP-01..04 Supplier checks for the Indian supplier's courier charges |
 | 5 Dec 2026 | LOS-05..07 (the brief's LOS-01..03, renumbered as those IDs were taken): Losses renamed Refunds & losses; reason, source, landed-cost value in £ and ₹, reimbursements, net; shortage outcomes create losses |
 | 1 Dec 2026 | FLG-05: one Issues tab instead of Flags and Cases; opens on To do; admins can assign any warning as a to-do |

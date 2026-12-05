@@ -1,8 +1,9 @@
 import Link from 'next/link';
-import { getProfile, isStaff } from '@/lib/auth';
+import { getProfile, isAdmin, isStaff } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { kindLabel, SUPPLIER_COUNTRIES, SUPPLIER_KINDS } from '@/lib/suppliers';
 import { NewSupplierForm } from './forms';
+import { SuppliersTabs } from './SuppliersTabs';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Suppliers' };
@@ -41,6 +42,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
         <h1 className="text-2xl font-semibold">Suppliers</h1>
         <p className="text-sm text-slate-500">Everyone you deal with: manufacturers, suppliers and couriers. Open one for its details, paperwork and what you buy from it, and to start a new purchase from it. A supplier is never deleted: switch it off and it stops appearing on New purchase.</p>
       </header>
+      <SuppliersTabs active="catalogue" admin={isAdmin(me)} />
       <form className="flex flex-wrap items-center gap-2">
         <input name="q" defaultValue={q} placeholder="Search name, ID, speciality or city…" className="input max-w-md" />
         <select name="kind" defaultValue={kind ?? ''} className="input w-48">

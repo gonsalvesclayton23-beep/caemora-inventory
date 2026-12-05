@@ -27,6 +27,6 @@ test('Rename AC2: the Margins tab is called "Product margins" (menu, heading, ba
 test('Rename AC3: addresses and every other tab are unchanged', () => {
   assert.deepEqual(NAV.map((n) => `${n.href}=${n.label}`), [
     '/=Dashboard', '/margins=Product margins', '/sales=Sales', '/costs=Operating costs', '/purchases=Purchases', '/shipments=Shipments', '/inventory=Inventory', '/returns=Returns', '/dispatch=Daily dispatch', '/products=Products catalogue', '/suppliers=Suppliers', '/issues=Issues',
-    '/losses=Refunds & losses', '/reconciliation=Reconciliation', '/landed-cost=Landed cost', '/supplier-checks=Supplier checks', '/audit=Audit log', '/admin=Admin',
+    '/losses=Refunds & losses', '/reconciliation=Reconciliation', '/landed-cost=Landed cost', '/audit=Audit log', '/admin=Admin',
   ]);
 });

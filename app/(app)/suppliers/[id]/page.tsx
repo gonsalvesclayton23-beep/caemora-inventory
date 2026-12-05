@@ -135,7 +135,7 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
               ))}</tbody>
             </table>
           ) : <p className="text-sm text-slate-500">Nothing bought from this supplier yet.</p>}
-          {isAdmin(me) && products?.length ? <p className="mt-2 text-xs text-slate-500">Price and courier changes over time: <Link className="text-indigo-600 hover:underline dark:text-indigo-400" href="/supplier-checks?tab=products">Supplier checks</Link>.</p> : null}
+          {isAdmin(me) && products?.length ? <p className="mt-2 text-xs text-slate-500">Price and courier changes over time: <Link className="text-indigo-600 hover:underline dark:text-indigo-400" href="/suppliers/checks?tab=products">Supplier checks</Link>.</p> : null}
         </section>
       )}
     </div>
