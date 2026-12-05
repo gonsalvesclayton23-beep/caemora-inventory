@@ -27,5 +27,6 @@ export async function updateSupplier(id: number, input: SupplierInput & { active
   if (error) return { error: friendlyError(error) };
   if (!data?.length) return { error: 'Only an admin can change a supplier.' };
   revalidatePath('/suppliers');
+  revalidatePath(`/suppliers/${id}`);
   return { ok: true, status: 'Saved.' };
 }

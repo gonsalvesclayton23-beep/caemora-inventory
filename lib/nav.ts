@@ -13,6 +13,7 @@ export const NAV: { href: string; label: string; who: 'all' | 'money' | 'admin' 
   { href: '/returns', label: 'Returns', who: 'all' },              // RET-01: every role (Dispatch logins read)
   { href: '/dispatch', label: 'Daily dispatch', who: 'dispatch' },
   { href: '/products', label: 'Products', who: 'all' },
+  { href: '/suppliers', label: 'Suppliers', who: 'all' },        // SUP-13: the supplier catalogue, after Products
   { href: '/issues', label: 'Issues', who: 'all' },              // FLG-05: Flags and Cases together
   { href: '/losses', label: 'Refunds & losses', who: 'all' },
   { href: '/reconciliation', label: 'Reconciliation', who: 'money' },

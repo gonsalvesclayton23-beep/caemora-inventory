@@ -7,8 +7,8 @@ import { addCourierInvoice } from '../actions';
 type Box = { id: number; label: string; sent: string | null; covered: boolean };
 
 /** SUP-03 AC1: upload the courier's bill and tick the boxes it covers (one bill can cover several boxes sent together). */
-export function CourierInvoiceForm({ box, others, vendorId, currency, company, today }: {
-  box: Box; others: Box[]; vendorId: number | null; currency: 'INR' | 'GBP'; company: string; today: string;
+export function CourierInvoiceForm({ box, others, vendorId, currency, company, today, couriers = [] }: {
+  box: Box; others: Box[]; vendorId: number | null; currency: 'INR' | 'GBP'; company: string; today: string; couriers?: string[];
 }) {
   const [v, setV] = useState({ invoiceNo: '', invoiceDate: today, amount: '', courier: '', notes: '', currency });
   const [ticked, setTicked] = useState<number[]>([box.id]);
@@ -34,7 +34,8 @@ export function CourierInvoiceForm({ box, others, vendorId, currency, company, t
         <label><span className="label text-xs">Amount on the bill *</span><input className="input text-right" inputMode="decimal" value={v.amount} onChange={(e) => setV({ ...v, amount: e.target.value })} /></label>
         <label><span className="label text-xs">Currency</span>
           <select className="input" value={v.currency} onChange={(e) => setV({ ...v, currency: e.target.value as 'INR' | 'GBP' })}><option value="INR">₹ INR</option><option value="GBP">£ GBP</option></select></label>
-        <label><span className="label text-xs">Courier</span><input className="input" value={v.courier} onChange={(e) => setV({ ...v, courier: e.target.value })} placeholder="e.g. DHL" /></label>
+        <label><span className="label text-xs">Courier</span><input className="input" list="courier-names" value={v.courier} onChange={(e) => setV({ ...v, courier: e.target.value })} placeholder="e.g. DHL" />
+          <datalist id="courier-names">{couriers.map((c) => <option key={c} value={c} />)}</datalist></label>
         <label><span className="label text-xs">Courier invoice file *</span><input type="file" accept="application/pdf,image/*" className="input py-1.5 text-sm" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
       </div>
       <fieldset>

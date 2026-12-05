@@ -10,12 +10,14 @@ const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => { const
 // ---------------------------------------------------------------- SUP-12: suppliers in the app
 test('SUP-12 AC1: a supplier needs a name, a type, a 2-letter country and ₹ or £; other names are comma-separated', () => {
   const ok = validateSupplier({ name: '  Krishna   Pharma ', kind: 'supplier', country: 'in', default_currency: 'INR', aliases: 'KPT, Krishna P., KPT', notes: '' });
-  assert.deepEqual(ok, { row: { name: 'Krishna Pharma', kind: 'supplier', country: 'IN', default_currency: 'INR', aliases: ['KPT', 'Krishna P.'], notes: null } });
+  assert.ok('row' in ok);
+  const { name, kind, country, default_currency, aliases, notes } = ok.row;   // SUP-13 adds optional details (all blank here)
+  assert.deepEqual({ name, kind, country, default_currency, aliases, notes }, { name: 'Krishna Pharma', kind: 'supplier', country: 'IN', default_currency: 'INR', aliases: ['KPT', 'Krishna P.'], notes: null });
   assert.ok('error' in validateSupplier({ name: ' ', kind: 'supplier', country: 'IN', default_currency: 'INR', aliases: '', notes: '' }));
   assert.ok('error' in validateSupplier({ name: 'X', kind: 'boss', country: 'IN', default_currency: 'INR', aliases: '', notes: '' }));
   assert.ok('error' in validateSupplier({ name: 'X', kind: 'supplier', country: 'IND', default_currency: 'INR', aliases: '', notes: '' }));
   assert.ok('error' in validateSupplier({ name: 'X', kind: 'supplier', country: 'IN', default_currency: 'USD', aliases: '', notes: '' }));
-  assert.deepEqual(SUPPLIER_KINDS.map((k) => k.key), ['supplier', 'india_partner', 'alibaba', 'other']);
+  for (const k of ['supplier', 'india_partner', 'alibaba', 'other']) assert.ok(SUPPLIER_KINDS.some((x) => x.key === k), k);   // SUP-13 adds manufacturer and courier
 });
 
 test('SUP-12 AC1: a Suppliers page (linked from Purchases), and "+ New supplier" on New purchase that picks the new one', () => {
@@ -28,7 +30,7 @@ test('SUP-12 AC1: a Suppliers page (linked from Purchases), and "+ New supplier"
 });
 
 test('SUP-12 AC3: only admins see Edit (switch off instead of delete)', () => {
-  const page = read('app/(app)/suppliers/page.tsx');
+  const page = read('app/(app)/suppliers/[id]/page.tsx');   // SUP-13: Edit is on the supplier's own page
   assert.match(page, /isAdmin\(me\) && <EditSupplier/);
   assert.match(read('app/(app)/suppliers/forms.tsx'), /Active \(shown on New purchase\)/);
   assert.doesNotMatch(read('app/(app)/suppliers/actions.ts'), /\.delete\(/);
