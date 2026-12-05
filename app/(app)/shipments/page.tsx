@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Filters } from '@/components/Filters';
 import { referenceData } from '@/lib/data';
-import { getProfile } from '@/lib/auth';
+import { getProfile, isSuperAdmin } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { dateLabel, monthLabel } from '@/lib/format';
 
@@ -33,7 +33,12 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
   if (sp.month) q = q.eq('period_month', sp.month);
   if (sp.company) q = q.eq('company_code', sp.company);
   if (sp.q) { const t = sp.q.replace(/[%,()"\\]/g, ' ').trim(); q = q.or(`amazon_shipment_id.ilike."%${t}%",tracking_no.ilike."%${t}%",box_no.ilike."${t}"`); }
-  const { data: shipments, error } = await q;
+  const [{ data: shipments, error }, { data: pendingDel }] = await Promise.all([
+    q,
+    // SHP-09: boxes waiting for the super admin to approve deleting them
+    supabase.from('v_shipment_deletion_requests').select('id, shipment_id, box_label, reason, requested_by_name, requested_at').eq('status', 'pending').order('requested_at'),
+  ]);
+  const waiting = new Set((pendingDel ?? []).map((d: any) => d.shipment_id));
   const today = Date.now();
 
   return (
@@ -47,6 +52,15 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
           </div>
         )}
       </div>
+      {sp.deleted && <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">{sp.deleted} deleted. Its purchase lines are kept, no longer in a box.</p>}
+      {(pendingDel ?? []).length > 0 && (
+        <section className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+          <p className="font-medium">{isSuperAdmin(me) ? 'Waiting for your approval to delete' : 'Waiting for the super admin to approve deleting'}:</p>
+          <ul className="mt-1 space-y-0.5">{(pendingDel ?? []).map((d: any) => (
+            <li key={d.id}><Link href={`/shipments/${d.shipment_id}`} className="underline">{d.box_label}</Link>: “{d.reason}” · asked by {d.requested_by_name ?? 'someone'}</li>
+          ))}</ul>
+        </section>
+      )}
       <div className="flex flex-wrap gap-2 text-sm">
         {['in_transit', 'received_partial', 'received', 'lost', 'all'].map((s) => (
           <Link key={s} href={`/shipments?${new URLSearchParams({ ...(sp as Record<string, string>), status: s })}`}
@@ -70,7 +84,10 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
                   <div className="truncate font-medium">{s.amazon_shipment_id ?? (s.box_no ? `Box ${s.box_no}` : s.tracking_no ?? `Shipment #${s.id}`)}</div>
                   <div className="truncate text-xs text-slate-500">{s.company_code} · {s.channel ?? ''} · {s.tracking_no ?? 'no tracking'}</div>
                 </div>
-                <span className={`shrink-0 rounded px-2 py-0.5 text-xs ${STATUS_STYLE[s.status]}`}>{STATUS_LABEL[s.status]}</span>
+                <span className="flex shrink-0 flex-col items-end gap-1">
+                  <span className={`rounded px-2 py-0.5 text-xs ${STATUS_STYLE[s.status]}`}>{STATUS_LABEL[s.status]}</span>
+                  {waiting.has(s.id) && <span className="rounded bg-red-100 px-2 py-0.5 text-xs text-red-800 dark:bg-red-950 dark:text-red-200">Deletion requested</span>}
+                </span>
               </div>
               <div className="mt-2 flex justify-between text-xs text-slate-500">
                 <span>{s.purchase_lines.length} products · {units} units{missing ? ` · ${missing} short/defective` : ''}</span>

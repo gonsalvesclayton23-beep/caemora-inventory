@@ -155,3 +155,40 @@ export async function addCourierInvoice(input: {
   revalidatePath('/supplier-checks');
   return { ok: true, status: `Courier invoice ${input.invoiceNo.trim()} saved for ${input.boxes.length} box${input.boxes.length === 1 ? '' : 'es'}.` };
 }
+
+// ---------------------------------------------------------------- SHP-09: deleting a box needs the super admin's approval
+/** Ask for a box to be deleted, with a reason (the super admin's own request deletes it straight away). */
+export async function requestBoxDeletion(shipmentId: number, reason: string): Promise<Result & { deleted?: boolean }> {
+  const supabase = await createClient();
+  if (!reason.trim()) return { error: 'Give a reason for deleting this box.' };
+  const { data, error } = await supabase.rpc('request_shipment_deletion', { p_shipment: shipmentId, p_reason: reason });
+  if (error) return { error: friendlyError(error) };
+  const { data: req } = await supabase.from('shipment_deletion_requests').select('status').eq('id', Number(data)).maybeSingle();
+  revalidatePath('/shipments');
+  revalidatePath(`/shipments/${shipmentId}`);
+  revalidatePath('/issues');
+  if (req?.status === 'approved') return { ok: true, deleted: true, status: 'Box deleted.' };
+  return { ok: true, status: 'Sent to the super admin for approval.' };
+}
+
+/** The super admin approves (the box is deleted) or rejects a request. */
+export async function decideBoxDeletion(requestId: number, approve: boolean, note: string, shipmentId: number): Promise<Result & { deleted?: boolean }> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('decide_shipment_deletion', { p_request: requestId, p_approve: approve, p_note: note || null });
+  if (error) return { error: friendlyError(error) };
+  revalidatePath('/shipments');
+  revalidatePath(`/shipments/${shipmentId}`);
+  revalidatePath('/issues');
+  return { ok: true, deleted: approve, status: approve ? 'Box deleted.' : 'Request rejected: the box stays.' };
+}
+
+/** The person who asked (or an admin) withdraws a request that is still waiting. */
+export async function cancelBoxDeletion(requestId: number, shipmentId: number): Promise<Result> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('cancel_shipment_deletion', { p_request: requestId });
+  if (error) return { error: friendlyError(error) };
+  revalidatePath('/shipments');
+  revalidatePath(`/shipments/${shipmentId}`);
+  revalidatePath('/issues');
+  return { ok: true, status: 'Request withdrawn.' };
+}

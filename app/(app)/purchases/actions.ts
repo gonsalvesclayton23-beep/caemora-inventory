@@ -129,7 +129,8 @@ export async function savePurchase(input: PurchaseInput) {
     increase_reason: l.increaseReason?.trim() || null,   // SUP-04
   })));
   if (error) {
-    if (input.shipment.mode === 'new' && shipmentId) await supabase.from('shipments').delete().eq('id', shipmentId);
+    // SHP-09: only the empty box just made here is removed (the database refuses anything else)
+    if (input.shipment.mode === 'new' && shipmentId) await supabase.rpc('discard_new_shipment', { p_id: shipmentId });
     return { error: friendlyError(error) };
   }
   if (input.invoiceFile) {

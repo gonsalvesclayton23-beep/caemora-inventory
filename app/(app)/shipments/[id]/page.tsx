@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getProfile, isAdmin } from '@/lib/auth';
+import { getProfile, isAdmin, isStaff, isSuperAdmin } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { dateLabel, monthLabel } from '@/lib/format';
 import ReceiveForm from './ReceiveForm';
 import { CourierInvoiceForm } from './CourierInvoiceForm';
+import { DeleteBox } from './DeleteBox';
 import { fmtCur } from '@/lib/supplier';
 
 export const dynamic = 'force-dynamic';
@@ -49,11 +50,13 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
   // SUP-01/SUP-04: what the courier charged on this box comes to per kg (shown to whoever enters the box); SUP-03: its courier bills
   const sent = s.created_on as string | null;
   const near = (d: string, n: number) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
-  const [{ data: courierRows }, { data: billLinks }, { data: nearby }] = await Promise.all([
+  const [{ data: courierRows }, { data: billLinks }, { data: nearby }, { data: pendingDel }] = await Promise.all([
     supabase.from('v_box_courier').select('currency, units, courier, weight_used, weight_assumed, courier_per_kg, vendor_id').eq('shipment_id', s.id),
     supabase.from('courier_invoice_boxes').select('invoice_id').eq('shipment_id', s.id),
     sent ? supabase.from('shipments').select('id, box_no, amazon_shipment_id, created_on').neq('id', s.id).gte('created_on', near(sent, -14)).lte('created_on', near(sent, 14)).order('created_on').limit(60)
          : Promise.resolve({ data: [] as any[] }),
+    // SHP-09: a deletion request waiting for the super admin
+    supabase.from('v_shipment_deletion_requests').select('id, reason, requested_by, requested_by_name, requested_at').eq('shipment_id', s.id).eq('status', 'pending').maybeSingle(),
   ]);
   const billIds = (billLinks ?? []).map((b: any) => b.invoice_id);
   const { data: bills } = billIds.length ? await supabase.from('v_courier_invoices').select('*').in('id', billIds).order('invoice_date') : { data: [] as any[] };
@@ -73,6 +76,9 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
           {s.uk_shipment_id && ` · ${s.uk_shipment_id}`}{s.import_ref && ` · imported`}
         </p>
       </header>
+      {pendingDel && (isStaff(me) ? (
+        <DeleteBox shipmentId={s.id} label={boxLabel(s)} pending={pendingDel as any} me={{ id: me.id, superAdmin: isSuperAdmin(me), admin: isAdmin(me) }} />
+      ) : <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">Deletion of this box has been asked for; waiting for the super admin.</p>)}
       {created && <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">Shipment created. Now add the purchases that are in it.</p>}
       {me.role !== 'viewer' && (
         <div className="flex flex-wrap gap-2">
@@ -121,6 +127,11 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
             today={new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date())} />
         )}
       </section>
+      {/* SHP-09: deleting a box needs the super admin's approval */}
+      {isStaff(me) && !pendingDel && (
+        <DeleteBox shipmentId={s.id} label={boxLabel(s)} pending={(pendingDel as any) ?? null}
+          me={{ id: me.id, superAdmin: isSuperAdmin(me), admin: isAdmin(me) }} />
+      )}
       {(history?.length ?? 0) > 0 && (
         <section className="card">
           <h2 className="mb-2 font-medium">Count history</h2>
