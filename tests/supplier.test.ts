@@ -58,8 +58,10 @@ test('SUP-01 AC3/AC4: the chart: each supplier\'s median courier per kg per mont
 });
 
 test('SUP-01 AC5 / SUP-02 AC4: Supplier checks is in the menu for admins only', () => {
-  assert.deepEqual(NAV.find((n) => n.href === '/supplier-checks'), { href: '/supplier-checks', label: 'Supplier checks', who: 'admin' });
-  const page = read('app/(app)/supplier-checks/page.tsx');
+  // SUP-14: no longer its own menu item: a tab inside Suppliers, admins only
+  assert.equal(NAV.find((n) => n.href === '/suppliers')?.who, 'all');
+  assert.match(readFileSync('app/(app)/suppliers/SuppliersTabs.tsx', 'utf8'), /admin && <Link href="\/suppliers\/checks"/);
+  const page = read('app/(app)/suppliers/checks/page.tsx');
   assert.match(page, /isAdmin\(me\)/);
   assert.match(page, /v_supplier_boxes/);
   assert.match(page, /v_supplier_product_months/);
@@ -98,7 +100,7 @@ test('SUP-02 AC3: price is shown alongside, with its own extra paid', () => {
   const [eno] = courierRatchet([mk('2026-01-01', 105, 100, 250), mk('2026-02-01', 105, 100, 260)]);
   assert.equal(eno.extra_price, 1000);
   assert.deepEqual([eno.first_price, eno.latest_price, eno.price_ups], [250, 260, 1]);
-  assert.match(read('app/(app)/supplier-checks/page.tsx'), /extra_price/);
+  assert.match(read('app/(app)/suppliers/checks/page.tsx'), /extra_price/);
 });
 
 // ---------------------------------------------------------------- SUP-03: courier invoices
@@ -109,7 +111,7 @@ test('SUP-03 AC1: a Courier invoice column on Shipments and an upload on the box
 });
 
 test('SUP-03 AC2: bill against charged on Supplier checks', () => {
-  assert.match(read('app/(app)/supplier-checks/page.tsx'), /v_courier_invoice_check/);
+  assert.match(read('app/(app)/suppliers/checks/page.tsx'), /v_courier_invoice_check/);
 });
 
 // ---------------------------------------------------------------- SUP-04: a reason for an increase

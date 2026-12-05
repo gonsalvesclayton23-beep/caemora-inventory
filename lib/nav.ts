@@ -13,12 +13,11 @@ export const NAV: { href: string; label: string; who: 'all' | 'money' | 'admin' 
   { href: '/returns', label: 'Returns', who: 'all' },              // RET-01: every role (Dispatch logins read)
   { href: '/dispatch', label: 'Daily dispatch', who: 'dispatch' },
   { href: '/products', label: 'Products catalogue', who: 'all' },   // PRD-11
-  { href: '/suppliers', label: 'Suppliers', who: 'all' },        // SUP-13: the supplier catalogue, after Products
+  { href: '/suppliers', label: 'Suppliers', who: 'all' },        // SUP-13: the supplier catalogue, after Products; SUP-14: Supplier checks is a tab inside it
   { href: '/issues', label: 'Issues', who: 'all' },              // FLG-05: Flags and Cases together
   { href: '/losses', label: 'Refunds & losses', who: 'all' },
   { href: '/reconciliation', label: 'Reconciliation', who: 'money' },
   { href: '/landed-cost', label: 'Landed cost', who: 'money' },
-  { href: '/supplier-checks', label: 'Supplier checks', who: 'admin' },  // SUP-01..03: admins and the super admin only
   { href: '/audit', label: 'Audit log', who: 'admin' },
   { href: '/admin', label: 'Admin', who: 'admin' },
 ];

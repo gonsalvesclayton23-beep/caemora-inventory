@@ -152,7 +152,7 @@ export async function addCourierInvoice(input: {
   if (e2) return { error: friendlyError(e2) };
   for (const b of input.boxes) revalidatePath(`/shipments/${b}`);
   revalidatePath('/shipments');
-  revalidatePath('/supplier-checks');
+  revalidatePath('/suppliers/checks');
   return { ok: true, status: `Courier invoice ${input.invoiceNo.trim()} saved for ${input.boxes.length} box${input.boxes.length === 1 ? '' : 'es'}.` };
 }
 
