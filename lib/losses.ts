@@ -47,4 +47,30 @@ export function monthlyLossReport(rows: LossRow[]) {
 export const LOSS_EXPORT_COLUMNS = [
   'date', 'month', 'type', 'company', 'platform', 'product', 'qty', 'unit_cost_gbp', 'goods_gbp', 'refund_gbp', 'recovered_gbp',
   'net_loss_gbp', 'shipment', 'reference', 'notes', 'recorded_by', 'recorded_at',
+  // LOS-07 AC2: every field
+  'cae_code', 'reason', 'source', 'source_record', 'unit_cost_inr', 'goods_inr', 'gross_gbp', 'reimbursed_gbp', 'reimbursed_inr',
+  'net_gbp', 'net_inr', 'units_reimbursed', 'units_open', 'value_by_hand', 'imported',
 ] as const;
+
+// ---------------------------------------------------------------- LOS-05..LOS-07: Refunds & losses
+export interface LossFigures { company_code: string; reason: string; qty: number | string; gross_gbp: number | string; reimbursed_gbp: number | string;
+  net_gbp: number | string; goods_inr: number | string | null; reimbursed_inr: number | string; net_inr: number | string | null }
+type Totals = { key: string; entries: number; units: number; gross_gbp: number; reimbursed_gbp: number; net_gbp: number; gross_inr: number; reimbursed_inr: number; net_inr: number };
+
+/** LOS-07 AC1: gross, reimbursed and net, per company and per reason (most lost first), with ₹ and £ kept apart. */
+export function lossSummary(rows: LossFigures[]) {
+  const blank = (key: string): Totals => ({ key, entries: 0, units: 0, gross_gbp: 0, reimbursed_gbp: 0, net_gbp: 0, gross_inr: 0, reimbursed_inr: 0, net_inr: 0 });
+  const add = (t: Totals, r: LossFigures) => {
+    t.entries++; t.units += Number(r.qty);
+    t.gross_gbp = r2(t.gross_gbp + Number(r.gross_gbp)); t.reimbursed_gbp = r2(t.reimbursed_gbp + Number(r.reimbursed_gbp)); t.net_gbp = r2(t.net_gbp + Number(r.net_gbp));
+    t.gross_inr = r2(t.gross_inr + Number(r.goods_inr ?? 0)); t.reimbursed_inr = r2(t.reimbursed_inr + Number(r.reimbursed_inr ?? 0)); t.net_inr = r2(t.net_inr + Number(r.net_inr ?? 0));
+  };
+  const group = (k: (r: LossFigures) => string) => {
+    const m = new Map<string, Totals>();
+    for (const r of rows) add(m.get(k(r)) ?? m.set(k(r), blank(k(r))).get(k(r))!, r);
+    return [...m.values()].sort((a, b) => b.net_gbp - a.net_gbp || a.key.localeCompare(b.key));
+  };
+  const total = blank('total');
+  for (const r of rows) add(total, r);
+  return { total, byCompany: group((r) => r.company_code), byReason: group((r) => r.reason) };
+}

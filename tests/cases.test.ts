@@ -56,7 +56,7 @@ test('SHP-08 AC4: once the Amazon case ID is entered, the shortage shows "Case r
   assert.equal(shortageStatus({ short_qty: 0, defective_qty: 0, amazon_case_id: null, outcome: null, outcome_gbp: null }), null);
 });
 test('SHP-08 AC5: outcomes; the box shows "Shortage resolved" with the outcome', () => {
-  assert.deepEqual(Object.keys(OUTCOMES), ['units_found', 'replacement_sent', 'supplier_credit_note', 'amazon_reimbursed']);
+  assert.deepEqual(Object.keys(OUTCOMES), ['units_found', 'replacement_sent', 'supplier_credit_note', 'amazon_reimbursed', 'not_recovered']);   // + LOS-05 AC3
   assert.equal(outcomeLabel('amazon_reimbursed', 38.22), 'Amazon reimbursed £38.22');
   assert.equal(shortageStatus({ short_qty: 2, defective_qty: 0, amazon_case_id: '1215', outcome: 'amazon_reimbursed', outcome_gbp: 38.22 }), 'Shortage resolved: Amazon reimbursed £38.22');
   assert.equal(shortageStatus({ short_qty: 2, defective_qty: 0, amazon_case_id: null, outcome: 'replacement_sent', outcome_gbp: null }), 'Shortage resolved: Replacement sent');

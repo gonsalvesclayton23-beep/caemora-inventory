@@ -1,17 +1,19 @@
 'use client';
 import { useActionState, useState } from 'react';
 import type { Result } from '@/lib/data';
-import { LOSS_PLATFORMS, LOSS_TYPES, lossValue } from '@/lib/losses';
+import { LOSS_PLATFORMS, lossValue } from '@/lib/losses';
 import { gbp } from '@/lib/margin';
 import { deleteLoss, landedCostFor, saveLosses } from './actions';
 import { ProductPicker, type PickedProduct } from '@/components/ProductPicker';
 
-export interface LossRowValues { id?: number; product_id: number | null; product_name: string; qty: string; unit_cost_gbp: string; refund_gbp: string; recovered_gbp: string; reference: string; notes: string; already?: number }
-export interface LossValues { occurred_on: string; type: string; company_code: string; platform: string; shipment_id: number | null; shipment_label?: string | null; rows: LossRowValues[] }
+export interface LossRowValues { id?: number; product_id: number | null; product_name: string; qty: string; unit_cost_gbp: string; refund_gbp: string; recovered_gbp: string; reference: string; notes: string; already?: number;
+  /** LOS-05 AC2: the landed cost offered when the product was picked (null = none), and whether the value was entered by hand */
+  offered?: string | null; value_by_hand?: boolean }
+export interface LossValues { occurred_on: string; reason: string; company_code: string; platform: string; shipment_id: number | null; shipment_label?: string | null; rows: LossRowValues[] }
 
 /** LOS-01/LOS-02/LOS-04: one loss, or one per product of a lost box. Net loss = goods at landed cost + refund − recovered. */
-export function LossForm({ initial, products, companies, canEdit, canDelete, lossId }: {
-  initial: LossValues; products: { id: number; name: string }[]; companies: { code: string; name: string }[];
+export function LossForm({ initial, products, companies, reasons, canEdit, canDelete, lossId }: {
+  initial: LossValues; products: { id: number; name: string }[]; companies: { code: string; name: string }[]; reasons: { value: string; label: string }[];
   canEdit: boolean; canDelete?: boolean; lossId?: number;
 }) {
   const [v, setV] = useState(initial);
@@ -23,11 +25,15 @@ export function LossForm({ initial, products, companies, canEdit, canDelete, los
     setRow(i, { product_name: p?.name ?? '', product_id: p?.id ?? null });
     if (p) {
       const cost = await landedCostFor(p.id);
-      if (cost != null) setRow(i, { unit_cost_gbp: cost.toFixed(2) });
+      // LOS-05 AC2: the landed cost is offered; with none, the value is entered by hand (and marked so)
+      if (cost != null && cost > 0) setRow(i, { unit_cost_gbp: cost.toFixed(2), offered: cost.toFixed(2), value_by_hand: false });
+      else setRow(i, { unit_cost_gbp: '', offered: null, value_by_hand: true });
     }
   };
   const total = v.rows.reduce((t, r) => t + lossValue({ qty: Number(r.qty) || 0, unitCostGbp: Number(r.unit_cost_gbp) || 0, refundGbp: Number(r.refund_gbp) || 0, recoveredGbp: Number(r.recovered_gbp) || 0 }).net, 0);
   const field = 'input';
+  // "Recovered" is from before reimbursements were recorded separately (5 Dec 2026): shown only where a loss has one
+  const legacy = v.rows.some((r) => Number(r.recovered_gbp) > 0);
 
   return (
     <div className="space-y-4">
@@ -35,9 +41,9 @@ export function LossForm({ initial, products, companies, canEdit, canDelete, los
         <input type="hidden" name="payload" value={JSON.stringify(v)} />
         <fieldset disabled={!canEdit} className="card grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label><span className="label">Date</span><input type="date" value={v.occurred_on} onChange={(e) => setV({ ...v, occurred_on: e.target.value })} className={field} required /></label>
-          <label><span className="label">Type of loss</span>
-            <select value={v.type} onChange={(e) => setV({ ...v, type: e.target.value })} className={field}>
-              {Object.entries(LOSS_TYPES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          <label><span className="label">Reason</span>
+            <select name="reason" value={v.reason} onChange={(e) => setV({ ...v, reason: e.target.value })} className={field}>
+              {reasons.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
             </select>
           </label>
           <label><span className="label">Company</span>
@@ -57,7 +63,7 @@ export function LossForm({ initial, products, companies, canEdit, canDelete, los
         <fieldset disabled={!canEdit} className="card overflow-x-auto">
           <table className="table">
             <thead><tr><th>Product</th><th className="num">Units</th><th className="num">Cost / unit £</th><th className="num">Goods £</th>
-              <th className="num">Refund to buyer £</th><th className="num">Recovered £</th><th className="num">Net loss £</th><th>Reference</th><th>Notes</th>{v.rows.length > 1 && <th></th>}</tr></thead>
+              <th className="num">Refund to buyer £</th>{legacy && <th className="num">Recovered £</th>}<th className="num">Net loss £</th><th>Reference</th><th>Notes</th>{v.rows.length > 1 && <th></th>}</tr></thead>
             <tbody>
               {v.rows.map((r, i) => {
                 const val = lossValue({ qty: Number(r.qty) || 0, unitCostGbp: Number(r.unit_cost_gbp) || 0, refundGbp: Number(r.refund_gbp) || 0, recoveredGbp: Number(r.recovered_gbp) || 0 });
@@ -69,10 +75,11 @@ export function LossForm({ initial, products, companies, canEdit, canDelete, los
                       {!!r.already && <div className="text-xs text-amber-600">{r.already} already recorded as lost from this box</div>}
                     </td>
                     <td className="num"><input value={r.qty} onChange={(e) => setRow(i, { qty: e.target.value })} inputMode="numeric" className={`${field} w-20 text-right`} /></td>
-                    <td className="num"><input value={r.unit_cost_gbp} onChange={(e) => setRow(i, { unit_cost_gbp: e.target.value })} inputMode="decimal" className={`${field} w-24 text-right`} /></td>
+                    <td className="num"><input value={r.unit_cost_gbp} onChange={(e) => setRow(i, { unit_cost_gbp: e.target.value, value_by_hand: !r.offered || e.target.value !== r.offered })} inputMode="decimal" className={`${field} w-24 text-right`} />
+                      {r.value_by_hand && <div className="text-xs text-amber-600">{r.offered === null && !r.unit_cost_gbp ? 'No landed cost: enter it' : 'Entered by hand'}</div>}</td>
                     <td className="num">{gbp(val.goods)}</td>
                     <td className="num"><input value={r.refund_gbp} onChange={(e) => setRow(i, { refund_gbp: e.target.value })} inputMode="decimal" placeholder="0" className={`${field} w-24 text-right`} /></td>
-                    <td className="num"><input value={r.recovered_gbp} onChange={(e) => setRow(i, { recovered_gbp: e.target.value })} inputMode="decimal" placeholder="0" className={`${field} w-24 text-right`} /></td>
+                    {legacy && <td className="num"><input value={r.recovered_gbp} onChange={(e) => setRow(i, { recovered_gbp: e.target.value })} inputMode="decimal" placeholder="0" className={`${field} w-24 text-right`} /></td>}
                     <td className="num font-semibold">{gbp(val.net)}</td>
                     <td><input value={r.reference} onChange={(e) => setRow(i, { reference: e.target.value })} placeholder="Order / case ID" className={`${field} w-36`} /></td>
                     <td><input value={r.notes} onChange={(e) => setRow(i, { notes: e.target.value })} className={`${field} w-40`} /></td>
@@ -81,9 +88,9 @@ export function LossForm({ initial, products, companies, canEdit, canDelete, los
                 );
               })}
             </tbody>
-            <tfoot><tr className="font-semibold"><td colSpan={6}>Net loss</td><td className="num">{gbp(total)}</td><td colSpan={v.rows.length > 1 ? 3 : 2}></td></tr></tfoot>
+            <tfoot><tr className="font-semibold"><td colSpan={legacy ? 6 : 5}>Net loss</td><td className="num">{gbp(total)}</td><td colSpan={v.rows.length > 1 ? 3 : 2}></td></tr></tfoot>
           </table>
-          <p className="mt-2 text-xs text-slate-500">Cost per unit is the landed cost (price + courier) of the product&apos;s latest purchase, in £; change it if needed. Net loss = goods + refund to the buyer − anything recovered (e.g. an Amazon reimbursement).</p>
+          <p className="mt-2 text-xs text-slate-500">Cost per unit is the landed cost (price + courier) of the product&apos;s latest purchase, in £; change it if needed. Net loss = goods + refund to the buyer − reimbursements. Record money paid back (e.g. an Amazon reimbursement) on the loss once it is saved.</p>
         </fieldset>
         {canEdit && (
           <div className="flex flex-wrap items-center gap-3">
