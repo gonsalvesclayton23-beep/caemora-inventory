@@ -81,6 +81,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold">Purchases</h1>
         <div className="flex gap-2">
+          <Link className="btn-ghost border border-slate-300 dark:border-slate-700" href="/suppliers">Suppliers</Link>
           <a className="btn-ghost border border-slate-300 dark:border-slate-700" href={`/purchases/export?${exportQs}`}>Export CSV</a>
           <Link className="btn" href="/purchases/new">+ New purchase</Link>
         </div>

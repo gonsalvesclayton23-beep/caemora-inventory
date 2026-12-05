@@ -6,6 +6,7 @@ import { createNotice } from '@/lib/catalogue';
 import { money, monthLabel } from '@/lib/format';
 import { uploadInvoiceFile, type UploadedFile } from '@/lib/invoiceUpload';
 import { increaseNotice } from '@/lib/supplier';
+import { NewSupplierForm } from '../../suppliers/forms';
 
 interface Props {
   companies: { code: string; name: string }[];
@@ -55,6 +56,9 @@ export default function PurchaseForm(props: Props) {
 
   const [company, setCompany] = useState(props.initialShipment?.company_code ?? companies[0]?.code ?? '');
   const [vendorId, setVendorId] = useState<number>(peace?.id ?? 0);
+  // SUP-12: a supplier added here joins the list and is chosen
+  const [vendorList, setVendorList] = useState(vendors);
+  const [addingSupplier, setAddingSupplier] = useState(false);
   const [currency, setCurrency] = useState<'INR' | 'GBP'>(peace?.default_currency ?? 'INR');
   const [invoiceNo, setInvoiceNo] = useState('');
   const [invoiceDate, setInvoiceDate] = useState(props.today);
@@ -76,7 +80,7 @@ export default function PurchaseForm(props: Props) {
 
   function onVendor(id: number) {
     setVendorId(id);
-    const v = vendors.find((x) => x.id === id);
+    const v = vendorList.find((x) => x.id === id);
     if (v) setCurrency(v.default_currency);
   }
 
@@ -136,9 +140,19 @@ export default function PurchaseForm(props: Props) {
         </Field>
         <Field label="Vendor">
           <select className="input" value={vendorId} onChange={(e) => onVendor(Number(e.target.value))}>
-            {vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+            {vendorList.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
           </select>
+          {!addingSupplier && <button type="button" className="mt-1 text-xs text-indigo-600 hover:underline dark:text-indigo-400" onClick={() => setAddingSupplier(true)}>+ New supplier</button>}
         </Field>
+        {addingSupplier && (
+          <div className="rounded-lg border border-slate-200 p-3 sm:col-span-2 lg:col-span-4 dark:border-slate-800">
+            <p className="mb-2 text-sm font-medium">New supplier</p>
+            <NewSupplierForm compact onCancel={() => setAddingSupplier(false)} onAdded={(v) => {
+              setVendorList((xs) => [...xs, v].sort((a, b) => a.name.localeCompare(b.name)));
+              setVendorId(v.id); setCurrency(v.default_currency); setAddingSupplier(false);
+            }} />
+          </div>
+        )}
         <Field label="Currency">
           <div className="flex gap-2">
             {(['INR', 'GBP'] as const).map((c) => (
