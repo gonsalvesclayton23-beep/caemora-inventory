@@ -15,6 +15,7 @@ import { DispatchPanel } from '@/components/DispatchPanel';
 import { issuesHref } from '@/lib/issues';
 import { GROUP_COMPANIES, GROUP_NAME, groupMonth, last12Months, salesTiles } from '@/lib/sales';
 import { SalesBars } from '@/components/SalesBars';
+import { SalesViewProvider, SalesViewSwitch } from '@/components/SalesView';
 
 export const dynamic = 'force-dynamic';
 
@@ -109,6 +110,7 @@ export default async function Dashboard() {
 
       {/* DSH-04: sales, straight after the exchange rate */}
       <section className="card space-y-3">
+        <SalesViewProvider>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-medium">Sales, last 12 months</h2>
           <span className="text-xs text-slate-500">
@@ -116,6 +118,7 @@ export default async function Dashboard() {
             {' · '}<Link href="/sales" className="text-indigo-600 hover:underline dark:text-indigo-400">Open Sales</Link>
             {isSuperAdmin(me) && <> · <Link href="/sales/enter" className="text-indigo-600 hover:underline dark:text-indigo-400">Enter sales</Link></>}
           </span>
+          <SalesViewSwitch />
         </div>
         <div className="rounded-lg border-2 border-slate-800 p-3 dark:border-slate-200">
           <div className="text-sm font-medium">{GROUP_NAME} <span className="font-normal text-slate-500">· all seven companies</span></div>
@@ -133,6 +136,7 @@ export default async function Dashboard() {
             </div>
           ))}
         </div>
+        </SalesViewProvider>
       </section>
 
       {/* DSP-02/DSP-04: merchant fulfilled orders and units dispatched */}

@@ -7,7 +7,8 @@ import { LOSS_TYPES, LOSS_EXPORT_COLUMNS, lossValue, monthlyLossReport } from '.
 import { NAV } from '../lib/nav.ts';
 
 test('LOS-01 AC1: a Losses tab for everyone, with the four types of loss', () => {
-  assert.deepEqual(NAV.find((n) => n.href === '/losses'), { href: '/losses', label: 'Losses', who: 'all' });
+  // renamed "Refunds & losses" (LOS-05..07); the four types stay for losses recorded before
+  assert.deepEqual(NAV.find((n) => n.href === '/losses'), { href: '/losses', label: 'Refunds & losses', who: 'all' });
   assert.deepEqual(Object.entries(LOSS_TYPES), [
     ['lost_in_transit', 'Shipment lost in transit'], ['damaged_return', 'Return came back damaged'],
     ['refunded_no_return', 'Delivered, but the platform refunded the buyer'], ['expired', 'Goods expired'],

@@ -137,6 +137,10 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | PRD-10 | Products chosen from the catalogue everywhere; every product has a CAE ID; creating one (purchase, margins) shows a notice; margin lines linked to the catalogue | All | Built |
 | RET-06 | Amazon removal orders: products, parcels, Return/Disposal/Liquidation, two checks, claim window | All (edit: Admin, Data entry) | Built |
 | RET-07 | Customer returns: refund type, date, return postage; returnless = loss; SAFE-T claim / eBay case | All (edit: Admin, Data entry) | Built |
+| DSH-08 | Dashboard sales tiles: Line / Bars switch | All | Built |
+| LOS-05 | Refunds & losses: one register; reason (admin list), source linked to its record, value at landed cost (£ and ₹), "Value needed"; shortage case outcomes create losses | All (edit: Admin, Data entry) | Built |
+| LOS-06 | Reimbursements against a loss (£ or ₹, units); gross − reimbursed = net; units still open | All (edit: Admin, Data entry) | Built |
+| LOS-07 | Refunds & losses summary per company and per reason (£ and ₹ separate), customer refunds for the month; full CSV export | All | Built |
 | ACC-02 | Change my password | All | Built |
 | ACC-03 | Audit trail of every change, by user | Admin, Viewer | Agreed |
 | ACC-04 | Login history for each user | Admin | Agreed |
@@ -650,7 +654,8 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 25 Nov 2026 | Speed targets set: pages under 2 seconds, actions under 1 second (NFR-07, NFR-09) |
 | 4 Dec 2026 | RET-06/07: removal orders modelled as Amazon does (order → products → parcels; disposal/liquidation); customer refunds recorded; removal fees later |
 | 4 Dec 2026 | PRD-10: catalogue-only product choice; CAE IDs for every product (existing margin IDs kept); creating a product shows a notice |
-| 4 Dec 2026 | RET-01..05: Returns section replaces the returns workbook; the existing Losses register is extended (LOS-05..07 next), not duplicated; everyone (admins and the India team) records losses; GS = Goasales, OB = Caemora Ltd |
+| 4 Dec 2026 | RET-01..05: Returns section replaces the returns workbook; the existing Losses register is extended (LOS-05..07), not duplicated; everyone (admins and the India team) records losses; GS = Goasales, OB = Caemora Ltd |
+| 5 Dec 2026 | LOS-05..07 (the brief's LOS-01..03, renumbered as those IDs were taken): Losses renamed Refunds & losses; reason, source, landed-cost value in £ and ₹, reimbursements, net; shortage outcomes create losses |
 | 1 Dec 2026 | FLG-05: one Issues tab instead of Flags and Cases; opens on To do; admins can assign any warning as a to-do |
 | 1 Dec 2026 | INV-08, OPX-04, AUD-05: product owner and "Contact for reorder"; operating costs in £ and ₹ with a monthly chart; names instead of emails in the audit log |
 | 1 Dec 2026 | OPX-01..03: Operating costs for admins and the super admin; ₹ at the daily rate of the date paid; each cost tied to a company; copy last month; % of sales from the Sales tab |

@@ -26,7 +26,7 @@ export default async function ReturnPage({ params }: { params: Promise<{ id: str
     supabase.from('v_returns').select('*').eq('id', id).maybeSingle(),
     supabase.from('v_return_parts').select('*').eq('return_id', id).order('id'),
     supabase.from('v_cases').select('id, rule_label, title, status, assigned_name, due_on').eq('entity_type', 'returns').eq('entity_id', id).order('id'),
-    supabase.from('losses').select('id, qty, reason, net_loss_gbp, occurred_on').eq('return_id', id).order('id'),
+    supabase.from('v_losses').select('id, qty, reason, net_gbp, occurred_on').eq('return_id', id).order('id'),
     isAdmin(me) ? supabase.from('v_audit_log').select('id, changed_at, action, old_data, new_data, changed_by_name').eq('table_name', 'returns').eq('row_key', String(id)).order('id', { ascending: false }).limit(50) : { data: [] },
   ]);
   if (!r) notFound();
@@ -95,7 +95,7 @@ export default async function ReturnPage({ params }: { params: Promise<{ id: str
       {(!!cases?.length || !!losses?.length) && (
         <div className="card space-y-2 text-sm">
           {(cases ?? []).map((c: any) => <div key={c.id}><Link href={`/cases/${c.id}`} className="text-indigo-600 hover:underline dark:text-indigo-400">{c.rule_label}: {c.title}</Link> <span className="text-slate-500">· {c.status === 'resolved' ? 'resolved' : `${c.assigned_name ?? '—'}, due ${dateLabel(c.due_on)}`}</span></div>)}
-          {(losses ?? []).map((l: any) => <div key={l.id}><Link href={`/losses/${l.id}`} className="text-red-600 hover:underline">Loss: {l.qty} units, {lists.label('loss_reason', l.reason)}, £{Number(l.net_loss_gbp).toFixed(2)}</Link> <span className="text-slate-500">· {dateLabel(l.occurred_on)}</span></div>)}
+          {(losses ?? []).map((l: any) => <div key={l.id}><Link href={`/losses/${l.id}`} className="text-red-600 hover:underline">Loss: {l.qty} units, {lists.label('loss_reason', l.reason)}, £{Number(l.net_gbp).toFixed(2)} net</Link> <span className="text-slate-500">· {dateLabel(l.occurred_on)}</span></div>)}
         </div>
       )}
 

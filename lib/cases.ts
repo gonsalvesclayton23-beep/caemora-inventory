@@ -71,6 +71,7 @@ export const OUTCOMES = {
   replacement_sent: 'Replacement sent',
   supplier_credit_note: 'Supplier credit note',
   amazon_reimbursed: 'Amazon reimbursed',
+  not_recovered: 'Not recovered (a loss)',   // LOS-05 AC3
 } as const;
 export type Outcome = keyof typeof OUTCOMES;
 

@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import { referenceData } from '@/lib/data';
 import { UK_TZ } from '@/lib/tz';
 import { LossForm, type LossValues } from '../LossForm';
+import { returnLists } from '../../returns/data';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Record a loss' };
@@ -17,11 +18,11 @@ export default async function NewLoss({ searchParams }: { searchParams: Promise<
   if (!isStaff(me)) redirect('/losses');
   const sp = await searchParams;
   const supabase = await createClient();
-  const [{ companies }, { data: products }] = await Promise.all([
-    referenceData(), supabase.from('products').select('id, name').eq('active', true).order('name').limit(10000),
+  const [{ companies }, { data: products }, lists] = await Promise.all([
+    referenceData(), supabase.from('products').select('id, name').eq('active', true).order('name').limit(10000), returnLists(),
   ]);
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: UK_TZ }).format(new Date());
-  let initial: LossValues = { occurred_on: today, type: 'damaged_return', company_code: companies[0]?.code ?? 'CMR', platform: '', shipment_id: null, rows: [{ ...blankRow }] };
+  let initial: LossValues = { occurred_on: today, reason: 'damaged_return', company_code: companies[0]?.code ?? 'CMR', platform: '', shipment_id: null, rows: [{ ...blankRow }] };
 
   if (sp.shipment) {
     const id = Number(sp.shipment);
@@ -31,12 +32,13 @@ export default async function NewLoss({ searchParams }: { searchParams: Promise<
     ]);
     if (box && lines?.length) {
       initial = {
-        occurred_on: today, type: 'lost_in_transit', company_code: box.company_code ?? (lines as any[])[0].company_code,
+        occurred_on: today, reason: 'lost_in_post', company_code: box.company_code ?? (lines as any[])[0].company_code,
         platform: box.destination === 'amazon' ? 'AMAZON' : '', shipment_id: box.id,
         shipment_label: box.amazon_shipment_id ?? (box.box_no ? `Box ${box.box_no}` : `#${box.id}`),
         rows: (lines as any[]).map((l) => ({
           product_id: l.product_id, product_name: l.product_name, qty: String(Math.max(l.qty - l.already_recorded, 0) || l.qty),
           unit_cost_gbp: l.unit_cost_gbp == null ? '' : Number(l.unit_cost_gbp).toFixed(2), refund_gbp: '', recovered_gbp: '',
+          offered: l.unit_cost_gbp == null ? null : Number(l.unit_cost_gbp).toFixed(2), value_by_hand: l.unit_cost_gbp == null,
           reference: box.amazon_shipment_id ?? '', notes: '', already: l.already_recorded,
         })),
       };
@@ -44,9 +46,9 @@ export default async function NewLoss({ searchParams }: { searchParams: Promise<
   }
   return (
     <div className="space-y-4">
-      <Link href="/losses" className="text-sm text-slate-500 hover:underline">← Losses</Link>
+      <Link href="/losses" className="text-sm text-slate-500 hover:underline">← Refunds &amp; losses</Link>
       <h1 className="text-2xl font-semibold">Record a loss</h1>
-      <LossForm initial={initial} products={(products ?? []) as any[]} companies={companies} canEdit />
+      <LossForm initial={initial} products={(products ?? []) as any[]} companies={companies} reasons={lists.opts('loss_reason')} canEdit />
     </div>
   );
 }
