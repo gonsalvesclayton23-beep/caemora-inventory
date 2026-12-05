@@ -22,10 +22,13 @@ export default async function LinePage({ params }: { params: Promise<{ id: strin
   ]);
   if (!line) notFound();
   // PUR-06 AC4: which boxes this line is in
-  const [{ data: boxes }, { data: boxSummary }] = await Promise.all([
+  const [{ data: boxes }, { data: boxSummary }, { data: why }] = await Promise.all([
     supabase.from('shipment_items').select('qty, short_qty, defective_qty, shipments(id, box_no, amazon_shipment_id, tracking_no, status)').eq('purchase_line_id', Number(id)).order('id'),
     supabase.from('v_line_boxes').select('summary, box_count').eq('purchase_line_id', Number(id)).maybeSingle(),
+    // SUP-04: the reason given for a higher courier or price (kept on the line)
+    supabase.from('purchase_lines').select('increase_reason').eq('id', Number(id)).maybeSingle(),
   ]);
+  (line as any).increase_reason = why?.increase_reason ?? null;
   // INV-F1: the invoice file for this line, attached from here
   const fileList = line.invoice_no ? (await invoiceFilesFor([line])).get(invoiceKey(line) ?? '') ?? [] : [];
   const settled = periods.find((p) => p.month === line.period_month)?.status === 'settled';

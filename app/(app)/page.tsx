@@ -13,7 +13,7 @@ import { UK_TZ } from '@/lib/tz';
 import { CompanyTicker } from '@/components/CompanyTicker';
 import { DispatchPanel } from '@/components/DispatchPanel';
 import { issuesHref } from '@/lib/issues';
-import { GROUP_COMPANIES, GROUP_NAME, groupMonth, last12Months, salesTiles } from '@/lib/sales';
+import { dashboardSalesMonths, GROUP_COMPANIES, GROUP_NAME, groupMonth, salesTiles } from '@/lib/sales';
 import { SalesBars } from '@/components/SalesBars';
 import { SalesViewProvider, SalesViewSwitch } from '@/components/SalesView';
 
@@ -24,7 +24,8 @@ export default async function Dashboard() {
   // DSH-01/02: the current month is the UK month; all monthly figures come from dashboard_monthly()
   const month = monthStart(new Date());
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: UK_TZ }).format(new Date());
-  const months12 = last12Months(today);
+  // DSH-09: the same 12 complete months as the Sales tab's "Last 12 months", so the two totals always agree
+  const months12 = dashboardSalesMonths(today);
 
   // NFR-07: two rounds of reading at most. First who is signed in, the reference lists and the daily checks
   // (INV-04, DSP-03, not-in-shipment; run by the first page opened each day, so later opens don't wait on them)
@@ -85,7 +86,7 @@ export default async function Dashboard() {
   for (const r of owedRows ?? []) if (!companyOwed.has(r.company_code)) companyOwed.set(r.company_code, Number(r.closing_balance));
 
   const originData = Object.fromEntries(ORIGINS.map((o) => [o.code, originSeries((originRows ?? []) as any[], o.code, today)]));
-  const salesTilesData = salesTiles((salesRows ?? []) as any[], companies, today);
+  const salesTilesData = salesTiles((salesRows ?? []) as any[], companies, today, months12);
   // SAL-02: Caemora Group (all seven companies) above the company tiles
   const groupMonths = months12.map((m) => groupMonth((salesRows ?? []) as any[], m));
   const groupTotal = groupMonths.reduce((t, g) => t + (g.total ?? 0), 0);
@@ -114,7 +115,7 @@ export default async function Dashboard() {
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-medium">Sales, last 12 months</h2>
           <span className="text-xs text-slate-500">
-            £, including VAT, all platforms · {monthLabel(months12[0])} to {monthLabel(months12[11])}
+            £, including VAT, all platforms · {monthLabel(months12[0])} to {monthLabel(months12[11])} (complete months, as on Sales)
             {' · '}<Link href="/sales" className="text-indigo-600 hover:underline dark:text-indigo-400">Open Sales</Link>
             {isSuperAdmin(me) && <> · <Link href="/sales/enter" className="text-indigo-600 hover:underline dark:text-indigo-400">Enter sales</Link></>}
           </span>

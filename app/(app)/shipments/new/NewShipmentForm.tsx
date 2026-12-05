@@ -26,6 +26,8 @@ export default function NewShipmentForm({ companies, months, defaultMonth, today
       <label><span className="label">Amazon shipment ID</span><input name="amazon_shipment_id" className="input uppercase" placeholder="FBA15…" /></label>
       <label><span className="label">Tracking no.</span><input name="tracking_no" inputMode="numeric" className="input" /></label>
       <label><span className="label">Courier</span><input name="courier" className="input" /></label>
+      <label><span className="label">Box weight (kg) *</span><input name="weight_kg" inputMode="decimal" className="input" placeholder="e.g. 23" required />
+        <span className="text-xs text-slate-500">From the courier&apos;s waybill</span></label>
       <label><span className="label">Shipment date</span><input type="date" name="created_on" defaultValue={today} className="input" /></label>
       <label><span className="label">Channel</span>
         <select name="channel" className="input" defaultValue="">

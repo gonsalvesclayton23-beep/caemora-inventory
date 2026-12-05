@@ -4,6 +4,8 @@ import { getProfile, isAdmin } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { dateLabel, monthLabel } from '@/lib/format';
 import ReceiveForm from './ReceiveForm';
+import { CourierInvoiceForm } from './CourierInvoiceForm';
+import { fmtCur } from '@/lib/supplier';
 
 export const dynamic = 'force-dynamic';
 
@@ -44,6 +46,22 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
     };
   });
   const names = new Map((lines ?? []).map((l) => [l.id, l.product_name]));
+  // SUP-01/SUP-04: what the courier charged on this box comes to per kg (shown to whoever enters the box); SUP-03: its courier bills
+  const sent = s.created_on as string | null;
+  const near = (d: string, n: number) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+  const [{ data: courierRows }, { data: billLinks }, { data: nearby }] = await Promise.all([
+    supabase.from('v_box_courier').select('currency, units, courier, weight_used, weight_assumed, courier_per_kg, vendor_id').eq('shipment_id', s.id),
+    supabase.from('courier_invoice_boxes').select('invoice_id').eq('shipment_id', s.id),
+    sent ? supabase.from('shipments').select('id, box_no, amazon_shipment_id, created_on').neq('id', s.id).gte('created_on', near(sent, -14)).lte('created_on', near(sent, 14)).order('created_on').limit(60)
+         : Promise.resolve({ data: [] as any[] }),
+  ]);
+  const billIds = (billLinks ?? []).map((b: any) => b.invoice_id);
+  const { data: bills } = billIds.length ? await supabase.from('v_courier_invoices').select('*').in('id', billIds).order('invoice_date') : { data: [] as any[] };
+  const nearIds = (nearby ?? []).map((b: any) => b.id);
+  const { data: nearCovered } = nearIds.length ? await supabase.from('courier_invoice_boxes').select('shipment_id').in('shipment_id', nearIds) : { data: [] as any[] };
+  const coveredSet = new Set((nearCovered ?? []).map((x: any) => x.shipment_id));
+  const boxLabel = (b: any) => b.amazon_shipment_id ? `${b.amazon_shipment_id}${b.box_no ? ` box ${b.box_no}` : ''}` : b.box_no ? `Box ${b.box_no}` : `Box #${b.id}`;
+  const mainCourier = (courierRows ?? []).slice().sort((a: any, b: any) => Number(b.courier) - Number(a.courier))[0] as any;
 
   return (
     <div className="space-y-4">
@@ -71,7 +89,38 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
         </div>
       )}
       {!lines?.length && <p className="text-sm text-slate-500">No products in this shipment yet.</p>}
+      {/* SUP-01 / SUP-04: the courier charged on this box, per kg */}
+      {(courierRows ?? []).some((c: any) => Number(c.courier) > 0) && (
+        <section className="card flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm">
+          <h2 className="font-medium">Courier on this box</h2>
+          {(courierRows ?? []).filter((c: any) => Number(c.courier) > 0).map((c: any) => (
+            <span key={c.currency} className="tabular-nums">
+              {fmtCur(Number(c.courier), c.currency)} for {c.units} units · {Number(c.weight_used)} kg{c.weight_assumed ? ' (assumed: enter the weight below)' : ''} ·{' '}
+              <strong>{fmtCur(Number(c.courier_per_kg), c.currency, 2)} per kg</strong>
+            </span>
+          ))}
+        </section>
+      )}
       <ReceiveForm shipment={s} contents={contents as any} canEdit={me.role !== 'viewer'} admin={isAdmin(me)} />
+      {/* SUP-03: the courier's own bill for this box */}
+      <section className="card space-y-3">
+        <h2 className="font-medium">Courier invoice</h2>
+        {(bills ?? []).length ? (
+          <ul className="space-y-1 text-sm">{(bills ?? []).map((b: any) => (
+            <li key={b.id}>
+              {b.storage_path ? <a href={`/shipments/courier-file/${b.id}`} target="_blank" rel="noreferrer" className="text-indigo-600 hover:underline dark:text-indigo-400">{b.invoice_no}</a> : b.invoice_no}
+              {' · '}{dateLabel(b.invoice_date)} · {fmtCur(Number(b.amount), b.currency, 2)}{b.courier ? ` · ${b.courier}` : ''} · covers {b.boxes} box{b.boxes === 1 ? '' : 'es'}
+              <span className="text-slate-500"> · uploaded by {b.uploaded_by_name ?? '—'}</span>
+            </li>
+          ))}</ul>
+        ) : <p className="text-sm text-amber-700 dark:text-amber-400">No courier invoice yet. Upload the courier&apos;s bill for this box (and any boxes sent with it).</p>}
+        {me.role !== 'viewer' && (
+          <CourierInvoiceForm box={{ id: s.id, label: boxLabel(s), sent: s.created_on ? dateLabel(s.created_on) : null, covered: billIds.length > 0 }}
+            others={(nearby ?? []).map((b: any) => ({ id: b.id, label: boxLabel(b), sent: b.created_on ? dateLabel(b.created_on) : null, covered: coveredSet.has(b.id) }))}
+            vendorId={mainCourier?.vendor_id ?? null} currency={(mainCourier?.currency ?? 'INR') as 'INR' | 'GBP'} company={s.company_code ?? ''}
+            today={new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date())} />
+        )}
+      </section>
       {(history?.length ?? 0) > 0 && (
         <section className="card">
           <h2 className="mb-2 font-medium">Count history</h2>

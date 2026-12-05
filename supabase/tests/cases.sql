@@ -19,7 +19,7 @@ select test_as(clayton());
 select expect((select creates_case and assign_to = 'entered_by' from case_rules where rule = 'missing_invoice_no'), 'FLG-03 Settings: only an admin changes case rules');
 select expect((select value #>> '{}' from settings where key = 'case_due_working_days') = '3', 'FLG-03 Settings: due time starts at 3 working days, admin only');
 select expect((select string_agg(rule, ',' order by rule) from case_rules where creates_case)
-              = 'blank_price,chase_return,check_amazon_reimbursement,check_with_supplier,courier_above_rate_card,missing_invoice_date,missing_invoice_file,missing_invoice_no,platform_case,raise_amazon_case,removal_in_process,removal_not_received,removal_short,reorder_needed',   -- + RET-05, RET-06
+              = 'blank_price,chase_return,check_amazon_reimbursement,check_with_supplier,courier_above_rate_card,missing_invoice_date,missing_invoice_file,missing_invoice_no,no_courier_invoice,platform_case,raise_amazon_case,removal_in_process,removal_not_received,removal_short,reorder_needed',   -- + RET-05, RET-06, SUP-03
               'FLG-03 Settings: case types switched on to begin with');
 
 -- FLG-03 AC1: Tanvi enters a line with no invoice number → case for Tanvi, Open, due in 3 working days

@@ -138,6 +138,11 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | RET-06 | Amazon removal orders: products, parcels, Return/Disposal/Liquidation, two checks, claim window | All (edit: Admin, Data entry) | Built |
 | RET-07 | Customer returns: refund type, date, return postage; returnless = loss; SAFE-T claim / eBay case | All (edit: Admin, Data entry) | Built |
 | DSH-08 | Dashboard sales tiles: Line / Bars switch | All | Built |
+| DSH-09 | Dashboard sales total uses the Sales tab's 12 complete months, so they match | All | Built |
+| SUP-01 | Box weight on every new box; courier per box and per kg; usual per kg; chart | Admin, Super admin (weight: Admin, Data entry) | Built |
+| SUP-02 | Courier per unit by product and month: ups/downs, up and stayed up, extra paid; price alongside | Admin, Super admin | Built |
+| SUP-03 | Courier invoice uploaded per box(es); bill vs charged; "No courier invoice" case from 1 Jan 2027 | Admin, Data entry (compare: Admin) | Built |
+| SUP-04 | A reason is required when courier or price is above the supplier's last line; box ₹/kg shown on the box | Admin, Data entry | Built |
 | LOS-05 | Refunds & losses: one register; reason (admin list), source linked to its record, value at landed cost (£ and ₹), "Value needed"; shortage case outcomes create losses | All (edit: Admin, Data entry) | Built |
 | LOS-06 | Reimbursements against a loss (£ or ₹, units); gross − reimbursed = net; units still open | All (edit: Admin, Data entry) | Built |
 | LOS-07 | Refunds & losses summary per company and per reason (£ and ₹ separate), customer refunds for the month; full CSV export | All | Built |
@@ -655,6 +660,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 4 Dec 2026 | RET-06/07: removal orders modelled as Amazon does (order → products → parcels; disposal/liquidation); customer refunds recorded; removal fees later |
 | 4 Dec 2026 | PRD-10: catalogue-only product choice; CAE IDs for every product (existing margin IDs kept); creating a product shows a notice |
 | 4 Dec 2026 | RET-01..05: Returns section replaces the returns workbook; the existing Losses register is extended (LOS-05..07), not duplicated; everyone (admins and the India team) records losses; GS = Goasales, OB = Caemora Ltd |
+| 6 Dec 2026 | DSH-09 (changes DSH-04 AC3): the dashboard's 12 months are the Sales tab's complete months; SUP-01..04 Supplier checks for the Indian supplier's courier charges |
 | 5 Dec 2026 | LOS-05..07 (the brief's LOS-01..03, renumbered as those IDs were taken): Losses renamed Refunds & losses; reason, source, landed-cost value in £ and ₹, reimbursements, net; shortage outcomes create losses |
 | 1 Dec 2026 | FLG-05: one Issues tab instead of Flags and Cases; opens on To do; admins can assign any warning as a to-do |
 | 1 Dec 2026 | INV-08, OPX-04, AUD-05: product owner and "Contact for reorder"; operating costs in £ and ₹ with a monthly chart; names instead of emails in the audit log |

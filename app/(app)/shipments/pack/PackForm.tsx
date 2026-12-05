@@ -13,7 +13,7 @@ export default function PackForm({ lines, company, companies, openBoxes, presele
   const [ticked, setTicked] = useState<Record<number, string>>({});
   const [mode, setMode] = useState<'new' | 'existing'>(preselectBox ? 'existing' : 'new');
   const [boxId, setBoxId] = useState<number | ''>(preselectBox ?? '');
-  const [box, setBox] = useState({ company_code: company, box_no: '', amazon_shipment_id: '', tracking_no: '', courier: '', created_on: today, channel: '' });
+  const [box, setBox] = useState({ company_code: company, box_no: '', amazon_shipment_id: '', tracking_no: '', courier: '', created_on: today, channel: '', weight_kg: '' });
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -89,6 +89,7 @@ export default function PackForm({ lines, company, companies, openBoxes, presele
             <label><span className="label">Tracking no.</span><input className="input" value={box.tracking_no} onChange={(e) => setBox({ ...box, tracking_no: e.target.value })} /></label>
             <label><span className="label">Courier</span><input className="input" value={box.courier} onChange={(e) => setBox({ ...box, courier: e.target.value })} /></label>
             <label><span className="label">Date sent</span><input type="date" className="input" value={box.created_on} onChange={(e) => setBox({ ...box, created_on: e.target.value })} /></label>
+            <label><span className="label">Box weight (kg) *</span><input className="input" inputMode="decimal" placeholder="e.g. 23" value={box.weight_kg} onChange={(e) => setBox({ ...box, weight_kg: e.target.value })} /></label>
             <label><span className="label">Going to</span>
               <select className="input" value={box.channel} onChange={(e) => setBox({ ...box, channel: e.target.value })}>
                 <option value="">Amazon if an Amazon ID is given, else UK</option>

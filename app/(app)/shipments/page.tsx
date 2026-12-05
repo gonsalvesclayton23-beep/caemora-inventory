@@ -27,7 +27,7 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
   const supabase = await createClient();
 
   let q = supabase.from('shipments')
-    .select('id, period_month, company_code, channel, box_no, amazon_shipment_id, tracking_no, created_on, created_at, status, received_on, purchase_lines:shipment_items(qty, short_qty, defective_qty)')
+    .select('id, period_month, company_code, channel, box_no, amazon_shipment_id, tracking_no, created_on, created_at, status, received_on, weight_kg, purchase_lines:shipment_items(qty, short_qty, defective_qty), bills:courier_invoice_boxes(courier_invoices(invoice_no))')
     .order('created_on', { ascending: false, nullsFirst: false }).order('id', { ascending: false }).limit(300);
   if (status !== 'all') q = q.eq('status', status);
   if (sp.month) q = q.eq('period_month', sp.month);
@@ -75,6 +75,13 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
               <div className="mt-2 flex justify-between text-xs text-slate-500">
                 <span>{s.purchase_lines.length} products · {units} units{missing ? ` · ${missing} short/defective` : ''}</span>
                 <span>{s.status === 'in_transit' && days != null ? `${days} days` : s.received_on ? `received ${dateLabel(s.received_on)}` : monthLabel(s.period_month)}</span>
+              </div>
+              {/* SUP-01 / SUP-03: the box weight and the courier's own invoice */}
+              <div className="mt-1 flex justify-between text-xs">
+                <span className={s.weight_kg ? 'text-slate-500' : 'text-amber-700 dark:text-amber-400'}>{s.weight_kg ? `${Number(s.weight_kg)} kg` : 'Weight not entered'}</span>
+                <span className={s.bills?.length ? 'text-slate-500' : 'text-amber-700 dark:text-amber-400'}>
+                  Courier invoice: {s.bills?.length ? s.bills.map((b: any) => b.courier_invoices?.invoice_no).filter(Boolean).join(', ') : 'not uploaded'}
+                </span>
               </div>
             </Link></li>
           );
