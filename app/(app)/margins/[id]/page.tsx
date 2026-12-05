@@ -1,12 +1,13 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getProfile, isAdmin } from '@/lib/auth';
+import { getProfile, isAdmin, isSuperAdmin } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { referenceData } from '@/lib/data';
 import { gbp, longDate, platformLabel } from '@/lib/margin';
 import { ProductForm } from '../ProductForm';
 import { DeleteForm, TodaysRateForm } from '../forms';
 import { marginSettings, productValues, todaysRate } from '../data';
+import { PriceChanges } from '../../products/PriceChanges';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Product margin line' };
@@ -17,11 +18,14 @@ export default async function MarginProductPage({ params, searchParams }: { para
   const me = await getProfile();
   const admin = isAdmin(me);
   const supabase = await createClient();
-  const [{ companies }, { settings }, fx, { data: p }, { data: lines }, { data: history }] = await Promise.all([
+  const [{ companies }, { settings }, fx, { data: p }, { data: lines }, { data: history }, { data: changes }] = await Promise.all([
     referenceData(), marginSettings(), todaysRate(),
     supabase.from('margin_products').select('*').eq('id', id).maybeSingle(),
     supabase.from('margin_lines').select('*').eq('margin_product_id', id),
     supabase.from('v_margin_price_history').select('*').eq('margin_product_id', id).order('changed_at', { ascending: false }).limit(100),
+    // PRD-12 AC2: a cost change waiting for the super admin
+    supabase.from('v_price_change_requests').select('id, kind, entity_id, label, summary, requested_by, requested_by_name, requested_at')
+      .eq('status', 'pending').eq('kind', 'margin_cost').eq('entity_id', id),
   ]);
   if (!p) notFound();
   const initial = productValues(p, lines ?? [], settings, companies[0]?.code ?? 'CMR');
@@ -34,6 +38,8 @@ export default async function MarginProductPage({ params, searchParams }: { para
       <h1 className="text-2xl font-semibold"><span className="mr-2 tabular-nums text-slate-500">{p.cae_code}</span>{p.name}</h1>
       {sp.saved && <p className="text-sm text-emerald-600">Line created.</p>}
       {!admin && <p className="text-sm text-slate-500">Only an admin can change margins.</p>}
+      {admin && !isSuperAdmin(me) && <p className="text-xs text-slate-500">A change to the product cost or courier cost waits for the super admin&apos;s approval; the rest saves straight away.</p>}
+      <PriceChanges changes={changes ?? []} superAdmin={isSuperAdmin(me)} me={me.id} admin={admin} />
 
       {/* key: after a save or "Use today's rate" the form starts again from what is saved */}
       <ProductForm key={stamp} initial={initial} companies={companies} settings={settings} canEdit={admin} />

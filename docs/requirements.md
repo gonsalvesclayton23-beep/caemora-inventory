@@ -112,6 +112,10 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | REC-05 | Attach invoices and payment receipts | Admin, Data entry | Proposed |
 | REC-06 | Opening and closing payments, linked to the month's invoices | Admin | Proposed |
 | REC-07 | Track money owed back to personal accounts (Clayton, Alroy) | Admin | Proposed |
+| PAY-01 | Payments linked to supplier invoices: paid / part paid / unpaid per invoice (Pay supplier, Purchases) | Admin, Viewer | Built |
+| PAY-02 | Pay supplier: opening payment (shipments being sent) and closing payment (month-end balance) for Peace; per invoice for others; linked oldest first | Admin | Built |
+| PAY-03 | Before paying: price/courier up (red) or down (green) vs the last purchase, edits after entry, courier per kg, courier invoice, short/defective; informs only; kept with the payment | Admin | Built |
+| PAY-04 | Invoice cost in £ at the entry rate vs today's; Wise rate vs ECB on payments | Admin | Built |
 | FLG-01 | Automatic flags on purchases, shipments, payments | All | Built |
 | FLG-02 | Flags inbox; acknowledge, resolve, clear old ones | Admin | Built |
 | ACC-01 | Logins, roles and activation | Super admin (ROLE-01) | Changed |
@@ -135,6 +139,8 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | RET-04 | Return reasons report; Frequent returns warning | All | Built |
 | RET-05 | Cases for returns: chase, short removal or return, check Amazon reimbursement; outcomes create losses and reimbursements | Admin, Data entry | Built |
 | PRD-10 | Products chosen from the catalogue everywhere; every product has a CAE ID; creating one (purchase, margins) shows a notice; margin lines linked to the catalogue | All | Built |
+| PRD-11 | "Products catalogue" tab with a + New product button (duplicate check, next CAE ID) | Admin, Data entry | Built |
+| PRD-12 | Changing an existing agreed courier rate or a margin line's product/courier cost waits for the super admin's approval | Admin (approve: Super admin) | Built |
 | RET-06 | Amazon removal orders: products, parcels, Return/Disposal/Liquidation, two checks, claim window | All (edit: Admin, Data entry) | Built |
 | RET-07 | Customer returns: refund type, date, return postage; returnless = loss; SAFE-T claim / eBay case | All (edit: Admin, Data entry) | Built |
 | DSH-08 | Dashboard sales tiles: Line / Bars switch | All | Built |
@@ -157,6 +163,8 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | UI-02 | Chart of units sent by each supplier | All | Proposed |
 | UI-03 | Clear, easy-to-understand layout | All | Agreed |
 | UI-04 | Daily FX rate on the dashboard | All | Proposed |
+| FX-01 | "Rate has dropped" warning when today's ₹/£ rate is over 2% below a product margin's rate (Dashboard, Issues) | Admin | Built |
+| FX-02 | Product margins lists the products affected: landed cost and lowest profit at their rate and at today's | All | Built |
 
 ## Build plan for Claude Code
 
@@ -665,6 +673,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 4 Dec 2026 | RET-01..05: Returns section replaces the returns workbook; the existing Losses register is extended (LOS-05..07), not duplicated; everyone (admins and the India team) records losses; GS = Goasales, OB = Caemora Ltd |
 | 6 Dec 2026 | SUP-12 suppliers in the app; SHP-09 box deletion approved by the super admin |
 | 7 Dec 2026 | SUP-13 supplier catalogue: own menu tab, supplier IDs, manufacturer and courier types, details, paperwork, supplier page linked to New purchase |
+| 8 Dec 2026 | PRD-11/12 Products catalogue and price-change approval; PAY-01..04 payments linked to invoices (opening/closing for Peace), checks before paying (inform only); FX-01/02 rate-drop alert at 2% |
 | 6 Dec 2026 | DSH-09 (changes DSH-04 AC3): the dashboard's 12 months are the Sales tab's complete months; SUP-01..04 Supplier checks for the Indian supplier's courier charges |
 | 5 Dec 2026 | LOS-05..07 (the brief's LOS-01..03, renumbered as those IDs were taken): Losses renamed Refunds & losses; reason, source, landed-cost value in £ and ₹, reimbursements, net; shortage outcomes create losses |
 | 1 Dec 2026 | FLG-05: one Issues tab instead of Flags and Cases; opens on To do; admins can assign any warning as a to-do |

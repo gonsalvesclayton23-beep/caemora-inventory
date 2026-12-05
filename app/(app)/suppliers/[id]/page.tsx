@@ -46,7 +46,11 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
             {!v.active && <span className="ml-2 text-red-600">Switched off</span>}</p>
         </div>
         {/* SUP-13 AC5: start a purchase with this supplier already chosen */}
-        {isStaff(me) && v.active && v.kind !== 'courier' && <Link href={`/purchases/new?vendor=${v.id}`} className="btn">+ New purchase from {v.name}</Link>}
+        <div className="flex flex-wrap gap-2">
+          {isStaff(me) && v.active && v.kind !== 'courier' && <Link href={`/purchases/new?vendor=${v.id}`} className="btn">+ New purchase from {v.name}</Link>}
+          {/* PAY-02: pay this supplier against its invoices */}
+          {isAdmin(me) && v.kind !== 'courier' && <Link href={`/reconciliation/pay?vendor=${v.id}`} className="btn-ghost border border-slate-300 dark:border-slate-700">Pay {v.name}</Link>}
+        </div>
       </header>
 
       <div className="grid gap-4 lg:grid-cols-2">

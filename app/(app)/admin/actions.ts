@@ -2,6 +2,7 @@
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { friendlyError, type Result } from '@/lib/data';
+import { PRICE_CHANGE_WAITING } from '@/lib/payments';
 
 export async function updateUser(_: unknown, f: FormData): Promise<Result> {
   const supabase = await createClient();
@@ -68,8 +69,12 @@ export async function updateRateCard(_: unknown, f: FormData): Promise<Result> {
     agreed_courier_from: String(f.get('from') ?? '') ? `${f.get('from')}-01` : null,  // <input type=month> gives YYYY-MM
   }).eq('id', Number(f.get('id')));
   if (error) return { error: friendlyError(error) };
-  await supabase.rpc('refresh_all_flags');
+  // PRD-12 AC1: a change to an existing rate is held for the super admin (the database keeps the old rate meanwhile)
+  const { data: held } = await supabase.from('price_change_requests').select('id').eq('kind', 'rate_card').eq('entity_id', Number(f.get('id')))
+    .eq('status', 'pending').gte('requested_at', new Date(Date.now() - 60_000).toISOString()).limit(1);
   revalidatePath('/products');
+  if (held?.length) return { ok: true, status: PRICE_CHANGE_WAITING };
+  await supabase.rpc('refresh_all_flags');
   return { ok: true };
 }
 

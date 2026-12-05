@@ -38,7 +38,7 @@ export default async function Dashboard() {
   const [
     { data: flags }, { count: inTransit }, { data: latest }, { data: monthly },
     { data: dailyRows }, { data: wiseRow }, { data: monthLines }, { data: owedRows },
-    { data: originRows }, { data: dispatchRows }, { data: salesRows },
+    { data: originRows }, { data: dispatchRows }, { data: salesRows }, { data: fxDrop },
   ] = await Promise.all([
     supabase.from('flags').select('rule, severity').eq('status', 'open').limit(10000),
     supabase.from('shipments').select('id', { count: 'exact', head: true }).eq('status', 'in_transit'),
@@ -61,6 +61,8 @@ export default async function Dashboard() {
     // DSH-04: each company's sales, last 12 months (typed in by an admin for now)
     supabase.from('company_sales').select('company_code, month, amount_gbp')
       .in('company_code', [...GROUP_COMPANIES]).gte('month', months12[0]).lte('month', months12[11]),
+    // FX-01: the ₹/£ rate has dropped below what product margins were worked out on (admins)
+    isAdmin(me) ? supabase.from('flags').select('message').eq('rule', 'fx_rate_drop').eq('status', 'open').maybeSingle() : Promise.resolve({ data: null })
   ]);
 
   const months = ((monthly ?? []) as { month: string; units: number; spend_inr: number; spend_gbp: number; missing_currency: number }[])
@@ -103,6 +105,12 @@ export default async function Dashboard() {
       </header>
 
       <CompanyTicker />
+
+      {fxDrop?.message && (
+        <Link href="/margins" className="block rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900 hover:bg-red-100 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200">
+          ▼ {fxDrop.message} See which products on Product margins →
+        </Link>
+      )}
 
       <FxCard latest={latestFx ? { date: latestFx.date, inrPerGbp: latestFx.inrPerGbp } : null} label={latestFx?.label ?? ''}
         updated={fetched ? new Date(fetched).toLocaleString('en-GB', { timeZone: UK_TZ, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' UK time' : null}
