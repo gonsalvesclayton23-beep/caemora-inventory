@@ -1,13 +1,14 @@
 import { getSettings, referenceData } from '@/lib/data';
 import { monthStart, UK_TZ } from '@/lib/tz';
 import { createClient } from '@/lib/supabase/server';
+import { purchaseVendors } from '@/lib/suppliers';
 import PurchaseForm from './PurchaseForm';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'New purchase' };
 
-export default async function NewPurchasePage({ searchParams }: { searchParams: Promise<{ shipment?: string }> }) {
-  const { shipment: shipmentParam } = await searchParams;
+export default async function NewPurchasePage({ searchParams }: { searchParams: Promise<{ shipment?: string; vendor?: string }> }) {
+  const { shipment: shipmentParam, vendor: vendorParam } = await searchParams;
   const [{ companies, vendors, periods }, thresholds] = await Promise.all([referenceData(), getSettings()]);
   const supabase = await createClient();
   const { data: shipments } = await supabase.from('shipments')
@@ -21,6 +22,9 @@ export default async function NewPurchasePage({ searchParams }: { searchParams: 
     if (data) { chosen = data; (shipments ?? []).unshift(data); }
   }
 
+  // SUP-13 AC5: couriers deliver the goods, they don't sell them; arriving from a supplier's page chooses that supplier
+  const sellers = purchaseVendors(vendors);
+
   // current month first, plus any open months; settled months are listed so admins can add to them
   const current = monthStart(new Date());
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: UK_TZ }).format(new Date());
@@ -31,7 +35,8 @@ export default async function NewPurchasePage({ searchParams }: { searchParams: 
       <h1 className="text-2xl font-semibold">New purchase</h1>
       <PurchaseForm
         companies={companies}
-        vendors={vendors}
+        vendors={sellers}
+        initialVendorId={sellers.some((v) => String(v.id) === vendorParam) ? Number(vendorParam) : undefined}
         months={months}
         defaultMonth={current}
         today={today}

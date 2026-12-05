@@ -17,6 +17,7 @@ interface Props {
   shipments: { id: number; company_code: string | null; label: string }[];
   thresholds: { priceChangePct: number; suspectInrBelow: number; rateTolerancePct: number };
   initialShipment?: { id: number; company_code: string | null };
+  initialVendorId?: number;   // SUP-13 AC5: from a supplier's page
 }
 
 interface Line {
@@ -51,7 +52,7 @@ export function warningsFor(line: Line, currency: 'INR' | 'GBP', t: Props['thres
 
 export default function PurchaseForm(props: Props) {
   const { companies, vendors, months, shipments, thresholds } = props;
-  const peace = vendors.find((v) => v.name === 'Peace Enterprises') ?? vendors[0];
+  const peace = vendors.find((v) => v.id === props.initialVendorId) ?? vendors.find((v) => v.name === 'Peace Enterprises') ?? vendors[0];
 
 
   const [company, setCompany] = useState(props.initialShipment?.company_code ?? companies[0]?.code ?? '');

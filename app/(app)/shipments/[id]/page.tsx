@@ -50,13 +50,15 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
   // SUP-01/SUP-04: what the courier charged on this box comes to per kg (shown to whoever enters the box); SUP-03: its courier bills
   const sent = s.created_on as string | null;
   const near = (d: string, n: number) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
-  const [{ data: courierRows }, { data: billLinks }, { data: nearby }, { data: pendingDel }] = await Promise.all([
+  const [{ data: courierRows }, { data: billLinks }, { data: nearby }, { data: pendingDel }, { data: courierList }] = await Promise.all([
     supabase.from('v_box_courier').select('currency, units, courier, weight_used, weight_assumed, courier_per_kg, vendor_id').eq('shipment_id', s.id),
     supabase.from('courier_invoice_boxes').select('invoice_id').eq('shipment_id', s.id),
     sent ? supabase.from('shipments').select('id, box_no, amazon_shipment_id, created_on').neq('id', s.id).gte('created_on', near(sent, -14)).lte('created_on', near(sent, 14)).order('created_on').limit(60)
          : Promise.resolve({ data: [] as any[] }),
     // SHP-09: a deletion request waiting for the super admin
     supabase.from('v_shipment_deletion_requests').select('id, reason, requested_by, requested_by_name, requested_at').eq('shipment_id', s.id).eq('status', 'pending').maybeSingle(),
+    // SUP-13: couriers from the supplier catalogue, suggested in the Courier box
+    supabase.from('vendors').select('name').eq('kind', 'courier').eq('active', true).order('name'),
   ]);
   const billIds = (billLinks ?? []).map((b: any) => b.invoice_id);
   const { data: bills } = billIds.length ? await supabase.from('v_courier_invoices').select('*').in('id', billIds).order('invoice_date') : { data: [] as any[] };
@@ -124,6 +126,7 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
           <CourierInvoiceForm box={{ id: s.id, label: boxLabel(s), sent: s.created_on ? dateLabel(s.created_on) : null, covered: billIds.length > 0 }}
             others={(nearby ?? []).map((b: any) => ({ id: b.id, label: boxLabel(b), sent: b.created_on ? dateLabel(b.created_on) : null, covered: coveredSet.has(b.id) }))}
             vendorId={mainCourier?.vendor_id ?? null} currency={(mainCourier?.currency ?? 'INR') as 'INR' | 'GBP'} company={s.company_code ?? ''}
+            couriers={(courierList ?? []).map((c: any) => c.name)}
             today={new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date())} />
         )}
       </section>
