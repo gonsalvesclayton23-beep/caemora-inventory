@@ -113,6 +113,8 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | REC-05 | Attach invoices and payment receipts | Admin, Data entry | Proposed |
 | REC-06 | Opening and closing payments, linked to the month's invoices | Admin | Proposed |
 | REC-07 | Track money owed back to personal accounts (Clayton, Alroy) | Admin | Proposed |
+| REC-08 | Reconciliation filtered by company (or all): that company's balance, payments, credit notes and the boxes sent that month with their goods, courier, total and pay status | Admin, Viewer | Built |
+| REC-09 | Each payment on Reconciliation shows the balance due before it and after it | Admin, Viewer | Built |
 | PAY-01 | Payments linked to supplier invoices: paid / part paid / unpaid per invoice (Pay supplier, Purchases) | Admin, Viewer | Built |
 | PAY-02 | Pay supplier: opening payment (shipments being sent) and closing payment (month-end balance) for Peace; per invoice for others; linked oldest first | Admin | Built |
 | PAY-03 | Before paying: price/courier up (red) or down (green) vs the last purchase, edits after entry, courier per kg, courier invoice, short/defective; informs only; kept with the payment | Admin | Built |
@@ -490,6 +492,20 @@ How it works today: the supplier spreads items across several companies, sends a
 - **AC3** Given amounts owed to both Clayton and Alroy by several companies. When I open "Owed to personal accounts". Then I see a total per person and per company, in £.
 - **AC4** Given I am data entry. Then I cannot see personal-account payments or amounts owed.
 
+### REC-08  Reconciliation for one company
+
+**As** the UK admin **I want** to filter Reconciliation by company **so that** I can see, for example, only Caemora: what it owes the supplier, what it paid and how many boxes were sent for it.
+
+- **AC1** Given Peace has purchases and payments for Caemora and ARC in Jan 2027. When I choose Company "Caemora Ltd". Then only Caemora's balance row, payments and credit notes (plus credit notes for all companies) are shown, with no supplier total. "All companies" shows everything as before.
+- **AC2** Given 3 boxes were sent for Caemora in Jan 2027 with Peace's goods in them. When I choose Caemora. Then "Boxes sent · 3 boxes" lists each box with its sent date, units, goods, courier, total, paid, left to pay and Paid / Part paid / Unpaid, and a total row.
+
+### REC-09  Balance due before and after each payment
+
+**As** the UK admin **I want** each payment to show what was owed before it and after it **so that** I can see straight away what is still due.
+
+- **AC1** Given Caemora started Jan owing ₹50,000, bought ₹3,00,000, had a ₹10,000 credit note and paid ₹1,00,000 on 5 Jan and ₹1,40,000 on 20 Jan. Then the 5 Jan payment shows due before ₹3,40,000 and after ₹2,40,000, and the 20 Jan one ₹2,40,000 and ₹1,00,000 (the closing due).
+- **AC2** Given a payment is not confirmed yet. Then it is not deducted: due before and after are the same, marked "not deducted yet".
+
 ## Flags, access and import (FLG, ACC, IMP)
 
 ### FLG-01  Automatic flags on purchases, shipments and payments
@@ -680,6 +696,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 7 Dec 2026 | SUP-13 supplier catalogue: own menu tab, supplier IDs, manufacturer and courier types, details, paperwork, supplier page linked to New purchase |
 | 8 Dec 2026 | PRD-11/12 Products catalogue and price-change approval; PAY-01..04 payments linked to invoices (opening/closing for Peace), checks before paying (inform only); FX-01/02 rate-drop alert at 2% |
 | 9 Dec 2026 | SUP-14 Supplier checks as a tab inside Suppliers; DSH-10 quote of the day (fixed list in the app) |
+| 10 Dec 2026 | REC-08 Reconciliation filtered by company, with the boxes sent that month; REC-09 balance due before and after each payment |
 | 9 Dec 2026 | PAY-05 pay by box (box value = goods + courier; payments linked to each product's share in a box); PAY-06 payment methods list; PUR-08 goods and courier per product on Purchases |
 | 6 Dec 2026 | DSH-09 (changes DSH-04 AC3): the dashboard's 12 months are the Sales tab's complete months; SUP-01..04 Supplier checks for the Indian supplier's courier charges |
 | 5 Dec 2026 | LOS-05..07 (the brief's LOS-01..03, renumbered as those IDs were taken): Losses renamed Refunds & losses; reason, source, landed-cost value in £ and ₹, reimbursements, net; shortage outcomes create losses |
