@@ -13,7 +13,7 @@ export const metadata = { title: 'Reorder list' };
 export default async function ReorderList() {
   const me = await getProfile();
   const supabase = await createClient();
-  const { data } = await supabase.from('v_reorder_list').select('*').order('name');
+  const { data } = await supabase.from('v_reorder_list').select('*').order('cae_code');
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: UK_TZ }).format(new Date());
   return (
     <div className="space-y-4">
@@ -25,12 +25,13 @@ export default async function ReorderList() {
       <p className="text-sm text-slate-500">Products at or below their reorder level. Each has a case for every admin and India team member; marking it Ordered closes it for everyone.</p>
       <div className="card overflow-x-auto">
         <table className="table">
-          <thead><tr><th>Product</th><th className="num">Stock</th><th className="num">Reorder level</th><th>Order</th><th>Last count</th><th>Last supplier · price</th><th>Action</th><th>Ordered?</th></tr></thead>
+          <thead><tr><th>CAE ID</th><th>Product</th><th className="num">Stock</th><th className="num">Reorder level</th><th>Order</th><th>Last count</th><th>Last supplier · price</th><th>Action</th><th>Ordered?</th></tr></thead>
           <tbody>
             {(data ?? []).map((r: any) => {
               const st = statusOf(r);
               return (
                 <tr key={r.product_id}>
+                  <td className="whitespace-nowrap tabular-nums text-xs text-slate-500">{r.cae_code ?? '—'}</td>
                   <td><Link href={`/inventory/${r.product_id}`} className="font-medium hover:underline">{r.name}</Link></td>
                   <td className="num font-semibold text-red-600 dark:text-red-400">{r.stock}</td>
                   <td className="num">{r.reorder_level}</td>
@@ -43,7 +44,7 @@ export default async function ReorderList() {
                 </tr>
               );
             })}
-            {!data?.length && <tr><td colSpan={8} className="py-6 text-center text-slate-500">Nothing needs reordering.</td></tr>}
+            {!data?.length && <tr><td colSpan={9} className="py-6 text-center text-slate-500">Nothing needs reordering.</td></tr>}
           </tbody>
         </table>
       </div>

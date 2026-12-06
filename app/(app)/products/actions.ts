@@ -1,7 +1,7 @@
 'use server';
 import { createClient } from '@/lib/supabase/server';
 import { friendlyError } from '@/lib/data';
-import { rankHits, type CatalogueHit } from '@/lib/catalogue';
+import { rankHits, rankParents, type CatalogueHit } from '@/lib/catalogue';
 import { cleanSkus, parseUnitCosts } from '@/lib/productCost';
 import { revalidatePath } from 'next/cache';
 import { checkProductDuplicate } from '../purchases/actions';
@@ -23,6 +23,17 @@ export async function searchCatalogue(q: string): Promise<CatalogueHit[]> {
   const extra = more.length ? (await supabase.from('products').select('id, name, parent_name, cae_code, listings(fnsku, asin)').eq('active', true).in('id', more)).data ?? [] : [];
   return rankHits([...extra, ...((byName.data ?? []) as any[])], term).slice(0, 12)
     .map((p: any) => ({ id: p.id, name: p.name, parent_name: p.parent_name ?? null, cae_code: p.cae_code, fnsku: p.listings?.[0]?.fnsku ?? null, asin: p.listings?.[0]?.asin ?? null }));
+}
+
+/** PRD-18: the parents already in the catalogue that match what was typed (starting with it first), with how many products each has. */
+export async function searchParents(q: string): Promise<{ parent: string; products: number }[]> {
+  const term = q.trim();
+  if (!term) return [];
+  const safe = term.replace(/[%,()"\\]/g, ' ');
+  const supabase = await createClient();
+  const { data } = await supabase.from('products').select('parent_name').eq('active', true).not('parent_name', 'is', null)
+    .ilike('parent_name', `%${safe}%`).limit(1000);
+  return rankParents((data ?? []).map((r: any) => r.parent_name as string), term);
 }
 
 /** The next CAE ID, for the notice (a preview: the ID is given when the product is saved). */

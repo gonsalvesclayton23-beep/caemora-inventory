@@ -16,7 +16,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const me = await getProfile();
   const supabase = await createClient();
-  const [{ schedule }, { data, error }] = await Promise.all([countStatus(), supabase.from('v_inventory').select('*').order('name').limit(10000)]);
+  const [{ schedule }, { data, error }] = await Promise.all([countStatus(), supabase.from('v_inventory').select('*').order('cae_code').limit(10000)]);
   const all = (data ?? []) as (InventoryRow & { product_id: number; counted_by_name: string | null; in_last_count: boolean; on_order_date: string | null })[];
   const rows = filterInventory(all, { q: sp.q, status: sp.status });
   const counts = { reorder: all.filter((r) => statusOf(r).key === 'reorder').length, not_counted: all.filter((r) => r.counted == null).length };
@@ -37,7 +37,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
       <div className={`rounded-lg border p-3 text-sm font-medium ${banner}`}>{schedule.label}</div>
 
       <form className="flex flex-wrap gap-2">
-        <input name="q" defaultValue={sp.q} placeholder="Search product…" className="input max-w-sm" />
+        <input name="q" defaultValue={sp.q} placeholder="Search product, parent or CAE ID…" className="input max-w-sm" />
         <select name="status" defaultValue={sp.status ?? ''} className="input w-44">
           <option value="">Any status</option><option value="ok">OK</option><option value="reorder">Reorder</option><option value="on_order">On order</option><option value="not_counted">Not counted</option>
         </select>
@@ -48,13 +48,15 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
 
       <div className="card overflow-x-auto">
         <table className="table">
-          <thead><tr><th>Product</th><th className="num">Stock</th><th>Last count</th><th className="num">Reorder level</th><th>Status</th><th>Action</th></tr></thead>
+          <thead><tr><th>CAE ID</th><th>Product</th><th className="num">Stock</th><th>Last count</th><th className="num">Reorder level</th><th>Status</th><th>Action</th></tr></thead>
           <tbody>
             {rows.map((r) => {
               const st = statusOf(r);
               return (
                 <tr key={r.product_id}>
-                  <td><Link href={`/inventory/${r.product_id}`} className="font-medium hover:underline">{r.name}</Link></td>
+                  {/* INV-09: the CAE ID beside each product */}
+                  <td className="whitespace-nowrap tabular-nums text-xs text-slate-500">{r.cae_code ?? '—'}</td>
+                  <td><Link href={`/inventory/${r.product_id}`} className="font-medium hover:underline">{r.name}</Link>{r.parent_name && <div className="text-xs text-slate-500">{r.parent_name}</div>}</td>
                   <td className="num">{stockText(r)}</td>
                   <td className="whitespace-nowrap text-xs">{r.counted_on ? <>{dateLabel(r.counted_on)} · {r.counted_by_name ?? '—'}{!r.in_last_count && <div className="text-slate-500">Not in this count</div>}</> : '—'}</td>
                   <td className="num">{r.reorder_level ?? <span className="text-slate-400">—</span>}</td>
@@ -64,7 +66,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
                 </tr>
               );
             })}
-            {!rows.length && <tr><td colSpan={6} className="py-6 text-center text-slate-500">No products match.</td></tr>}
+            {!rows.length && <tr><td colSpan={7} className="py-6 text-center text-slate-500">No products match.</td></tr>}
           </tbody>
         </table>
       </div>

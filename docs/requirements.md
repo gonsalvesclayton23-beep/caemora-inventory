@@ -143,6 +143,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | OPX-03 | Operating cost totals, comparisons, % of sales, line chart, breakdowns, yearly totals | Admin, Super admin | Built |
 | OPX-04 | Operating costs in £ and ₹; 12-month chart on Enter costs; £ / ₹ switch | Admin, Super admin | Built |
 | INV-08 | Product owner per product; Action column "Contact for reorder: <name>" | All (set: Admin) | Built |
+| INV-09 | Inventory, the count sheet, the reorder list and a product's page show the CAE ID beside the product (in CAE ID order); search by CAE ID or parent | All | Built |
 | AUD-05 | Audit log shows names, not emails | Admin | Built |
 | FLG-05 | Flags and Cases in one Issues tab (To do / All warnings); assign any warning as a to-do | All (assign: Admin) | Built |
 | FLG-06 | Issues → To do opens on your own to-dos; Person is Mine / Unassigned / a person (no "Everyone"); Status is Open, In progress or Resolved (no "Open or in progress"), Open first | All | Built |
@@ -158,6 +159,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | PRD-15 | Search the catalogue by product, parent or CAE ID; from the first letter typed, the products already there are listed (Products catalogue, + New product, New purchase, Product margins) | All | Built |
 | PRD-16 | Every product has an agreed product cost and courier per unit, with currency (₹, £, $, ¥), required when it is created anywhere; shown and edited in the Products catalogue's right-hand column; a purchase above it is flagged | All (edit: Admin; change approved by Super admin) | Built |
 | PRD-17 | Other platforms' SKUs on a product (eBay, Etsy, Shopify, OnBuy, TikTok Shop, other), optional when it is created | Admin, Data entry | Built |
+| PRD-18 | Parent field on a new product lists the parents already in the catalogue as you type (e.g. "b" → Bread); choosing one fills it in | Admin, Data entry | Built |
 | MRG-24 | Product margins: each platform cell shows the profit per unit in £ as well as the price and ROI | Admin, Viewer | Built |
 | MRG-25 | New margin line: choose the product as you type (or create it, with its cost, courier and SKUs); the line opens filled from the product | Admin | Built |
 | RET-06 | Amazon removal orders: products, parcels, Return/Disposal/Liquidation, two checks, claim window | All (edit: Admin, Data entry) | Built |
@@ -329,6 +331,20 @@ This replaces the "Agreed courier / unit … from month" column (the rate card).
 **As** the UK admin **I want** the new margin line to find the product as I type **so that** I don't retype products already in the catalogue.
 
 - **AC1** Given "Bread loaf" is in the catalogue. When I open New line and type "b". Then Bread loaf is listed; choosing it opens the line filled with its CAE ID, name, ASIN/FNSKU and its agreed cost and courier (else its latest purchase). A product that isn't there can be created there, with its cost, courier and optional ASIN, FNSKU and other SKUs (PRD-16, PRD-17).
+
+### PRD-18  Parents suggested as you type  \[Built\]
+
+**As** the UK admin **I want** the parents already in the catalogue offered as I type **so that** the same brand isn't spelled two ways.
+
+- **AC1** Given parents Bread (3 products), Bakery Co and Tiger Balm exist. When I type "b" in Parent on a new product. Then Bakery Co, Bread and Tiger Balm are listed (those starting with "b" first), once each with how many products they have.
+- **AC2** Choosing one fills in Parent. This is the same on + New product (Products catalogue) and when a product is created from Product margins' New line or the product picker. A new parent can still be typed.
+
+### INV-09  CAE ID in Inventory  \[Built\]
+
+**As** the UK admin **I want** the CAE ID beside each product in Inventory **so that** stock counts use the same identifier as everything else.
+
+- **AC1** Inventory, the Count sheet, the Reorder list and a product's stock page show the CAE ID beside the product name (Inventory also shows the parent), listed in CAE ID order.
+- **AC2** Searching Inventory or the Count sheet finds a product by its CAE ID (e.g. CAE-00046) or parent, as well as its name.
 
 ## Purchases (PUR)
 
@@ -841,6 +857,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 7 Dec 2026 | SUP-13 supplier catalogue: own menu tab, supplier IDs, manufacturer and courier types, details, paperwork, supplier page linked to New purchase |
 | 8 Dec 2026 | PRD-11/12 Products catalogue and price-change approval; PAY-01..04 payments linked to invoices (opening/closing for Peace), checks before paying (inform only); FX-01/02 rate-drop alert at 2% |
 | 9 Dec 2026 | SUP-14 Supplier checks as a tab inside Suppliers; DSH-10 quote of the day (fixed list in the app) |
+| 12 Dec 2026 | PRD-18 parents already in the catalogue suggested as you type on a new product; INV-09 CAE ID beside each product in Inventory, the count sheet and the reorder list |
 | 12 Dec 2026 | The CAE ID (CID) is every product's identifier: data brought in (sheets, purchases, shipments) is matched on it, and every new product gets the next one. PRD-15..17 search as you type, cost and courier per unit required, other SKUs; MRG-24/25 profit £ and product picked as you type; SHP-10..12 one box name a month across companies, Closed, Shipments opens on All; PAY-08 paid green / left red; PUR-10 old purchases, boxes and payments deleted (backups kept); FLG-06 Issues mine first, Unassigned, three statuses |
 | 12 Dec 2026 | PRD-14 Products catalogue = the GOEN-PMS sheet (46 products, 47 listings, Amazon margin lines); products not on it switched off, not deleted (purchases, boxes and payments use them); margin lines not on it removed with a backup; CIDs written CAE-00001, new ones from CAE-00047 |
 | 12 Dec 2026 | PUR-09 New purchase is a box (number filled in, date sent required, opens the box with Pay this box); PAY-07 one way to pay: tick unpaid boxes on Pay supplier (replaces PAY-02 opening/closing); REC-12 no payment form on Reconciliation |

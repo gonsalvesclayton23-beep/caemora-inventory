@@ -22,3 +22,18 @@ export function rankHits<T extends { name: string; parent_name?: string | null; 
   return hits.filter((h) => (seen.has(h.cae_code) ? false : (seen.add(h.cae_code), true)))
     .map((h) => ({ h, r: rank(h) })).sort((a, b) => a.r - b.r || a.h.cae_code.localeCompare(b.h.cae_code)).map((x) => x.h);
 }
+
+/** PRD-18 AC1: the parents already used, one each (ignoring capitals and spaces, keeping the first spelling), those starting with what
+ *  was typed first, then alphabetical; with how many products each has. */
+export function rankParents(parents: (string | null)[], typed: string, limit = 8): { parent: string; products: number }[] {
+  const t = typed.trim().toLowerCase();
+  const by = new Map<string, { parent: string; products: number }>();
+  for (const p of parents) {
+    const name = (p ?? '').trim();
+    if (!name || !name.toLowerCase().includes(t)) continue;
+    const k = name.toLowerCase().replace(/\s+/g, ' ');
+    const o = by.get(k) ?? { parent: name, products: 0 };
+    o.products += 1; by.set(k, o);
+  }
+  return [...by.values()].sort((a, b) => Number(!a.parent.toLowerCase().startsWith(t)) - Number(!b.parent.toLowerCase().startsWith(t)) || a.parent.localeCompare(b.parent)).slice(0, limit);
+}

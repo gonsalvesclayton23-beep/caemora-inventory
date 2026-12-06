@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { COST_CURRENCIES, CURRENCY_LABEL, SKU_PLATFORMS } from '@/lib/productCost';
 import type { CatalogueHit } from '@/lib/catalogue';
-import { searchCatalogue } from '@/app/(app)/products/actions';
+import { searchCatalogue, searchParents } from '@/app/(app)/products/actions';
 
 export interface NewProductValues {
   parent: string; name: string; productCost: string; productCurrency: string; courierCost: string; courierCurrency: string;
@@ -17,6 +17,15 @@ export const blankProduct = (company = '', name = ''): NewProductValues => ({
  *  As the name is typed, products already in the catalogue are listed, so the same product isn't created twice. */
 export function NewProductFields({ v, set, companies }: { v: NewProductValues; set: (v: NewProductValues) => void; companies?: { code: string; name: string }[] }) {
   const [already, setAlready] = useState<CatalogueHit[]>([]);
+  // PRD-18: the parents already in the catalogue, from the first letter typed
+  const [parents, setParents] = useState<{ parent: string; products: number }[]>([]);
+  const [parentOpen, setParentOpen] = useState(false);
+  useEffect(() => {
+    if (!v.parent.trim()) { setParents([]); return; }
+    const t = setTimeout(async () => setParents(await searchParents(v.parent)), 200);
+    return () => clearTimeout(t);
+  }, [v.parent]);
+  const exactParent = parents.some((p) => p.parent.toLowerCase() === v.parent.trim().toLowerCase());
   useEffect(() => {
     if (!v.name.trim()) { setAlready([]); return; }
     const t = setTimeout(async () => setAlready(await searchCatalogue(v.name)), 250);
@@ -36,8 +45,20 @@ export function NewProductFields({ v, set, companies }: { v: NewProductValues; s
   return (
     <div className="space-y-2">
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        <label><span className="label text-xs">Parent (brand / range, optional)</span>
-          <input className="input" value={v.parent} onChange={f('parent')} /></label>
+        <div className="relative">
+          <label><span className="label text-xs">Parent (brand / range, optional)</span>
+            <input className="input" value={v.parent} autoComplete="off" onChange={(e) => { set({ ...v, parent: e.target.value }); setParentOpen(true); }}
+              onBlur={() => setTimeout(() => setParentOpen(false), 150)} onFocus={() => setParentOpen(true)} /></label>
+          {parentOpen && parents.length > 0 && !(exactParent && parents.length === 1) && (
+            <ul className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-slate-200 bg-white text-sm shadow-lg dark:border-slate-700 dark:bg-slate-900">
+              <li className="px-3 py-1 text-xs font-medium text-slate-500">Parents already in the catalogue</li>
+              {parents.map((p) => (
+                <li key={p.parent}><button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { set({ ...v, parent: p.parent }); setParentOpen(false); }}
+                  className="w-full px-3 py-1.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800">{p.parent} <span className="text-xs text-slate-500">· {p.products} product{p.products === 1 ? '' : 's'}</span></button></li>
+              ))}
+            </ul>
+          )}
+        </div>
         <label className="lg:col-span-3"><span className="label text-xs">Product name (child) *</span>
           <input className="input" value={v.name} onChange={f('name')} autoComplete="off" /></label>
       </div>

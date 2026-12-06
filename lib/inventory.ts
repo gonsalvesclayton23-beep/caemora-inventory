@@ -1,7 +1,7 @@
 // INV-01..INV-06: home stock at 2 Copperfield Crescent: labels, status, the weekly count schedule and the reorder export.
 
 export interface InventoryRow {
-  name: string; stock: number | null; counted: number | null; counted_on: string | null; received_since: number;
+  name: string; cae_code?: string | null; parent_name?: string | null; stock: number | null; counted: number | null; counted_on: string | null; received_since: number;
   reorder_level: number | null; reorder_qty: number | null; on_order_ref: string | null;
   on_order_date?: string | null; on_order_by_name?: string | null; owner_name?: string | null;
 }
@@ -43,7 +43,9 @@ export const reorderText = (qty: number | null) => (qty == null ? 'No reorder qu
 
 export function filterInventory<T extends InventoryRow>(rows: T[], f: { q?: string | null; status?: string | null }): T[] {
   const q = (f.q ?? '').trim().toLowerCase();
-  return rows.filter((r) => (!q || r.name.toLowerCase().includes(q)) && (!f.status || statusOf(r).key === f.status));
+  // INV-09: the CAE ID and parent can be searched too
+  const hit = (r: T) => [r.name, r.cae_code, r.parent_name].some((x) => (x ?? '').toLowerCase().includes(q));
+  return rows.filter((r) => (!q || hit(r)) && (!f.status || statusOf(r).key === f.status));
 }
 
 export const COUNT_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;

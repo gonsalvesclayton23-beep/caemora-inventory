@@ -18,7 +18,7 @@ export function CountSheet({ rows, today, me }: { rows: Row[]; today: string; me
   const [busy, setBusy] = useState<number | null>(null);
   const [session, setSession] = useState<number | null>(null);         // this sheet's count, once a row is saved
   const [, start] = useTransition();
-  const shown = rows.filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const shown = rows.filter((r) => [r.name, r.cae_code, r.parent_name].some((x) => (x ?? '').toLowerCase().includes(q.trim().toLowerCase())));
   const bad = (id: number) => { const v = vals[id] ?? ''; return v === '' ? null : validateCount(v); };
   const anyBad = rows.some((r) => bad(r.product_id));
 
@@ -53,13 +53,15 @@ export function CountSheet({ rows, today, me }: { rows: Row[]; today: string; me
       </div>
       <div className="card overflow-x-auto">
         <table className="table">
-          <thead><tr><th>Product</th><th className="num">Expected</th><th>Counted</th></tr></thead>
+          <thead><tr><th>CAE ID</th><th>Product</th><th className="num">Expected</th><th>Counted</th></tr></thead>
           <tbody>
             {rows.map((r) => {
               const id = r.product_id, v = vals[id] ?? '', err = bad(id) ?? rowErr[id];
               const isSaved = saved[id] != null && saved[id] === v.trim();
               return (
                 <tr key={id} className={shown.includes(r) ? '' : 'hidden'}>
+                  {/* INV-09 */}
+                  <td className="whitespace-nowrap tabular-nums text-xs text-slate-500">{r.cae_code ?? '—'}</td>
                   <td>{r.name}</td>
                   <td className="num text-slate-500">{stockText(r)}</td>
                   <td>
