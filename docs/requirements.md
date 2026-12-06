@@ -115,6 +115,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | REC-07 | Track money owed back to personal accounts (Clayton, Alroy) | Admin | Proposed |
 | REC-08 | Reconciliation filtered by company (or all): that company's balance, payments, credit notes and the boxes sent that month with their goods, courier, total and pay status | Admin, Viewer | Built |
 | REC-09 | Each payment on Reconciliation shows the balance due before it and after it | Admin, Viewer | Built |
+| REC-10 | Simpler Reconciliation: the balance due first; every company that owes anything (the total adds up); ₹ and £ apart; what was bought this month by box; money not linked to a box called out | Admin, Viewer | Built |
 | PAY-01 | Payments linked to supplier invoices: paid / part paid / unpaid per invoice (Pay supplier, Purchases) | Admin, Viewer | Built |
 | PAY-02 | Pay supplier: opening payment (shipments being sent) and closing payment (month-end balance) for Peace; per invoice for others; linked oldest first | Admin | Built |
 | PAY-03 | Before paying: price/courier up (red) or down (green) vs the last purchase, edits after entry, courier per kg, courier invoice, short/defective; informs only; kept with the payment | Admin | Built |
@@ -506,6 +507,17 @@ How it works today: the supplier spreads items across several companies, sends a
 - **AC1** Given Caemora started Jan owing ₹50,000, bought ₹3,00,000, had a ₹10,000 credit note and paid ₹1,00,000 on 5 Jan and ₹1,40,000 on 20 Jan. Then the 5 Jan payment shows due before ₹3,40,000 and after ₹2,40,000, and the 20 Jan one ₹2,40,000 and ₹1,00,000 (the closing due).
 - **AC2** Given a payment is not confirmed yet. Then it is not deducted: due before and after are the same, marked "not deducted yet".
 
+### REC-10  A simpler Reconciliation
+
+**As** the UK admin **I want** Reconciliation to show clearly how much is due **so that** I don't have to work it out from rows that don't add up.
+
+- **AC1** Given in Dec 2026 Caemora owed Peace ₹1,35,099 at the start, bought ₹64,675 and paid ₹1,82,474, and ARC owed ₹8,88,454 from November with nothing in December. Then both companies are listed (ARC with ₹8,88,454 owed at the start and due) and the ₹ total is the sum of the rows: ₹10,23,553 + ₹64,675 − ₹1,82,474 = ₹9,05,754. A company owing nothing and with nothing this month is not listed. ₹ and £ are separate tables, ₹ first. With one company chosen, only that company (and credit notes for all companies) is listed.
+- **AC2** Given the month above. Then the screen starts with "Balance due ₹9,05,754", then the table Owed at start of month + Bought this month − Credit notes − Paid this month = Balance due.
+- **AC3** Given Caemora bought Box 1 (₹47,375) and Box 3 (₹17,300) in Dec. Then "Bought this month · 2 boxes" lists them with goods, courier, total, left to pay and Paid / Part paid / Unpaid (and products not in a box yet), ending with "Total ₹ … ₹64,675", the same as "Bought this month". Each currency has its own total row.
+- **AC4** Given the ₹1,82,474 payment was added on Reconciliation (not on Pay supplier). Then it shows "on account" under Paid for, and "₹1,82,474 paid this month is not linked to a box (on account)" shows under the boxes. The Reconciliation payment form is titled "Add payment on account" and points to Pay supplier for paying boxes.
+
+This changes REC-08 AC2: the boxes listed are those holding this month's purchases (so they add up to "Bought this month"), not the boxes whose shipment is dated this month.
+
 ## Flags, access and import (FLG, ACC, IMP)
 
 ### FLG-01  Automatic flags on purchases, shipments and payments
@@ -696,6 +708,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 7 Dec 2026 | SUP-13 supplier catalogue: own menu tab, supplier IDs, manufacturer and courier types, details, paperwork, supplier page linked to New purchase |
 | 8 Dec 2026 | PRD-11/12 Products catalogue and price-change approval; PAY-01..04 payments linked to invoices (opening/closing for Peace), checks before paying (inform only); FX-01/02 rate-drop alert at 2% |
 | 9 Dec 2026 | SUP-14 Supplier checks as a tab inside Suppliers; DSH-10 quote of the day (fixed list in the app) |
+| 11 Dec 2026 | REC-10 simpler Reconciliation: balance due first, all companies owing listed so the total adds up, ₹ and £ apart, bought this month by box, on-account money called out |
 | 10 Dec 2026 | REC-08 Reconciliation filtered by company, with the boxes sent that month; REC-09 balance due before and after each payment |
 | 9 Dec 2026 | PAY-05 pay by box (box value = goods + courier; payments linked to each product's share in a box); PAY-06 payment methods list; PUR-08 goods and courier per product on Purchases |
 | 6 Dec 2026 | DSH-09 (changes DSH-04 AC3): the dashboard's 12 months are the Sales tab's complete months; SUP-01..04 Supplier checks for the Indian supplier's courier charges |
