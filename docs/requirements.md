@@ -151,6 +151,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | PRD-10 | Products chosen from the catalogue everywhere; every product has a CAE ID; creating one (purchase, margins) shows a notice; margin lines linked to the catalogue | All | Built |
 | PRD-11 | "Products catalogue" tab with a + New product button (duplicate check, next CAE ID) | Admin, Data entry | Built |
 | PRD-12 | Changing an existing agreed courier rate or a margin line's product/courier cost waits for the super admin's approval | Admin (approve: Super admin) | Built |
+| PRD-14 | Products catalogue loaded from Clayton's catalogue sheet (GOEN-PMS for Goenche): parent and child names, CIDs CAE-00001, Amazon listings, margin lines; everything else switched off | Super admin (SQL editor) | Built |
 | RET-06 | Amazon removal orders: products, parcels, Return/Disposal/Liquidation, two checks, claim window | All (edit: Admin, Data entry) | Built |
 | RET-07 | Customer returns: refund type, date, return postage; returnless = loss; SAFE-T claim / eBay case | All (edit: Admin, Data entry) | Built |
 | DSH-08 | Dashboard sales tiles: Line / Bars switch | All | Built |
@@ -268,6 +269,19 @@ Read docs/requirements.md. Build batch 1: PRD-07, PRD-03, PRD-04, ACC-01, ACC-03
 - **AC3** Given a product has no ASIN yet. When I leave ASIN blank. Then it saves, shows "No ASIN" on the product, and the ASIN can be added later.
 - **AC4** Given I type ASIN "12345". Then the app refuses: "An ASIN is 10 letters and numbers, e.g. B0DFZJVQJN".
 - **AC5** Given a product is not in the list. When I search for it on New purchase. Then data entry sees "Not in product list: ask an admin" and an admin sees a button to create it, and the line cannot be saved until the product exists.
+
+### PRD-14  Products catalogue loaded from the catalogue sheet  \[Built\]
+
+**As** the UK admin **I want** the products catalogue to be exactly my catalogue sheet (GOEN-PMS for Goenche, on Amazon) **so that** I can see how the app works with my real products, IDs and margins.
+
+- **AC1** Given a product already in the app (e.g. bought in Nov 2026) whose FNSKU X002GU0HQR is on the sheet as CAE-00001 "Cello Pen" / "Cello-Gripper 0.5mm - Black -X10". When the sheet is loaded. Then that same product takes the CID CAE-00001, parent "Cello Pen" and name "Cello-Gripper 0.5mm - Black -X10", and its purchases, boxes and payments stay linked to it. Products are matched by FNSKU, then ASIN, then the same name (ignoring capitals and punctuation); not by the old app ID, which is a different number.
+- **AC2** Given CAE-00005 is on two rows (ASIN B081QY84M2 / FNSKU X002PXPSXR and B010V82ZD0 / X002QLMM0F). Then it is one product with two Goenche Amazon listings, each keeping its ASIN, FNSKU and Amazon SKU.
+- **AC3** Given a row's cost (₹, or £ where the sheet says GBP), courier, price, referral fee, FBA fee, promo and tax at £1 = ₹118. Then the product has a Product margins line for Amazon (Goenche) with those figures, and its profit is the sheet's to the penny. Other platforms are left blank.
+- **AC4** Given products not on the sheet (including CMR and ARC products until their sheets come). Then they are switched off: hidden from the catalogue and the product pickers but kept with their purchase history, and their old ID moves aside as OLD-CAE-00123. Their margin lines are removed (a backup copy is kept). The catalogue shows exactly the sheet's 46 products.
+- **AC5** Given the sheet ends at CAE-00046. When a new product is added. Then it gets CAE-00047, and every ID is written CAE-00001 from now on (old IDs keep their number: CAE0012 becomes CAE-00012).
+- **AC6** Products catalogue shows a Parent column next to the product (child) name, and searching finds a parent name too. **+ New product** has an optional Parent and Amazon SKU.
+
+This changes the ID format of PRD-10 / MRG-21 (CAE0001 → CAE-00001). The load runs once from the SQL editor (`supabase/updates/2026-12-12_catalogue_sheet.sql`); later company sheets (CMR, ARC) can be loaded the same way.
 
 ## Purchases (PUR)
 
@@ -747,6 +761,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 7 Dec 2026 | SUP-13 supplier catalogue: own menu tab, supplier IDs, manufacturer and courier types, details, paperwork, supplier page linked to New purchase |
 | 8 Dec 2026 | PRD-11/12 Products catalogue and price-change approval; PAY-01..04 payments linked to invoices (opening/closing for Peace), checks before paying (inform only); FX-01/02 rate-drop alert at 2% |
 | 9 Dec 2026 | SUP-14 Supplier checks as a tab inside Suppliers; DSH-10 quote of the day (fixed list in the app) |
+| 12 Dec 2026 | PRD-14 Products catalogue = the GOEN-PMS sheet (46 products, 47 listings, Amazon margin lines); products not on it switched off, not deleted (purchases, boxes and payments use them); margin lines not on it removed with a backup; CIDs written CAE-00001, new ones from CAE-00047 |
 | 12 Dec 2026 | PUR-09 New purchase is a box (number filled in, date sent required, opens the box with Pay this box); PAY-07 one way to pay: tick unpaid boxes on Pay supplier (replaces PAY-02 opening/closing); REC-12 no payment form on Reconciliation |
 | 11 Dec 2026 | REC-11 Reconciliation from the month's boxes (replaces REC-09/REC-10): left to pay per box, ₹ and £ columns apart, payments taken off the month's boxes oldest first, Match to boxes |
 | 11 Dec 2026 | REC-10 simpler Reconciliation: balance due first, all companies owing listed so the total adds up, ₹ and £ apart, bought this month by box, on-account money called out |

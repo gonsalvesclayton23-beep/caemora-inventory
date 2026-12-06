@@ -17,5 +17,5 @@ end $$;
 -- MRG-21 on upgrade: existing margin lines are numbered in the order they were created
 do $$
 begin
-  assert (select string_agg(cae_code, ',' order by id) from margin_products) = 'CAE0001,CAE0002,CAE0003', 'existing lines numbered in order';
+  assert (select string_agg(cae_code, ',' order by id) from margin_products) = 'CAE-00001,CAE-00002,CAE-00003', 'existing lines numbered in order (written CAE-00001 since PRD-14)';
 end $$;

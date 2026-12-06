@@ -31,17 +31,17 @@ export async function nextCaeCode(): Promise<string> {
 }
 
 /** PRD-10 AC4: create a catalogue product (after the notice). It gets its CAE ID in the database; duplicates are refused. */
-export async function createCatalogueProduct(input: { name: string; fnsku?: string; asin?: string; company?: string }): Promise<{ product?: CatalogueHit; error?: string }> {
+export async function createCatalogueProduct(input: { name: string; parent?: string; fnsku?: string; asin?: string; sku?: string; company?: string }): Promise<{ product?: CatalogueHit; error?: string }> {
   const name = input.name.trim();
   if (!name) return { error: 'Enter a product name.' };
   const dup = await checkProductDuplicate({ name, fnsku: input.fnsku, asin: input.asin });
   if (dup.message) return { error: dup.message };
   const supabase = await createClient();
-  const { data: p, error } = await supabase.from('products').insert({ name }).select('id, name, cae_code').single();
+  const { data: p, error } = await supabase.from('products').insert({ name, parent_name: input.parent?.trim() || null }).select('id, name, cae_code').single();
   if (error) return { error: friendlyError(error) ?? 'Could not create the product.' };
-  const fnsku = input.fnsku?.trim().toUpperCase() || null, asin = input.asin?.trim().toUpperCase() || null;
-  if (input.company && (fnsku || asin)) {
-    const { error: e2 } = await supabase.from('listings').insert({ product_id: p.id, company_code: input.company, channel: 'FBA', fnsku, asin });
+  const fnsku = input.fnsku?.trim().toUpperCase() || null, asin = input.asin?.trim().toUpperCase() || null, sku = input.sku?.trim() || null;
+  if (input.company && (fnsku || asin || sku)) {
+    const { error: e2 } = await supabase.from('listings').insert({ product_id: p.id, company_code: input.company, channel: 'FBA', fnsku, asin, sku });
     if (e2) return { error: friendlyError(e2) ?? 'Created, but its FNSKU/ASIN could not be saved.' };
   }
   return { product: { id: p.id, name: p.name, cae_code: p.cae_code, fnsku, asin } };
