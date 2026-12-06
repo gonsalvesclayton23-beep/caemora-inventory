@@ -10,12 +10,16 @@ import { UK_TZ } from '@/lib/tz';
 export async function TodoView({ me, sp }: { me: Profile; sp: Record<string, string | undefined> }) {
   const admin = isAdmin(me);
   const f = parseCaseFilters(sp);
-  const status = f.status ?? 'not_resolved';
+  // FLG-06 AC1/AC2: your own to-dos first; Open first (then In progress or Resolved)
+  const status = f.status ?? 'open';
+  const person = f.person ?? 'me';
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: UK_TZ }).format(new Date());
   const supabase = await createClient();
   let q = supabase.from('v_cases').select('*').order('due_on').order('id').limit(500);
-  if (f.person) q = q.eq('assigned_to', f.person);
-  if (status === 'not_resolved') q = q.neq('status', 'resolved'); else q = q.eq('status', status);
+  if (person === 'me') q = q.eq('assigned_to', me.id);
+  else if (person === 'unassigned') q = q.is('assigned_to', null);
+  else q = q.eq('assigned_to', person);
+  q = q.eq('status', status);
   if (f.rule) q = q.eq('rule', f.rule);
   if (f.overdue) q = q.eq('overdue', true);
   const [{ data: cases, error }, { data: rules }, { data: people }] = await Promise.all([
@@ -29,17 +33,15 @@ export async function TodoView({ me, sp }: { me: Profile; sp: Record<string, str
         A to-do is a warning that needs someone to act, with an owner and a due date. {admin ? 'Choose which flag types create cases, and who gets them, on the Admin page.' : 'It closes by itself when the problem is fixed, or open it and resolve it. Cases for the same shipment or invoice are shown together and can be resolved in one go.'}
       </p>
       <form action="/issues" className="flex flex-wrap items-end gap-2">
-        {admin && (
-          <label><span className="label text-xs">Person</span>
-            <select name="person" defaultValue={f.person ?? ''} className="input w-44">
-              <option value="">Everyone</option>
-              {(people ?? []).map((p: any) => <option key={p.id} value={p.id}>{p.full_name}</option>)}
-            </select>
-          </label>
-        )}
+        <label><span className="label text-xs">Person</span>
+          <select name="person" defaultValue={person} className="input w-44">
+            <option value="me">Mine ({me.full_name})</option>
+            <option value="unassigned">Unassigned</option>
+            {(people ?? []).filter((p: any) => p.id !== me.id).map((p: any) => <option key={p.id} value={p.id}>{p.full_name}</option>)}
+          </select>
+        </label>
         <label><span className="label text-xs">Status</span>
           <select name="status" defaultValue={status} className="input w-44">
-            <option value="not_resolved">Open or in progress</option>
             {Object.entries(CASE_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </label>
@@ -63,7 +65,7 @@ export async function TodoView({ me, sp }: { me: Profile; sp: Record<string, str
               const c = [...g.cases].sort((a, b) => a.due_on.localeCompare(b.due_on))[0];
               const st = caseState({ status: g.cases.some((x) => x.status === 'open') ? 'open' : c.status, due_on: g.due_on }, today);
               const many = g.cases.length > 1;
-              const names = [...new Set(g.cases.map((x) => x.assigned_name ?? '—'))].join(', ');
+              const names = [...new Set(g.cases.map((x) => x.assigned_name ?? 'Unassigned'))].join(', ');
               const types = [...new Set(g.cases.map((x) => x.rule_label))].join(', ');
               return (
                 <tr key={g.key}>

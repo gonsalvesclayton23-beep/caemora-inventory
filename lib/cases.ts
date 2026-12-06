@@ -44,8 +44,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** FLG-03 AC5: filters from the address bar; anything unexpected is ignored. */
 export function parseCaseFilters(sp: Record<string, string | undefined>) {
   return {
-    person: sp.person && UUID.test(sp.person) ? sp.person : null,
-    status: sp.status && (sp.status in CASE_STATUS || sp.status === 'not_resolved') ? sp.status : null,
+    // FLG-06: a person, "me" or "unassigned" (no owner); no "everyone"
+    person: sp.person && (UUID.test(sp.person) || sp.person === 'me' || sp.person === 'unassigned') ? sp.person : null,
+    status: sp.status && sp.status in CASE_STATUS ? sp.status : null,   // FLG-06: open, in progress or resolved
     rule: sp.rule && /^[a-z_]{1,40}$/.test(sp.rule) ? sp.rule : null,
     overdue: sp.overdue === '1' || sp.overdue === 'on',
   };

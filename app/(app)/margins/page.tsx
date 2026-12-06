@@ -117,7 +117,7 @@ export default async function MarginsPage({ searchParams }: { searchParams: Prom
 
       <p className="text-sm text-slate-500">
         {rows.length} product{rows.length === 1 ? '' : 's'} · ROI target {settings.roiTargetPct}%{below ? <> · <span className="text-red-600 dark:text-red-400">{below} platform price{below === 1 ? '' : 's'} below target</span></> : null}.
-        {' '}One line per product; each platform cell shows price and ROI. ★ = best return. They do not change purchases, shipments or payments.
+        {' '}One line per product; each platform cell shows the price, the profit per unit in £ and the ROI. ★ = best return. They do not change purchases, shipments or payments.
       </p>
       {error && <p className="text-red-600">{error.message}</p>}
 
@@ -155,7 +155,9 @@ export default async function MarginsPage({ searchParams }: { searchParams: Prom
                   return (
                     <td key={p.code} className={`num whitespace-nowrap ${x.status.tone === 'red' ? 'bg-red-50/60 dark:bg-red-950/20' : ''} ${dim ? 'opacity-50' : ''}`}>
                       <div>{gbp(x.price)}</div>
-                      <div className={`font-medium ${tone[x.status.tone]}`}>{x.best ? '★ ' : ''}{pct(x.result!.roi)}</div>
+                      {/* MRG-24: the profit per unit in £ as well as the ROI */}
+                      <div className={`font-medium ${x.result!.profit < 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`}>{x.result!.profit < 0 ? '−' : ''}{gbp(Math.abs(x.result!.profit))} profit</div>
+                      <div className={`font-medium ${tone[x.status.tone]}`}>{x.best ? '★ ' : ''}{pct(x.result!.roi)} ROI</div>
                       <div className="text-xs text-slate-500">{x.companyCode}{x.feesNotSetUp ? ' · fees not set up' : ''}</div>
                     </td>
                   );

@@ -53,7 +53,7 @@ test('PRD-14 AC6: Products catalogue shows and searches the parent; + New produc
   const p = read('app/(app)/products/page.tsx');
   assert.match(p, /<th>Parent<\/th>/);
   assert.match(p, /parent_name\.ilike/);
-  const f = read('app/(app)/products/NewProductForm.tsx');
+  const f = read('components/NewProductFields.tsx');   // shared by every place a product is created (PRD-16)
   assert.match(f, /Parent \(brand \/ range, optional\)/);
   assert.match(f, /Amazon SKU \(optional\)/);
   const a = read('app/(app)/products/actions.ts');

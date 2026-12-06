@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Shipments' };
 
 const STATUS_LABEL: Record<string, string> = {
-  in_transit: 'In transit', received: 'Received', received_partial: 'Received, short/defective', lost: 'Lost', cancelled: 'Cancelled',
+  in_transit: 'In transit', received: 'Received', received_partial: 'Received, short/defective', lost: 'Lost', cancelled: 'Cancelled', closed: 'Closed',
 };
 const STATUS_STYLE: Record<string, string> = {
   in_transit: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200',
@@ -17,13 +17,14 @@ const STATUS_STYLE: Record<string, string> = {
   received_partial: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200',
   lost: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200',
   cancelled: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
+  closed: 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200',
 };
 
 export default async function ShipmentsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const me = await getProfile();
   const { companies, periods } = await referenceData();
-  const status = sp.status ?? 'in_transit';
+  const status = sp.status ?? 'all';   // SHP-12: every box to begin with
   const supabase = await createClient();
 
   let q = supabase.from('shipments')
@@ -62,7 +63,7 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
         </section>
       )}
       <div className="flex flex-wrap gap-2 text-sm">
-        {['in_transit', 'received_partial', 'received', 'lost', 'all'].map((s) => (
+        {['all', 'in_transit', 'received_partial', 'received', 'closed', 'lost', 'cancelled'].map((s) => (
           <Link key={s} href={`/shipments?${new URLSearchParams({ ...(sp as Record<string, string>), status: s })}`}
             className={`rounded-full border px-3 py-1 ${status === s ? 'border-indigo-600 text-indigo-600' : 'border-slate-300 dark:border-slate-700'}`}>
             {s === 'all' ? 'All' : STATUS_LABEL[s]}

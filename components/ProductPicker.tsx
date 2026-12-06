@@ -1,13 +1,14 @@
 'use client';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { createNotice, type CatalogueHit } from '@/lib/catalogue';
+import { blankProduct, NewProductFields, type NewProductValues } from './NewProductFields';
 import { createCatalogueProduct, nextCaeCode, searchCatalogue } from '@/app/(app)/products/actions';
 
 export type PickedProduct = { id: number; name: string; cae_code: string | null };
 
 /** PRD-10: choose a product from the catalogue (search by name, CAE ID, FNSKU or ASIN). Nothing can be typed in freely.
  *  With allowCreate (New purchase, Product margins), a product that isn't there can be created, after a notice that it goes
- *  into the catalogue with its CAE ID. `name` puts the chosen product's id in the form. `find` looks a product up by
+ *  into the catalogue with its CAE ID, with its cost and courier per unit (PRD-16). `name` puts the chosen product's id in the form. `find` looks a product up by
  *  FNSKU/ASIN and pre-selects it when there is exactly one match (Amazon removals). */
 export function ProductPicker({ value, onChange, name, allowCreate, company, find, disabled, required }: {
   value: PickedProduct | null; onChange: (p: PickedProduct | null) => void; name?: string;
@@ -37,15 +38,23 @@ export function ProductPicker({ value, onChange, name, allowCreate, company, fin
     });
   }, [find, value, onChange]);
 
-  async function create() {
+  // PRD-16: creating a product asks for its cost and courier per unit (required), as on the Products catalogue
+  const [draft, setDraft] = useState<NewProductValues | null>(null);
+  const [nextCode, setNextCode] = useState('');
+  async function startCreate() {
     setErr(null);
-    const nm = q.trim();
-    const code = await nextCaeCode();
-    if (!confirm(createNotice(nm, code))) return;
-    const r = await createCatalogueProduct({ name: nm, company });
-    if (r.error || !r.product) { setErr(r.error ?? 'Could not create the product.'); return; }
-    onChange({ id: r.product.id, name: r.product.name, cae_code: r.product.cae_code });
-    setQ(''); setHits([]);
+    setNextCode(await nextCaeCode());
+    setDraft({ ...blankProduct(company ?? '', q.trim()) });
+  }
+  function create() {
+    if (!draft) return;
+    if (!confirm(createNotice(draft.name || q, nextCode))) return;
+    start(async () => {
+      const r = await createCatalogueProduct(draft);
+      if (r.error || !r.product) { setErr(r.error ?? 'Could not create the product.'); return; }
+      onChange({ id: r.product.id, name: r.product.name, cae_code: r.product.cae_code });
+      setQ(''); setHits([]); setDraft(null);
+    });
   }
 
   if (value) {
@@ -62,14 +71,14 @@ export function ProductPicker({ value, onChange, name, allowCreate, company, fin
   return (
     <div className="space-y-1">
       {name && required && <input type="hidden" name={name} value="" />}
-      <input value={q} onChange={(e) => setQ(e.target.value)} disabled={disabled} className="input" placeholder="Search the catalogue: name, CAE ID, FNSKU or ASIN…" aria-label="Product" />
+      <input value={q} onChange={(e) => setQ(e.target.value)} disabled={disabled} className="input" placeholder="Start typing: name, parent, CAE ID, FNSKU or ASIN…" aria-label="Product" />
       {hits.length > 0 && (
         <ul className="max-h-64 divide-y divide-slate-100 overflow-auto rounded-lg border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
           {hits.map((h) => (
             <li key={h.id}>
               <button type="button" onClick={() => { onChange({ id: h.id, name: h.name, cae_code: h.cae_code }); setQ(''); setHits([]); }}
                 className="w-full px-3 py-1.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800">
-                <span className="tabular-nums text-xs text-slate-500">{h.cae_code}</span> <span className="text-sm">{h.name}</span>
+                <span className="tabular-nums text-xs text-slate-500">{h.cae_code}</span> {h.parent_name && <span className="text-xs text-slate-500">{h.parent_name} · </span>}<span className="text-sm">{h.name}</span>
                 {(h.fnsku || h.asin) && <span className="ml-1 text-xs text-slate-500">· {h.fnsku ?? h.asin}</span>}
               </button>
             </li>
@@ -77,8 +86,18 @@ export function ProductPicker({ value, onChange, name, allowCreate, company, fin
         </ul>
       )}
       {q.trim() && !busy && !hits.length && <p className="text-xs text-slate-500">Not in the catalogue{allowCreate ? '' : '. An admin adds products on Products.'}</p>}
-      {allowCreate && q.trim().length >= 3 && !exact && (
-        <button type="button" onClick={create} className="text-sm text-indigo-600 hover:underline dark:text-indigo-400">+ Create “{q.trim()}” as a new catalogue product</button>
+      {allowCreate && !draft && q.trim().length >= 3 && !exact && (
+        <button type="button" onClick={startCreate} className="text-sm text-indigo-600 hover:underline dark:text-indigo-400">+ Create “{q.trim()}” as a new catalogue product</button>
+      )}
+      {draft && (
+        <div className="space-y-2 rounded-lg border border-indigo-200 p-3 dark:border-indigo-900">
+          <p className="text-sm">New catalogue product: it gets the ID {nextCode}. Product cost and courier per unit are required.</p>
+          <NewProductFields v={draft} set={setDraft} />
+          <div className="flex gap-2">
+            <button type="button" className="btn" disabled={busy} onClick={create}>{busy ? 'Creating…' : 'Create product'}</button>
+            <button type="button" className="btn-ghost" onClick={() => setDraft(null)}>Cancel</button>
+          </div>
+        </div>
       )}
       {err && <p className="text-sm text-red-600">{err}</p>}
     </div>

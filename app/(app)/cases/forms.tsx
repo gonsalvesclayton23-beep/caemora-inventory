@@ -120,7 +120,7 @@ export function CaseRulesForm({ rules, people, dueDays }: {
                 <td><input type="checkbox" name={`on_${r.rule}`} defaultChecked={r.creates_case} aria-label={`${r.label} creates a case`} /></td>
                 <td>
                   <select name={`assign_${r.rule}`} defaultValue={r.assign_to === 'entered_by' ? 'entered_by' : r.assign_to === 'everyone' ? 'everyone' : r.assignee ?? 'admin'} className="input w-64">
-                    {r.staff_ok && <option value="everyone">Everyone (every admin and India team member)</option>}
+                    {r.staff_ok && <option value="everyone">Unassigned (no owner: anyone can pick it up)</option>}
                     {r.staff_ok && <option value="entered_by">The person who entered it</option>}
                     <option value="admin">The admin</option>
                     {people.filter((p) => r.staff_ok || p.role === 'admin' || p.role === 'super_admin').map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}

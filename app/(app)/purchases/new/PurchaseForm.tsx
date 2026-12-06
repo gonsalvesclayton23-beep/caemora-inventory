@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { checkProductDuplicate, createProduct, savePurchase, searchProducts, type ProductHit, type PurchaseInput } from '../actions';
 import { nextCaeCode } from '../../products/actions';
 import { createNotice } from '@/lib/catalogue';
+import { COST_CURRENCIES, CURRENCY_LABEL } from '@/lib/productCost';
 import { money, monthLabel } from '@/lib/format';
 import { uploadInvoiceFile, type UploadedFile } from '@/lib/invoiceUpload';
 import { increaseNotice } from '@/lib/supplier';
@@ -18,7 +19,7 @@ interface Props {
   thresholds: { priceChangePct: number; suspectInrBelow: number; rateTolerancePct: number };
   initialShipment?: { id: number; company_code: string | null };
   initialVendorId?: number;   // SUP-13 AC5: from a supplier's page
-  nextBoxNos: Record<string, string>;   // PUR-09 AC1
+  nextBoxNos: Record<string, string>;   // PUR-09 AC1, SHP-10: by month (YYYY-MM-01)
 }
 
 interface Line {
@@ -71,9 +72,9 @@ export default function PurchaseForm(props: Props) {
   const [shipMode, setShipMode] = useState<'new' | 'existing' | 'none'>(props.initialShipment ? 'existing' : 'new');
   const [shipId, setShipId] = useState<number | ''>(props.initialShipment?.id ?? '');
   const [ship, setShip] = useState({ boxNo: '', amazonShipmentId: '', trackingNo: '', courier: '', createdOn: props.today, weightKg: '' });
-  // PUR-09 AC1: the box number fills itself in (one after the company's highest) until it is typed over
+  // PUR-09 AC1 / SHP-10: the box number fills itself in (one after the month's highest, any company) until it is typed over
   const [boxNoTyped, setBoxNoTyped] = useState(false);
-  const boxNo = boxNoTyped ? ship.boxNo : props.nextBoxNos[company] ?? '1';
+  const boxNo = boxNoTyped ? ship.boxNo : props.nextBoxNos[month] ?? '1';
   const [lines, setLines] = useState<Line[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -287,7 +288,8 @@ function ProductSearch({ company, onPick }: { company: string; onPick: (p: Produ
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<ProductHit[]>([]);
   const [creating, setCreating] = useState(false);
-  const [draft, setDraft] = useState({ fnsku: '', asin: '', channel: 'FBA' });
+  const blankDraft = { fnsku: '', asin: '', channel: 'FBA', productCost: '', productCurrency: 'INR', courierCost: '', courierCurrency: 'INR' };
+  const [draft, setDraft] = useState(blankDraft);
   const [err, setErr] = useState<string | null>(null);
   const [, start] = useTransition();
   // PRD-08: is the new product already created? (name ignoring capitals/spaces/punctuation, or its FNSKU/ASIN)
@@ -320,12 +322,12 @@ function ProductSearch({ company, onPick }: { company: string; onPick: (p: Produ
     if (!confirm(createNotice(q, await nextCaeCode()))) return;
     const res = await createProduct({ name: q, company, ...draft });
     if (res.error) setErr(res.error);
-    else if (res.product) { pick(res.product); setCreating(false); setDraft({ fnsku: '', asin: '', channel: 'FBA' }); }
+    else if (res.product) { pick(res.product); setCreating(false); setDraft(blankDraft); }
   }
 
   return (
     <div className="space-y-2">
-      <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search product name, FNSKU or ASIN…" />
+      <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Start typing: product name, parent, CAE ID, FNSKU or ASIN…" />
       {sorted.length > 0 && <p className="text-xs font-medium text-slate-600 dark:text-slate-300">Already created: pick one, or add a new product below if yours isn&apos;t here</p>}
       {sorted.length > 0 && (
         <ul className="max-h-72 divide-y divide-slate-100 overflow-auto rounded-lg border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
@@ -334,7 +336,7 @@ function ProductSearch({ company, onPick }: { company: string; onPick: (p: Produ
             return (
               <li key={p.id}>
                 <button type="button" onClick={() => pick(p)} className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800">
-                  <div className="text-sm">{p.name}</div>
+                  <div className="text-sm">{p.cae_code && <span className="mr-1 tabular-nums text-xs text-slate-500">{p.cae_code}</span>}{p.parent_name && <span className="text-xs text-slate-500">{p.parent_name} · </span>}{p.name}</div>
                   <div className="text-xs text-slate-500">
                     {l ? `${company} · ${l.fnsku ?? l.channel}` : `not yet listed for ${company}`}
                     {p.last && ` · last ${money(p.last.unit_price, p.last.currency)} + ${money(p.last.courier_per_unit, p.last.currency)} courier`}
@@ -350,6 +352,15 @@ function ProductSearch({ company, onPick }: { company: string; onPick: (p: Produ
       )}
       {creating && (
         <div className="grid grid-cols-1 gap-2 rounded-lg border border-dashed border-slate-300 p-3 sm:grid-cols-4 dark:border-slate-700">
+          {/* PRD-16: cost and courier per unit are required to create a product */}
+          <label className="sm:col-span-2"><span className="label text-xs">Product cost per unit *</span>
+            <div className="flex gap-1"><input className="input text-right" inputMode="decimal" value={draft.productCost} onChange={(e) => setDraft({ ...draft, productCost: e.target.value })} aria-label="Product cost per unit" />
+              <select className="input w-28" value={draft.productCurrency} onChange={(e) => setDraft({ ...draft, productCurrency: e.target.value })} aria-label="Product cost currency">
+                {COST_CURRENCIES.map((x) => <option key={x} value={x}>{CURRENCY_LABEL[x]}</option>)}</select></div></label>
+          <label className="sm:col-span-2"><span className="label text-xs">Courier per unit *</span>
+            <div className="flex gap-1"><input className="input text-right" inputMode="decimal" value={draft.courierCost} onChange={(e) => setDraft({ ...draft, courierCost: e.target.value })} aria-label="Courier per unit" />
+              <select className="input w-28" value={draft.courierCurrency} onChange={(e) => setDraft({ ...draft, courierCurrency: e.target.value })} aria-label="Courier currency">
+                {COST_CURRENCIES.map((x) => <option key={x} value={x}>{CURRENCY_LABEL[x]}</option>)}</select></div></label>
           <input className="input" placeholder="FNSKU (optional)" value={draft.fnsku} onChange={(e) => setDraft({ ...draft, fnsku: e.target.value })} />
           <input className="input" placeholder="ASIN (optional)" value={draft.asin} onChange={(e) => setDraft({ ...draft, asin: e.target.value })} />
           <select className="input" value={draft.channel} onChange={(e) => setDraft({ ...draft, channel: e.target.value })}>

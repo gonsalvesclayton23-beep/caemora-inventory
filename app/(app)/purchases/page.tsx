@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { payTone } from '@/lib/payTone';
 import { Filters } from '@/components/Filters';
 import { referenceData } from '@/lib/data';
 import { invoiceFilesFor, invoiceKey, queryLines } from '@/lib/queries';
@@ -74,13 +75,14 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
   const groups = grouped ? groupByShipment((lines ?? []) as any[], items, shipments, otherMonths) : [];
 
   // PAY-05 AC3: each box's payment status (goods + courier, all its suppliers), for those who see money
-  const boxPay = new Map<number, { paid: number; left: number; status: string }>();
+  const boxPay = new Map<number, { paid: number; left: number; status: string; currency: string | null }>();
   if (grouped && shipments.length && canViewMoney(await getProfile())) {
     const sids = shipments.map((x) => x.id);
     for (let i = 0; i < sids.length; i += 300) {
-      const { data } = await supabase.from('v_box_payments').select('shipment_id, paid, left_to_pay').in('shipment_id', sids.slice(i, i + 300));
+      const { data } = await supabase.from('v_box_payments').select('shipment_id, paid, left_to_pay, currency').in('shipment_id', sids.slice(i, i + 300));
       for (const b of data ?? []) {
-        const o = boxPay.get(b.shipment_id) ?? { paid: 0, left: 0, status: 'unpaid' };
+        const o = boxPay.get(b.shipment_id) ?? { paid: 0, left: 0, status: 'unpaid', currency: b.currency };
+        if (o.currency !== b.currency) o.currency = null;   // more than one currency: no single amount
         o.paid += Number(b.paid); o.left += Number(b.left_to_pay);
         o.status = o.left <= 0.005 ? 'paid' : o.paid > 0 ? 'part' : 'unpaid';
         boxPay.set(b.shipment_id, o);
@@ -148,7 +150,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
                 <span className="text-sm tabular-nums">
                   {g.products} product{g.products === 1 ? '' : 's'} · {g.units.toLocaleString('en-GB')} units · {Object.entries(g.totals).map(([c, t]) => money(t, c as 'INR')).join(' + ')}
                   {g.received && <span className={`ml-2 ${g.received.includes('short') ? 'text-amber-700 dark:text-amber-400' : 'text-slate-500'}`}>{g.received}</span>}
-                  {g.shipment && boxPay.has(g.shipment.id) && <BoxPayChip s={boxPay.get(g.shipment.id)!.status} />}
+                  {g.shipment && boxPay.has(g.shipment.id) && <BoxPayChip p={boxPay.get(g.shipment.id)!} />}
                 </span>
               </summary>
               <div className="border-t border-slate-100 px-4 pb-3 dark:border-slate-800">
@@ -278,8 +280,17 @@ function InvoiceCell({ line, files, pay }: { line: any; files: Map<string, { id:
   );
 }
 
-/** PAY-05 AC3: Paid / Part paid / Unpaid on a box. */
-function BoxPayChip({ s }: { s: string }) {
+/** PAY-05 AC3: Paid / Part paid / Unpaid on a box. PAY-08: a part-paid box shows what was paid (green) and what is left (red). */
+function BoxPayChip({ p }: { p: { status: string; paid: number; left: number; currency: string | null } }) {
+  const s = p.status;
   const c = s === 'paid' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' : s === 'part' ? 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
-  return <span className={`ml-2 rounded px-1.5 py-0.5 text-xs ${c}`}>{s === 'paid' ? 'Paid' : s === 'part' ? 'Part paid' : 'Unpaid'}</span>;
+  return (
+    <span className="ml-2 whitespace-nowrap text-xs">
+      <span className={`rounded px-1.5 py-0.5 ${c}`}>{s === 'paid' ? 'Paid' : s === 'part' ? 'Part paid' : 'Unpaid'}</span>
+      {s === 'part' && p.currency && <>
+        {' '}<span className={payTone('paid', p.paid)}>{money(p.paid, p.currency as any)} paid</span>
+        {' · '}<span className={payTone('left', p.left)}>{money(p.left, p.currency as any)} left</span>
+      </>}
+    </span>
+  );
 }

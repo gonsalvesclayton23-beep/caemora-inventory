@@ -22,7 +22,10 @@ test('PRD-11 AC2: a "+ New product" button for admins and the India team, with t
   assert.match(form, /\+ New product/);
   assert.match(form, /createCatalogueProduct\(/);
   assert.match(form, /disabled=\{[^}]*pending/);
-  for (const f of ['name', 'company', 'fnsku', 'asin']) assert.match(form, new RegExp(f), f);
+  // the fields are shared with every place a product is created (PRD-16)
+  const fields = read('components/NewProductFields.tsx');
+  assert.match(form, /<NewProductFields/);
+  for (const f of ['name', 'company', 'fnsku', 'asin']) assert.match(fields, new RegExp(f), f);
   assert.match(form, /cae_code/);
 });
 
