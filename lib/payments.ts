@@ -85,3 +85,46 @@ export function fxDrop<T extends { fxRate: number; landedThen: number; landedNow
       profitChange: r.profitThen != null && r.profitNow != null ? Math.round((r.profitNow - r.profitThen) * 100) / 100 : null }))
     .sort((a, b) => (a.profitChange ?? 0) - (b.profitChange ?? 0) || b.dropPct - a.dropPct);
 }
+
+/** PAY-05: a purchase line's share in a box, or the part of it not boxed yet (v_payable_portions). */
+export interface Portion {
+  line_id: number; shipment_id: number | null; box_label: string | null; box_sent_on: string | null; invoice_no: string | null;
+  invoice_date: string | null; period_month: string; product_name: string; units: number; goods: number; courier: number; value: number;
+  paid: number; left_to_pay: number; rate_at_entry: number | null;
+}
+export interface PayItem {
+  key: string; label: string; sent: string | null; item: { shipment_id: number } | { line_id: number };
+  products: { line_id: number; name: string; units: number; goods: number; courier: number; value: number }[];
+  invoices: string[]; lineIds: number[]; units: number; goods: number; courier: number; value: number; paid: number; left: number;
+  status: 'paid' | 'part' | 'unpaid'; gbpAtEntry: number | null;
+}
+
+const r2 = (v: number) => Math.round(v * 100) / 100;
+
+/** PAY-05 AC1: one item per box (its products for this supplier and company), then each product not boxed yet; oldest first. */
+export function groupPortions(portions: Portion[]): PayItem[] {
+  const map = new Map<string, PayItem>();
+  for (const p of portions) {
+    const key = p.shipment_id != null ? `box:${p.shipment_id}` : `line:${p.line_id}`;
+    let it = map.get(key);
+    if (!it) {
+      it = { key, label: p.shipment_id != null ? (p.box_label ?? `Box #${p.shipment_id}`) : `Not in a box yet: ${p.product_name}`,
+        sent: p.shipment_id != null ? p.box_sent_on : (p.invoice_date ?? p.period_month),
+        item: p.shipment_id != null ? { shipment_id: p.shipment_id } : { line_id: p.line_id },
+        products: [], invoices: [], lineIds: [], units: 0, goods: 0, courier: 0, value: 0, paid: 0, left: 0, status: 'unpaid', gbpAtEntry: 0 };
+      map.set(key, it);
+    }
+    it.products.push({ line_id: p.line_id, name: p.product_name, units: Number(p.units), goods: Number(p.goods), courier: Number(p.courier), value: Number(p.value) });
+    if (p.invoice_no && !it.invoices.includes(p.invoice_no)) it.invoices.push(p.invoice_no);
+    if (!it.lineIds.includes(p.line_id)) it.lineIds.push(p.line_id);
+    it.units += Number(p.units); it.goods = r2(it.goods + Number(p.goods)); it.courier = r2(it.courier + Number(p.courier));
+    it.value = r2(it.value + Number(p.value)); it.paid = r2(it.paid + Number(p.paid)); it.left = r2(it.left + Number(p.left_to_pay));
+    it.gbpAtEntry = it.gbpAtEntry != null && p.rate_at_entry ? it.gbpAtEntry + Number(p.value) / Number(p.rate_at_entry) : null;
+  }
+  const items = [...map.values()];
+  for (const it of items) {
+    it.status = it.left <= 0.005 ? 'paid' : it.paid > 0 ? 'part' : 'unpaid';
+    if (it.gbpAtEntry != null) it.gbpAtEntry = r2(it.gbpAtEntry);
+  }
+  return items.sort((a, b) => (a.key.startsWith('line') ? 1 : 0) - (b.key.startsWith('line') ? 1 : 0) || String(a.sent ?? '').localeCompare(String(b.sent ?? '')) || a.key.localeCompare(b.key));
+}

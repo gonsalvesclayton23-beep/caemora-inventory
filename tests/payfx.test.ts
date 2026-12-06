@@ -84,7 +84,7 @@ test('PAY-02 AC1/AC2: the amount pre-fills: ticked invoices (opening, invoice) o
   assert.equal(payAmount('other', inv, ['B'], null), 1440);
   assert.equal(payAmount('closing', inv, [], 2500), 2500);
   const page = read('app/(app)/reconciliation/pay/page.tsx');
-  for (const s of [/isAdmin\(me\)/, /v_supplier_invoices/, /v_invoice_line_checks/, /v_reconciliation/, /'opening'/, /'closing'/]) assert.match(page, s);
+  for (const s of [/isAdmin\(me\)/, /v_payable_portions/ /* PAY-05 replaced the invoice list with boxes */, /v_invoice_line_checks/, /v_reconciliation/, /'opening'/, /'closing'/]) assert.match(page, s);
   const form = read('app/(app)/reconciliation/pay/PayForm.tsx');
   assert.match(form, /record_payment|recordPayment/);
   assert.match(form, /disabled=\{[^}]*pending/);

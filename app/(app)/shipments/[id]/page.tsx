@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getProfile, isAdmin, isStaff, isSuperAdmin } from '@/lib/auth';
+import { canViewMoney, getProfile, isAdmin, isStaff, isSuperAdmin } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { dateLabel, monthLabel } from '@/lib/format';
 import ReceiveForm from './ReceiveForm';
@@ -50,7 +50,7 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
   // SUP-01/SUP-04: what the courier charged on this box comes to per kg (shown to whoever enters the box); SUP-03: its courier bills
   const sent = s.created_on as string | null;
   const near = (d: string, n: number) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
-  const [{ data: courierRows }, { data: billLinks }, { data: nearby }, { data: pendingDel }, { data: courierList }] = await Promise.all([
+  const [{ data: courierRows }, { data: billLinks }, { data: nearby }, { data: pendingDel }, { data: courierList }, { data: boxPay }] = await Promise.all([
     supabase.from('v_box_courier').select('currency, units, courier, weight_used, weight_assumed, courier_per_kg, vendor_id').eq('shipment_id', s.id),
     supabase.from('courier_invoice_boxes').select('invoice_id').eq('shipment_id', s.id),
     sent ? supabase.from('shipments').select('id, box_no, amazon_shipment_id, created_on').neq('id', s.id).gte('created_on', near(sent, -14)).lte('created_on', near(sent, 14)).order('created_on').limit(60)
@@ -59,6 +59,9 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
     supabase.from('v_shipment_deletion_requests').select('id, reason, requested_by, requested_by_name, requested_at').eq('shipment_id', s.id).eq('status', 'pending').maybeSingle(),
     // SUP-13: couriers from the supplier catalogue, suggested in the Courier box
     supabase.from('vendors').select('name').eq('kind', 'courier').eq('active', true).order('name'),
+    // PAY-05 AC3: what has been paid for this box (goods + courier), per supplier
+    canViewMoney(me) ? supabase.from('v_box_payments').select('vendor_id, company_code, currency, goods, courier, value, paid, left_to_pay, pay_status').eq('shipment_id', s.id)
+                     : Promise.resolve({ data: [] as any[] }),
   ]);
   const billIds = (billLinks ?? []).map((b: any) => b.invoice_id);
   const { data: bills } = billIds.length ? await supabase.from('v_courier_invoices').select('*').in('id', billIds).order('invoice_date') : { data: [] as any[] };
@@ -77,6 +80,16 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
           {s.company_code} · {s.channel ?? ''} · {monthLabel(s.period_month)} · sent {dateLabel(s.created_on)}
           {s.uk_shipment_id && ` · ${s.uk_shipment_id}`}{s.import_ref && ` · imported`}
         </p>
+        {!!boxPay?.length && (
+          <p className="mt-1 text-sm">{boxPay.map((b: any) => (
+            <span key={`${b.vendor_id}-${b.currency}`} className="mr-3">
+              <span className={`rounded px-1.5 py-0.5 text-xs ${b.pay_status === 'paid' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' : b.pay_status === 'part' ? 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}>
+                {b.pay_status === 'paid' ? 'Paid' : b.pay_status === 'part' ? 'Part paid' : 'Unpaid'}</span>
+              {' '}goods {fmtCur(b.goods, b.currency)} + courier {fmtCur(b.courier, b.currency)} = {fmtCur(b.value, b.currency)}{Number(b.paid) > 0 && Number(b.left_to_pay) > 0.005 ? ` · ${fmtCur(b.left_to_pay, b.currency)} left to pay` : ''}
+              {isAdmin(me) && b.pay_status !== 'paid' && <Link className="ml-2 text-indigo-600 hover:underline dark:text-indigo-400" href={`/reconciliation/pay?vendor=${b.vendor_id}&company=${b.company_code}&kind=other`}>Pay →</Link>}
+            </span>
+          ))}</p>
+        )}
       </header>
       {pendingDel && (isStaff(me) ? (
         <DeleteBox shipmentId={s.id} label={boxLabel(s)} pending={pendingDel as any} me={{ id: me.id, superAdmin: isSuperAdmin(me), admin: isAdmin(me) }} />
