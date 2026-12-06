@@ -18,6 +18,7 @@ interface Props {
   thresholds: { priceChangePct: number; suspectInrBelow: number; rateTolerancePct: number };
   initialShipment?: { id: number; company_code: string | null };
   initialVendorId?: number;   // SUP-13 AC5: from a supplier's page
+  nextBoxNos: Record<string, string>;   // PUR-09 AC1
 }
 
 interface Line {
@@ -69,7 +70,10 @@ export default function PurchaseForm(props: Props) {
   const month = invoiceDate ? `${invoiceDate.slice(0, 7)}-01` : '';
   const [shipMode, setShipMode] = useState<'new' | 'existing' | 'none'>(props.initialShipment ? 'existing' : 'new');
   const [shipId, setShipId] = useState<number | ''>(props.initialShipment?.id ?? '');
-  const [ship, setShip] = useState({ boxNo: '', amazonShipmentId: '', trackingNo: '', courier: '', createdOn: '', weightKg: '' });
+  const [ship, setShip] = useState({ boxNo: '', amazonShipmentId: '', trackingNo: '', courier: '', createdOn: props.today, weightKg: '' });
+  // PUR-09 AC1: the box number fills itself in (one after the company's highest) until it is typed over
+  const [boxNoTyped, setBoxNoTyped] = useState(false);
+  const boxNo = boxNoTyped ? ship.boxNo : props.nextBoxNos[company] ?? '1';
   const [lines, setLines] = useState<Line[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -105,10 +109,11 @@ export default function PurchaseForm(props: Props) {
     // SUP-04: every increase needs its reason before saving
     const missing = lines.find((l) => !l.increaseReason.trim() && increaseNotice({ courier: n(l.courierPerUnit) ?? 0, price: n(l.unitPrice) }, l.product.lastByVendor?.[vendorId] ?? null, currency));
     if (missing) { setError(`${missing.product.name}: give a reason for the increase.`); return; }
+    if (shipMode === 'new' && !ship.createdOn) { setError('Enter the date the box was sent.'); return; }
     if (shipMode === 'new' && !ship.weightKg.trim()) { setError('Enter the box weight (kg), from the courier\'s waybill.'); return; }
     const input: PurchaseInput = {
       month, company, vendorId, currency, invoiceNo, invoiceDate,
-      shipment: shipMode === 'new' ? { mode: 'new', ...ship } : shipMode === 'existing' && shipId ? { mode: 'existing', id: Number(shipId) } : { mode: 'none' },
+      shipment: shipMode === 'new' ? { mode: 'new', ...ship, boxNo } : shipMode === 'existing' && shipId ? { mode: 'existing', id: Number(shipId) } : { mode: 'none' },
       lines: lines.map((l) => ({
         productId: l.product.id, listingId: l.product.listings.find((x) => x.company_code === company)?.id ?? null,
         description: l.product.name, qty: n(l.qty) ?? 0, unitPrice: n(l.unitPrice), courierPerUnit: n(l.courierPerUnit) ?? 0, remarks: l.remarks,
@@ -177,29 +182,38 @@ export default function PurchaseForm(props: Props) {
       </section>
       {settled && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">This month is settled. Only an admin can add to it.</p>}
 
+      {/* PUR-09: the purchase is a box */}
       <section className="card space-y-3">
-        <h2 className="font-medium">Shipment / box</h2>
+        <h2 className="font-medium">Box</h2>
         <div className="flex flex-wrap gap-2 text-sm">
-          {([['new', 'New shipment'], ['existing', 'Add to existing'], ['none', 'No shipment']] as const).map(([v, label]) => (
+          {([['new', 'New box'], ['existing', 'Add to a box already made'], ['none', 'Not boxed yet']] as const).map(([v, label]) => (
             <label key={v} className="flex items-center gap-1"><input type="radio" checked={shipMode === v} onChange={() => setShipMode(v)} /> {label}</label>
           ))}
         </div>
         {shipMode === 'new' && (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <Field label="Box no."><input className="input" value={ship.boxNo} onChange={(e) => setShip({ ...ship, boxNo: e.target.value })} /></Field>
-            <Field label="Amazon shipment ID"><input className="input uppercase" value={ship.amazonShipmentId} onChange={(e) => setShip({ ...ship, amazonShipmentId: e.target.value })} placeholder="FBA15…" /></Field>
-            <Field label="Tracking no."><input className="input" inputMode="numeric" value={ship.trackingNo} onChange={(e) => setShip({ ...ship, trackingNo: e.target.value })} /></Field>
-            <Field label="Courier"><input className="input" value={ship.courier} onChange={(e) => setShip({ ...ship, courier: e.target.value })} /></Field>
-            <Field label="Shipment date"><input className="input" type="date" value={ship.createdOn} onChange={(e) => setShip({ ...ship, createdOn: e.target.value })} /></Field>
-            <Field label="Box weight (kg) *"><input className="input" inputMode="decimal" placeholder="e.g. 23" value={ship.weightKg} onChange={(e) => setShip({ ...ship, weightKg: e.target.value })} /></Field>
-          </div>
+          <>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <Field label="Box no."><input className="input" value={boxNo} onChange={(e) => { setBoxNoTyped(true); setShip({ ...ship, boxNo: e.target.value }); }} /></Field>
+              <Field label="Date sent *"><input className="input" type="date" required value={ship.createdOn} onChange={(e) => setShip({ ...ship, createdOn: e.target.value })} /></Field>
+              <Field label="Box weight (kg) *"><input className="input" inputMode="decimal" placeholder="e.g. 23" value={ship.weightKg} onChange={(e) => setShip({ ...ship, weightKg: e.target.value })} /></Field>
+            </div>
+            <details className="text-sm">
+              <summary className="cursor-pointer text-slate-500">More details (Amazon shipment ID, tracking no., courier): optional</summary>
+              <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <Field label="Amazon shipment ID"><input className="input uppercase" value={ship.amazonShipmentId} onChange={(e) => setShip({ ...ship, amazonShipmentId: e.target.value })} placeholder="FBA15…" /></Field>
+                <Field label="Tracking no."><input className="input" inputMode="numeric" value={ship.trackingNo} onChange={(e) => setShip({ ...ship, trackingNo: e.target.value })} /></Field>
+                <Field label="Courier"><input className="input" value={ship.courier} onChange={(e) => setShip({ ...ship, courier: e.target.value })} /></Field>
+              </div>
+            </details>
+          </>
         )}
         {shipMode === 'existing' && (
           <select className="input" value={shipId} onChange={(e) => setShipId(e.target.value ? Number(e.target.value) : '')}>
-            <option value="">Choose an in-transit shipment…</option>
+            <option value="">Choose a box in transit…</option>
             {shipments.filter((s) => !s.company_code || s.company_code === company).map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
           </select>
         )}
+        {shipMode === 'none' && <p className="text-xs text-slate-500">The products are listed as &quot;Not in a box yet&quot; until they are put in a box.</p>}
       </section>
 
       <section className="card space-y-3">

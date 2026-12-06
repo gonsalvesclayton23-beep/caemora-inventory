@@ -10,9 +10,9 @@ import { fmtCur } from '@/lib/supplier';
 
 export const dynamic = 'force-dynamic';
 
-export default async function ShipmentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ created?: string }> }) {
+export default async function ShipmentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ created?: string; saved?: string }> }) {
   const { id } = await params;
-  const { created } = await searchParams;
+  const { created, saved } = await searchParams;
   const me = await getProfile();
   const supabase = await createClient();
   const [{ data: s }, { data: lines }] = await Promise.all([
@@ -80,20 +80,24 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
           {s.company_code} · {s.channel ?? ''} · {monthLabel(s.period_month)} · sent {dateLabel(s.created_on)}
           {s.uk_shipment_id && ` · ${s.uk_shipment_id}`}{s.import_ref && ` · imported`}
         </p>
+        {/* PUR-09 AC3 / PAY-05 AC3: what the box cost, what has been paid and what is left, per supplier */}
         {!!boxPay?.length && (
-          <p className="mt-1 text-sm">{boxPay.map((b: any) => (
-            <span key={`${b.vendor_id}-${b.currency}`} className="mr-3">
+          <div className="mt-2 flex flex-wrap gap-3">{boxPay.map((b: any) => (
+            <div key={`${b.vendor_id}-${b.currency}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-slate-200 px-3 py-2 text-sm tabular-nums dark:border-slate-700">
+              <span>Total <b>{fmtCur(b.value, b.currency)}</b> <span className="text-xs text-slate-500">(goods {fmtCur(b.goods, b.currency)} + courier {fmtCur(b.courier, b.currency)})</span></span>
+              <span>Paid <b>{fmtCur(b.paid, b.currency)}</b></span>
+              <span>Left to pay <b>{fmtCur(b.left_to_pay, b.currency)}</b></span>
               <span className={`rounded px-1.5 py-0.5 text-xs ${b.pay_status === 'paid' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' : b.pay_status === 'part' ? 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}>
                 {b.pay_status === 'paid' ? 'Paid' : b.pay_status === 'part' ? 'Part paid' : 'Unpaid'}</span>
-              {' '}goods {fmtCur(b.goods, b.currency)} + courier {fmtCur(b.courier, b.currency)} = {fmtCur(b.value, b.currency)}{Number(b.paid) > 0 && Number(b.left_to_pay) > 0.005 ? ` · ${fmtCur(b.left_to_pay, b.currency)} left to pay` : ''}
-              {isAdmin(me) && b.pay_status !== 'paid' && <Link className="ml-2 text-indigo-600 hover:underline dark:text-indigo-400" href={`/reconciliation/pay?vendor=${b.vendor_id}&company=${b.company_code}&kind=other`}>Pay →</Link>}
-            </span>
-          ))}</p>
+              {isAdmin(me) && b.pay_status !== 'paid' && <Link className="btn text-xs" href={`/reconciliation/pay?vendor=${b.vendor_id}&company=${b.company_code}&box=${s.id}`}>Pay this box</Link>}
+            </div>
+          ))}</div>
         )}
       </header>
       {pendingDel && (isStaff(me) ? (
         <DeleteBox shipmentId={s.id} label={boxLabel(s)} pending={pendingDel as any} me={{ id: me.id, superAdmin: isSuperAdmin(me), admin: isAdmin(me) }} />
       ) : <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">Deletion of this box has been asked for; waiting for the super admin.</p>)}
+      {saved && <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">Purchase saved: {saved} product{saved === '1' ? '' : 's'} in this box.</p>}
       {created && <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">Shipment created. Now add the purchases that are in it.</p>}
       {me.role !== 'viewer' && (
         <div className="flex flex-wrap gap-2">
