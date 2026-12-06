@@ -4,9 +4,8 @@ import { canViewMoney, getProfile, isAdmin } from '@/lib/auth';
 import { referenceData } from '@/lib/data';
 import { createClient } from '@/lib/supabase/server';
 import { dateLabel, money, monthLabel, type Currency } from '@/lib/format';
-import { groupPortions, type Portion } from '@/lib/payments';
-import { balanceBlocks, paymentBalances } from '@/lib/reconciliation';
-import { confirmPayment, settleMonth } from './actions';
+import { monthBoxes, type MonthPortion } from '@/lib/reconciliation';
+import { confirmPayment, matchPayment, settleMonth } from './actions';
 import { CreditNoteForm, PaymentForm, ReopenForm } from './forms';
 
 export const dynamic = 'force-dynamic';
@@ -19,7 +18,7 @@ const STATUS: Record<string, [string, string]> = {
   unpaid: ['Unpaid', 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'],
 };
 
-/** REC-01..04, REC-08..10: what a supplier is owed, by company, and how the month got there. */
+/** REC-11: a supplier's month, box by box: what each box cost, what has been paid on it and what is left to pay (₹ and £ apart). */
 export default async function ReconciliationPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const me = await getProfile();
   if (!canViewMoney(me)) redirect('/');
@@ -34,10 +33,10 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
   const supabase = await createClient();
   const forCompany = <T,>(q: T): T => (company ? (q as any).eq('company_code', company) : q);
 
-  const [{ data: recRows }, { data: payments }, { data: credits }, { data: methods }, { data: portions }] = await Promise.all([
-    // REC-10 AC1: every month up to this one, so companies with nothing this month still show what they owe
-    supabase.from('v_reconciliation').select('company_code, currency, period_month, opening_balance, purchases, credit_notes, payments, unconfirmed_payments, closing_balance')
-      .eq('vendor_id', vendor.id).lte('period_month', month!),
+  const [{ data: portions }, { data: payments }, { data: credits }, { data: methods }] = await Promise.all([
+    // REC-11 AC1: this month's purchases, by box (PAY-05 shares), with what has been paid on each
+    forCompany(supabase.from('v_payable_portions').select('line_id, shipment_id, company_code, currency, box_label, box_sent_on, box_status, product_name, units, value, paid, left_to_pay')
+      .eq('vendor_id', vendor.id).eq('period_month', month!)).order('line_id').limit(3000),
     forCompany(supabase.from('payments').select('id, company_code, kind, amount, currency, amount_gbp, fx_rate, paid_on, method, paid_from, paid_from_company, reference, confirmed, notes')
       .eq('vendor_id', vendor.id).eq('period_month', month)).order('paid_on', { nullsFirst: false }).order('id'),
     // a credit note for all companies still belongs to one company's view of the supplier
@@ -46,43 +45,23 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
       .eq('vendor_id', vendor.id).eq('period_month', month).order('id'),
     // PAY-06: "Paid with" comes from this list
     supabase.from('payment_methods').select('name').eq('active', true).order('sort_order').order('name'),
-    // REC-10 AC3: what was bought this month, by box (PAY-05 portions), so it adds up to "Bought this month"
-    forCompany(supabase.from('v_payable_portions').select('*').eq('vendor_id', vendor.id).eq('period_month', month!)).order('line_id').limit(3000),
   ]);
-  const blocks = balanceBlocks((recRows ?? []) as any[], month!, company);
+  const { rows, totals, currencies } = monthBoxes((portions ?? []) as MonthPortion[]);
+  const boxCount = rows.filter((r) => r.shipmentId != null).length;
 
-  // PAY-05 AC4: what each payment paid for (boxes, or products not yet boxed)
+  // PAY-05 AC4: what each payment paid for; REC-11 AC3: what is not matched to any box
   const payIds = (payments ?? []).map((p: any) => p.id);
   const { data: paidFor } = payIds.length ? await supabase.from('v_payment_paid_for').select('payment_id, paid_for, linked').in('payment_id', payIds) : { data: [] as any[] };
   const forOf = new Map((paidFor ?? []).map((x: any) => [x.payment_id, x]));
-  // REC-09: what was due before and after each payment (per company, in date order)
-  const dueAround = paymentBalances(((recRows ?? []) as any[]).filter((r) => r.period_month === month), (payments ?? []) as any[]);
-  // REC-10 AC4: money paid this month that is not linked to any box
-  const onAccount = new Map<string, number>();
-  for (const p of payments ?? []) {
-    if (!p.confirmed) continue;
-    const left = Number(p.amount) - Number(forOf.get(p.id)?.linked ?? 0);
-    if (left > 0.005) onAccount.set(p.currency, (onAccount.get(p.currency) ?? 0) + left);
-  }
+  const unmatchedOf = (p: any) => Math.round((Number(p.amount) - Number(forOf.get(p.id)?.linked ?? 0)) * 100) / 100;
+  const unmatched = new Map<string, number>();
+  for (const p of payments ?? []) if (unmatchedOf(p) > 0.005) unmatched.set(p.currency, (unmatched.get(p.currency) ?? 0) + unmatchedOf(p));
+  const payCurrencies = [...new Set((payments ?? []).map((p: any) => p.currency as string))].sort((a, b) => (a === 'INR' ? 0 : 1) - (b === 'INR' ? 0 : 1));
+  const showGbpOut = (payments ?? []).some((p: any) => p.currency !== 'GBP' && p.amount_gbp != null);
 
-  // REC-10 AC3: the month's purchases by box, per currency (a box's company and status come from its portions)
-  const byCur = new Map<string, Portion[]>();
-  const boxCo = new Map<string, string>();
-  const boxStatus = new Map<string, string>();
-  for (const p of (portions ?? []) as any[]) {
-    (byCur.get(p.currency) ?? byCur.set(p.currency, []).get(p.currency)!).push(p);
-    const k = p.shipment_id != null ? `box:${p.shipment_id}` : `line:${p.line_id}`;
-    boxCo.set(k, p.company_code); if (p.box_status) boxStatus.set(k, p.box_status);
-  }
-  const bought = [...byCur].sort(([a], [b]) => (a === 'INR' ? 0 : 1) - (b === 'INR' ? 0 : 1)).map(([currency, list]) => {
-    const items = groupPortions(list);
-    const t = items.reduce((s, i) => ({ units: s.units + i.units, goods: s.goods + i.goods, courier: s.courier + i.courier, value: s.value + i.value, paid: s.paid + i.paid, left: s.left + i.left }),
-      { units: 0, goods: 0, courier: 0, value: 0, paid: 0, left: 0 });
-    return { currency, items, t };
-  });
-  const boxCount = bought.reduce((n, b) => n + b.items.filter((i) => i.key.startsWith('box:')).length, 0);
   const sym = (c: string) => SYM[c] ?? c;
   const m = (v: number | null | undefined, c: string) => money(v, c as Currency);
+  const Chip = ({ s }: { s: string }) => <span className={`rounded px-1.5 py-0.5 text-xs ${STATUS[s][1]}`}>{STATUS[s][0]}</span>;
 
   return (
     <div className="space-y-4">
@@ -118,116 +97,97 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
         <button className="btn">Show</button>
       </form>
 
-      {/* REC-10 AC2: the answer first: what is owed now */}
-      <section className="card space-y-4">
-        <div>
-          <h2 className="font-medium">{vendor.name}{companyName ? ` · ${companyName}` : ' · all companies'} · {month && monthLabel(month)}
-            {period?.status === 'settled' && <span className="ml-2 text-sm font-normal text-emerald-600">✓ settled</span>}</h2>
-          <p className="text-xs text-slate-500">Balance due = owed at start of month + bought this month − credit notes − paid this month. A minus means paid in advance.</p>
-        </div>
-        {blocks.length ? blocks.map((b) => (
-          <div key={b.currency} className="space-y-2">
-            <div className="flex flex-wrap items-baseline gap-x-3">
-              <span className="text-sm text-slate-500">Balance due{blocks.length > 1 ? ` (${sym(b.currency)})` : ''}</span>
-              <span className={`text-3xl font-semibold tabular-nums ${b.total.due < 0 ? 'text-emerald-600' : ''}`}>{m(b.total.due, b.currency)}</span>
-              {b.total.unconfirmed > 0 && <span className="text-sm text-amber-600">{m(b.total.unconfirmed, b.currency)} more paid but not confirmed yet</span>}
-            </div>
-            <div className="overflow-x-auto">
-              <table className="table">
-                <thead><tr><th>Company</th><th className="num">Owed at start of month</th><th className="num">+ Bought this month</th><th className="num">− Credit notes</th><th className="num">− Paid this month</th><th className="num">= Balance due</th></tr></thead>
-                <tbody>{b.rows.map((r) => (
-                  <tr key={r.company ?? 'all'}>
-                    <td>{r.company ? (companies.find((c) => c.code === r.company)?.name ?? r.company) : 'Credit notes for all companies'}</td>
-                    <td className="num">{m(r.opening, b.currency)}</td>
-                    <td className="num">{r.bought ? m(r.bought, b.currency) : '—'}</td>
-                    <td className="num">{r.credits ? m(r.credits, b.currency) : '—'}</td>
-                    <td className="num">{r.paid ? m(r.paid, b.currency) : '—'}{r.unconfirmed > 0 && <div className="text-xs text-amber-600">+{m(r.unconfirmed, b.currency)} not confirmed</div>}</td>
-                    <td className={`num font-medium ${r.due < 0 ? 'text-emerald-600' : ''}`}>{m(r.due, b.currency)}</td>
-                  </tr>
-                ))}</tbody>
-                {b.rows.length > 1 && (
-                  <tfoot><tr className="font-semibold">
-                    <td>Total {sym(b.currency)}</td><td className="num">{m(b.total.opening, b.currency)}</td><td className="num">{m(b.total.bought, b.currency)}</td>
-                    <td className="num">{m(b.total.credits, b.currency)}</td><td className="num">{m(b.total.paid, b.currency)}</td>
-                    <td className={`num ${b.total.due < 0 ? 'text-emerald-600' : ''}`}>{m(b.total.due, b.currency)}</td>
-                  </tr></tfoot>
-                )}
-              </table>
-            </div>
-          </div>
-        )) : <p className="text-sm text-slate-500">Nothing owed to or by {vendor.name}{companyName ? ` for ${companyName}` : ''}.</p>}
-      </section>
-
-      {/* REC-10 AC3: "Bought this month", box by box */}
-      <section className="card overflow-x-auto">
-        <h2 className="mb-1 font-medium">Bought this month · {boxCount} box{boxCount === 1 ? '' : 'es'}</h2>
-        <p className="mb-2 text-xs text-slate-500">Each box&apos;s value is goods + courier. Paid / Part paid / Unpaid counts payments made by box on Pay supplier.</p>
-        {bought.length ? (
-          <table className="table">
-            <thead><tr><th>Box</th>{!company && <th>Co.</th>}<th>Sent</th><th className="num">Units</th><th className="num">Goods</th><th className="num">Courier</th><th className="num">Total</th><th className="num">Left to pay</th><th /></tr></thead>
-            {bought.map(({ currency, items, t }) => (
-              <tbody key={currency}>
-                {items.map((i) => (
-                  <tr key={i.key}>
-                    <td>{i.key.startsWith('box:')
-                      ? <Link href={`/shipments/${i.key.slice(4)}`} className="text-indigo-600 hover:underline dark:text-indigo-400">{i.label}</Link>
-                      : <span className="text-slate-500">{i.label}</span>}
-                      {boxStatus.get(i.key) && <div className="text-xs text-slate-500">{boxStatus.get(i.key)!.replace('_', ' ')}</div>}</td>
-                    {!company && <td>{boxCo.get(i.key)}</td>}
-                    <td className="whitespace-nowrap">{i.key.startsWith('box:') ? dateLabel(i.sent) : '—'}</td>
-                    <td className="num">{i.units}</td>
-                    <td className="num">{m(i.goods, currency)}</td>
-                    <td className="num">{m(i.courier, currency)}</td>
-                    <td className="num font-medium">{m(i.value, currency)}</td>
-                    <td className="num">{m(i.left, currency)}</td>
-                    <td><span className={`rounded px-1.5 py-0.5 text-xs ${STATUS[i.status][1]}`}>{STATUS[i.status][0]}</span></td>
-                  </tr>
-                ))}
-                <tr className="font-semibold">
-                  <td colSpan={company ? 2 : 3}>{`Total ${sym(currency)}`}</td><td className="num">{t.units}</td><td className="num">{m(t.goods, currency)}</td>
-                  <td className="num">{m(t.courier, currency)}</td><td className="num">{m(t.value, currency)}</td><td className="num">{m(t.left, currency)}</td><td />
-                </tr>
-              </tbody>
+      {/* REC-11 AC1: the summary is the total of the boxes table below, so they always agree */}
+      <section className="card space-y-3">
+        <h2 className="font-medium">{vendor.name}{companyName ? ` · ${companyName}` : ' · all companies'} · {month && monthLabel(month)}
+          {period?.status === 'settled' && <span className="ml-2 text-sm font-normal text-emerald-600">✓ settled</span>}</h2>
+        {currencies.length ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {currencies.map((c) => (
+              <div key={c} className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+                <div className="text-sm text-slate-500">Left to pay ({sym(c)})</div>
+                <div className={`text-3xl font-semibold tabular-nums ${totals[c].left <= 0.005 ? 'text-emerald-600' : ''}`}>{m(totals[c].left, c)}</div>
+                <div className="mt-1 text-sm tabular-nums text-slate-600 dark:text-slate-300">Bought {m(totals[c].value, c)} − paid {m(totals[c].paid, c)}</div>
+              </div>
             ))}
-          </table>
+          </div>
         ) : <p className="text-sm text-slate-500">Nothing bought from {vendor.name}{companyName ? ` for ${companyName}` : ''} this month.</p>}
-        {[...onAccount].map(([c, v]) => (
-          <p key={c} className="mt-2 rounded bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-            {m(v, c)} paid this month is not linked to a box (on account). It still counts in the balance due; boxes show as paid only when paid on <b>Pay supplier</b>.</p>
+        {[...unmatched].map(([c, v]) => (
+          <p key={c} className="rounded bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+            {m(v, c)} paid this month is not matched to a box (more than this month&apos;s boxes came to, or added before boxes were matched). See &quot;Not matched&quot; under Payments.</p>
         ))}
       </section>
 
+      {/* REC-11 AC1: box by box, ₹ and £ in their own columns */}
+      {rows.length > 0 && (
+        <section className="card overflow-x-auto">
+          <h2 className="mb-2 font-medium">Bought this month · {boxCount} box{boxCount === 1 ? '' : 'es'}</h2>
+          <table className="table">
+            <thead>
+              <tr><th rowSpan={2}>Box</th>{!company && <th rowSpan={2}>Co.</th>}<th rowSpan={2}>Sent</th><th rowSpan={2} className="num">Units</th>
+                {currencies.map((c) => <th key={c} colSpan={3} className="text-center">{c === 'INR' ? 'Rupees (₹)' : c === 'GBP' ? 'Pounds (£)' : c}</th>)}<th rowSpan={2} /></tr>
+              <tr>{currencies.map((c) => [<th key={`${c}v`} className="num">Total</th>, <th key={`${c}p`} className="num">Paid</th>, <th key={`${c}l`} className="num">Left to pay</th>])}</tr>
+            </thead>
+            <tbody>{rows.map((r) => (
+              <tr key={r.key}>
+                <td>{r.shipmentId != null
+                  ? <Link href={`/shipments/${r.shipmentId}`} className="text-indigo-600 hover:underline dark:text-indigo-400">{r.label}</Link>
+                  : <span className="text-slate-500">{r.label}</span>}
+                  {r.boxStatus && <div className="text-xs text-slate-500">{r.boxStatus.replace('_', ' ')}</div>}</td>
+                {!company && <td>{r.company}</td>}
+                <td className="whitespace-nowrap">{r.sent ? dateLabel(r.sent) : '—'}</td>
+                <td className="num">{r.units}</td>
+                {currencies.map((c) => r.money[c]
+                  ? [<td key={`${c}v`} className="num">{m(r.money[c].value, c)}</td>, <td key={`${c}p`} className="num">{r.money[c].paid ? m(r.money[c].paid, c) : '—'}</td>,
+                     <td key={`${c}l`} className="num font-medium">{m(r.money[c].left, c)}</td>]
+                  : [<td key={`${c}v`} />, <td key={`${c}p`} />, <td key={`${c}l`} />])}
+                <td><Chip s={r.status} /></td>
+              </tr>
+            ))}</tbody>
+            <tfoot><tr className="font-semibold">
+              <td colSpan={company ? 2 : 3}>Total</td><td className="num">{rows.reduce((n, r) => n + r.units, 0)}</td>
+              {currencies.map((c) => [<td key={`${c}v`} className="num">{m(totals[c].value, c)}</td>, <td key={`${c}p`} className="num">{m(totals[c].paid, c)}</td>,
+                <td key={`${c}l`} className="num">{m(totals[c].left, c)}</td>])}<td />
+            </tr></tfoot>
+          </table>
+        </section>
+      )}
+
       <section className="card overflow-x-auto">
-        <h2 className="mb-2 font-medium">Paid this month</h2>
+        <h2 className="mb-2 font-medium">Payments this month</h2>
         {payments?.length ? (
           <table className="table">
-            <thead><tr><th>Date</th>{!company && <th>Co.</th>}<th className="num">Due before</th><th className="num">Paid</th><th className="num">Due after</th><th>Paid with</th><th>Paid for</th><th /></tr></thead>
+            <thead><tr><th>Date</th>{!company && <th>Co.</th>}
+              {payCurrencies.map((c) => <th key={c} className="num">Paid ({sym(c)})</th>)}
+              {showGbpOut && <th className="num">£ that left the account</th>}
+              <th>Paid with</th><th>Paid for</th><th className="num">Not matched</th><th /></tr></thead>
             <tbody>
               {(payments ?? []).map((p: any) => {
                 const onBehalf = p.paid_from_company !== p.company_code;
-                const f = forOf.get(p.id);
-                const d = dueAround.get(p.id);
+                const left = unmatchedOf(p);
                 return (
                   <tr key={p.id} className={p.confirmed ? '' : 'text-amber-700 dark:text-amber-400'}>
-                    <td className="whitespace-nowrap">{dateLabel(p.paid_on)}<div className="text-xs text-slate-500">{p.kind}</div></td>
+                    <td className="whitespace-nowrap">{dateLabel(p.paid_on)}<div className="text-xs text-slate-500">{p.kind}{!p.confirmed && ' · not confirmed'}</div></td>
                     {!company && <td>{p.company_code}</td>}
-                    <td className="num text-slate-500">{m(d?.before, p.currency)}</td>
-                    <td className="num font-medium">{m(p.amount, p.currency)}
-                      {p.amount_gbp != null && p.currency !== 'GBP' && <div className="text-xs font-normal text-slate-500">{money(p.amount_gbp, 'GBP')}{p.fx_rate ? ` at ${p.fx_rate}` : ''}</div>}</td>
-                    <td className={`num font-medium ${Number(d?.after) < 0 ? 'text-emerald-600' : ''}`}>{m(d?.after, p.currency)}{!p.confirmed && <div className="text-xs font-normal">not deducted yet</div>}</td>
+                    {payCurrencies.map((c) => <td key={c} className="num font-medium">{p.currency === c ? m(p.amount, c) : ''}</td>)}
+                    {showGbpOut && <td className="num">{p.currency !== 'GBP' && p.amount_gbp != null ? <>{money(p.amount_gbp, 'GBP')}{p.fx_rate && <div className="text-xs text-slate-500">at {p.fx_rate}</div>}</> : ''}</td>}
                     <td className="text-xs">{[p.method, p.reference].filter(Boolean).join(' · ')}
                       {/* REC-02 AC2: paid from another company's (or a personal) account */}
                       {onBehalf && <div><span className="rounded bg-amber-100 px-1.5 text-amber-900 dark:bg-amber-950 dark:text-amber-200">from {p.paid_from_company ?? p.paid_from ?? '?'}</span></div>}</td>
-                    <td className="text-xs">{f?.paid_for ?? <span className="text-amber-700 dark:text-amber-400">on account</span>}
-                      {f && Number(f.linked) < Number(p.amount) - 0.005 && <div className="text-amber-700 dark:text-amber-400">{m(Number(p.amount) - Number(f.linked), p.currency)} on account</div>}</td>
-                    <td>{!p.confirmed && isAdmin(me) && <form action={confirmPayment}><input type="hidden" name="id" value={p.id} /><button className="btn-ghost text-xs">Confirm paid</button></form>}</td>
+                    <td className="text-xs">{forOf.get(p.id)?.paid_for ?? '—'}</td>
+                    <td className={`num ${left > 0.005 ? 'text-amber-700 dark:text-amber-400' : 'text-slate-400'}`}>{left > 0.005 ? m(left, p.currency) : '—'}</td>
+                    <td className="space-y-1">
+                      {/* REC-11 AC3 */}
+                      {isAdmin(me) && left > 0.005 && <form action={matchPayment}><input type="hidden" name="id" value={p.id} /><button className="btn-ghost text-xs">Match to boxes</button></form>}
+                      {!p.confirmed && isAdmin(me) && <form action={confirmPayment}><input type="hidden" name="id" value={p.id} /><button className="btn-ghost text-xs">Confirm paid</button></form>}
+                    </td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
         ) : <p className="text-sm text-slate-500">No payments this month.</p>}
-        <p className="mt-2 text-xs text-slate-500">Due before / after: what that company owed for the month before and after each payment, in date order; after the last one is its balance due. Unconfirmed payments are not deducted.</p>
+        <p className="mt-2 text-xs text-slate-500">Each payment is taken off this month&apos;s boxes, oldest first (on Pay supplier you choose the boxes). &quot;Not matched&quot; is money not yet taken off any box: &quot;Match to boxes&quot; takes it off the boxes still to pay.</p>
       </section>
 
       {!!credits?.length && (
@@ -236,6 +196,7 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
           <ul className="space-y-1 text-sm">
             {credits.map((c: any) => <li key={c.id}>{c.company_code ?? 'All companies'} · {money(c.amount, c.currency)} · {c.reason}</li>)}
           </ul>
+          <p className="mt-1 text-xs text-slate-500">Credit notes are not taken off any box; they reduce what is owed to the supplier overall.</p>
         </section>
       )}
 

@@ -16,9 +16,9 @@ export function PaymentForm({ month, vendorId, currency, companies, methods }: {
   const ref = useResetOnSuccess(state);
   return (
     <form ref={ref} action={action} className="card space-y-3">
-      <h2 className="font-medium">Add payment on account</h2>
-      {/* REC-10 AC4: paying boxes happens on Pay supplier; a payment here is not linked to any box */}
-      <p className="text-xs text-slate-500">For money not tied to particular boxes (e.g. clearing an old balance). It reduces the balance due but marks no box as paid. To pay boxes, use <a href="/reconciliation/pay" className="text-indigo-600 hover:underline dark:text-indigo-400">Pay supplier</a>.</p>
+      <h2 className="font-medium">Add payment</h2>
+      {/* REC-11 AC2: it is taken off the month's boxes, oldest first */}
+      <p className="text-xs text-slate-500">It is taken off this month&apos;s boxes for the company, oldest first; anything over shows as not matched to a box. To choose the boxes yourself, use <a href="/reconciliation/pay" className="text-indigo-600 hover:underline dark:text-indigo-400">Pay supplier</a>.</p>
       <input type="hidden" name="period_month" value={month} />
       <input type="hidden" name="vendor_id" value={vendorId} />
       <div className="grid grid-cols-2 gap-3">
