@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { dateLabel, money, monthLabel, type Currency } from '@/lib/format';
 import { monthBoxes, type MonthPortion } from '@/lib/reconciliation';
 import { confirmPayment, matchPayment, settleMonth } from './actions';
-import { CreditNoteForm, PaymentForm, ReopenForm } from './forms';
+import { CreditNoteForm, ReopenForm } from './forms';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Reconciliation' };
@@ -33,7 +33,7 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
   const supabase = await createClient();
   const forCompany = <T,>(q: T): T => (company ? (q as any).eq('company_code', company) : q);
 
-  const [{ data: portions }, { data: payments }, { data: credits }, { data: methods }] = await Promise.all([
+  const [{ data: portions }, { data: payments }, { data: credits }] = await Promise.all([
     // REC-11 AC1: this month's purchases, by box (PAY-05 shares), with what has been paid on each
     forCompany(supabase.from('v_payable_portions').select('line_id, shipment_id, company_code, currency, box_label, box_sent_on, box_status, product_name, units, value, paid, left_to_pay')
       .eq('vendor_id', vendor.id).eq('period_month', month!)).order('line_id').limit(3000),
@@ -43,8 +43,6 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
     (company ? supabase.from('credit_notes').select('id, company_code, amount, currency, reason, relates_to_month').or(`company_code.eq.${company},company_code.is.null`)
              : supabase.from('credit_notes').select('id, company_code, amount, currency, reason, relates_to_month'))
       .eq('vendor_id', vendor.id).eq('period_month', month).order('id'),
-    // PAY-06: "Paid with" comes from this list
-    supabase.from('payment_methods').select('name').eq('active', true).order('sort_order').order('name'),
   ]);
   const { rows, totals, currencies } = monthBoxes((portions ?? []) as MonthPortion[]);
   const boxCount = rows.filter((r) => r.shipmentId != null).length;
@@ -108,13 +106,16 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
                 <div className="text-sm text-slate-500">Left to pay ({sym(c)})</div>
                 <div className={`text-3xl font-semibold tabular-nums ${totals[c].left <= 0.005 ? 'text-emerald-600' : ''}`}>{m(totals[c].left, c)}</div>
                 <div className="mt-1 text-sm tabular-nums text-slate-600 dark:text-slate-300">Bought {m(totals[c].value, c)} − paid {m(totals[c].paid, c)}</div>
+                {/* REC-12 AC1: paying is done on Pay supplier */}
+                {isAdmin(me) && totals[c].left > 0.005 && c === vendor.default_currency && (
+                  <Link className="btn mt-2 text-xs" href={`/reconciliation/pay?vendor=${vendor.id}${company ? `&company=${company}` : ''}`}>Pay boxes</Link>)}
               </div>
             ))}
           </div>
         ) : <p className="text-sm text-slate-500">Nothing bought from {vendor.name}{companyName ? ` for ${companyName}` : ''} this month.</p>}
         {[...unmatched].map(([c, v]) => (
           <p key={c} className="rounded bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-            {m(v, c)} paid this month is not matched to a box (more than this month&apos;s boxes came to, or added before boxes were matched). See &quot;Not matched&quot; under Payments.</p>
+            {m(v, c)} paid this month is not matched to a box (from older payments, or more than this month&apos;s boxes came to). See &quot;Not matched&quot; under Payments.</p>
         ))}
       </section>
 
@@ -187,7 +188,7 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
             </tbody>
           </table>
         ) : <p className="text-sm text-slate-500">No payments this month.</p>}
-        <p className="mt-2 text-xs text-slate-500">Each payment is taken off this month&apos;s boxes, oldest first (on Pay supplier you choose the boxes). &quot;Not matched&quot; is money not yet taken off any box: &quot;Match to boxes&quot; takes it off the boxes still to pay.</p>
+        <p className="mt-2 text-xs text-slate-500">Payments are made on Pay supplier, where you tick the boxes. &quot;Not matched&quot; is money from older payments not yet taken off any box: &quot;Match to boxes&quot; takes it off this month&apos;s boxes still to pay, oldest first.</p>
       </section>
 
       {!!credits?.length && (
@@ -200,12 +201,7 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
         </section>
       )}
 
-      {isAdmin(me) && month && (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <PaymentForm month={month} vendorId={vendor.id} currency={vendor.default_currency} companies={companies} methods={(methods ?? []).map((x: any) => x.name)} />
-          <CreditNoteForm month={month} vendorId={vendor.id} currency={vendor.default_currency} companies={companies} periods={periods} />
-        </div>
-      )}
+      {isAdmin(me) && month && <CreditNoteForm month={month} vendorId={vendor.id} currency={vendor.default_currency} companies={companies} periods={periods} />}
     </div>
   );
 }

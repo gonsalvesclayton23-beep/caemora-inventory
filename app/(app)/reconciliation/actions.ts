@@ -6,25 +6,6 @@ import { friendlyError, type Result } from '@/lib/data';
 const done = (): Result => { revalidatePath('/reconciliation'); revalidatePath('/'); return { ok: true }; };
 const str = (f: FormData, k: string) => { const v = String(f.get(k) ?? '').trim(); return v === '' ? null : v; };
 
-export async function addPayment(_: unknown, f: FormData): Promise<Result> {
-  const supabase = await createClient();
-  const amount = Number(str(f, 'amount'));
-  if (!(amount > 0)) return { error: 'Enter the amount paid.' };
-  const gbp = str(f, 'amount_gbp');
-  const choice = str(f, 'paid_from_company');
-  const fromCompany = choice === '__other' ? null : choice ?? str(f, 'company_code');
-  const { data: row, error } = await supabase.from('payments').insert({
-    period_month: str(f, 'period_month'), company_code: str(f, 'company_code'), vendor_id: Number(str(f, 'vendor_id')),
-    kind: str(f, 'kind') ?? 'other', amount, currency: str(f, 'currency') ?? 'INR', amount_gbp: gbp ? Number(gbp) : null,
-    paid_on: str(f, 'paid_on'), method: str(f, 'method'), paid_from_company: fromCompany,
-    paid_from: fromCompany ?? (str(f, 'paid_from_company') === '__other' ? 'Personal / other' : null), reference: str(f, 'reference'), notes: str(f, 'notes'),
-  }).select('id').single();
-  if (error) return { error: friendlyError(error) };
-  // REC-11 AC2: take it off the month's boxes, oldest first
-  const { error: e2 } = await supabase.rpc('link_payment', { p_payment_id: row.id });
-  return e2 ? { error: `Payment saved, but it could not be matched to boxes: ${friendlyError(e2)}` } : done();
-}
-
 export async function addCreditNote(_: unknown, f: FormData): Promise<Result> {
   const supabase = await createClient();
   const amount = Number(str(f, 'amount'));

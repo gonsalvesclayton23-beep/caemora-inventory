@@ -94,6 +94,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | PUR-05 | Filter purchases and export to CSV | All | Built |
 | PUR-06 | Group several products into one shipment box | Data entry | Proposed |
 | PUR-08 | Purchases by shipment: each product in a box shows goods (price × units), courier (courier × units) and the total; each box shows Paid / Part paid / Unpaid (admins, viewers) | All (pay status: Admin, Viewer) | Built |
+| PUR-09 | New purchase is a box: box no. filled in (next number), date sent required (today to start with), Amazon ID / tracking / courier under More details; saving opens the box with Total, Paid, Left to pay and Pay this box | Data entry, Admin | Built |
 | SHP-01 | Record a shipment or box with its IDs | Data entry | Built |
 | SHP-02 | Record what was received, short or defective | Data entry | Built |
 | SHP-03 | Allow receipts after a month is settled | Data entry | Built |
@@ -117,12 +118,14 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | REC-09 | Each payment on Reconciliation shows the balance due before it and after it | Admin, Viewer | Replaced by REC-11 |
 | REC-10 | Simpler Reconciliation: the balance due first; every company that owes anything (the total adds up); ₹ and £ apart; what was bought this month by box; money not linked to a box called out | Admin, Viewer | Replaced by REC-11 |
 | REC-11 | Reconciliation from the month's boxes: left to pay per box and in total (₹ and £ in their own columns, the summary is the table's total); a payment added there is taken off the month's boxes oldest first; money not matched to a box shown and can be matched | Admin, Viewer | Built |
+| REC-12 | Reconciliation only shows: payments are made on Pay supplier (a Pay boxes button); no payment form on Reconciliation | Admin, Viewer | Built |
 | PAY-01 | Payments linked to supplier invoices: paid / part paid / unpaid per invoice (Pay supplier, Purchases) | Admin, Viewer | Built |
-| PAY-02 | Pay supplier: opening payment (shipments being sent) and closing payment (month-end balance) for Peace; per invoice for others; linked oldest first | Admin | Built |
+| PAY-02 | Pay supplier: opening payment (shipments being sent) and closing payment (month-end balance) for Peace; per invoice for others; linked oldest first | Admin | Replaced by PAY-07 |
 | PAY-03 | Before paying: price/courier up (red) or down (green) vs the last purchase, edits after entry, courier per kg, courier invoice, short/defective; informs only; kept with the payment | Admin | Built |
 | PAY-04 | Invoice cost in £ at the entry rate vs today's; Wise rate vs ECB on payments | Admin | Built |
 | PAY-05 | Pay by box: Pay supplier lists each box (several products each: goods, courier, total) and products not boxed yet; tick one or several and pay; linked oldest first; box status on Purchases and the box; Reconciliation shows what each payment paid for | Admin | Built |
 | PAY-06 | "Paid with" chosen from a list of payment methods (Wise, international bank transfer, credit/debit card, Trustly, bank transfer, other); admins add new ones | Admin | Built |
+| PAY-07 | One way to pay: Pay supplier lists every unpaid box for the supplier and company (no payment type or month to choose); "Pay this box" arrives with the box ticked; the payment is filed in the month it was paid | Admin | Built |
 | FLG-01 | Automatic flags on purchases, shipments, payments | All | Built |
 | FLG-02 | Flags inbox; acknowledge, resolve, clear old ones | Admin | Built |
 | ACC-01 | Logins, roles and activation | Super admin (ROLE-01) | Changed |
@@ -529,6 +532,31 @@ This changes REC-08 AC2: the boxes listed are those holding this month's purchas
 
 This replaces REC-09 (due before / after each payment) and REC-10 (balance due with owed at start of month). Credit notes are listed but not taken off any box.
 
+### REC-12  Reconciliation only shows; paying is on Pay supplier
+
+**As** the UK admin **I want** one place to pay **so that** I don't wonder which screen to use.
+
+- **AC1** Given I open Reconciliation. Then there is no payment form; under Left to pay there is a **Pay boxes** button that opens Pay supplier for that supplier (and company). Credit notes are still added here, and older payments not matched to a box can still be matched ("Match to boxes").
+
+This changes REC-11 AC2/AC3: payments are no longer added on Reconciliation.
+
+### PUR-09  New purchase is a box
+
+**As** the India team **I want** to enter a purchase as a box with as few fields as possible **so that** each box is ready to be paid for.
+
+- **AC1** Given Caemora's boxes are numbered 1 and 3. When I open New purchase for Caemora. Then "New box" is chosen and the box no. is 4 (I can type over it).
+- **AC2** Given a new box. Then Date sent (today to start with), and box weight are required; Amazon shipment ID, tracking no. and courier are under "More details" (optional). Saving without a date sent says "Enter the date the box was sent."
+- **AC3** Given I save the box with 2 products. Then the box's page opens with "Purchase saved: 2 products in this box" and Total (goods + courier), Paid, Left to pay and Unpaid; an admin sees **Pay this box**.
+
+### PAY-07  One simple way to pay
+
+**As** the UK admin **I want** to see every unpaid box and tick the ones I am paying **so that** paying needs no other choices.
+
+- **AC1** Given Peace has unpaid boxes for Caemora from Nov and Dec. When I open Pay supplier for Peace and Caemora. Then every box with something left to pay is listed, oldest first, with no payment type or month to choose. When I arrive from "Pay this box" on Box 1, Box 1 is already ticked and the amount is its left to pay.
+- **AC2** Given I pay on 6 Jan 2027. Then the payment is filed under Jan 2027 on Reconciliation.
+
+This replaces PAY-02 (opening / closing payments).
+
 ## Flags, access and import (FLG, ACC, IMP)
 
 ### FLG-01  Automatic flags on purchases, shipments and payments
@@ -719,6 +747,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 7 Dec 2026 | SUP-13 supplier catalogue: own menu tab, supplier IDs, manufacturer and courier types, details, paperwork, supplier page linked to New purchase |
 | 8 Dec 2026 | PRD-11/12 Products catalogue and price-change approval; PAY-01..04 payments linked to invoices (opening/closing for Peace), checks before paying (inform only); FX-01/02 rate-drop alert at 2% |
 | 9 Dec 2026 | SUP-14 Supplier checks as a tab inside Suppliers; DSH-10 quote of the day (fixed list in the app) |
+| 12 Dec 2026 | PUR-09 New purchase is a box (number filled in, date sent required, opens the box with Pay this box); PAY-07 one way to pay: tick unpaid boxes on Pay supplier (replaces PAY-02 opening/closing); REC-12 no payment form on Reconciliation |
 | 11 Dec 2026 | REC-11 Reconciliation from the month's boxes (replaces REC-09/REC-10): left to pay per box, ₹ and £ columns apart, payments taken off the month's boxes oldest first, Match to boxes |
 | 11 Dec 2026 | REC-10 simpler Reconciliation: balance due first, all companies owing listed so the total adds up, ₹ and £ apart, bought this month by box, on-account money called out |
 | 10 Dec 2026 | REC-08 Reconciliation filtered by company, with the boxes sent that month; REC-09 balance due before and after each payment |

@@ -19,15 +19,14 @@ const TONE: Record<string, string> = {
 export const Chip = ({ w }: { w: Warning }) => <li className={`rounded px-2 py-0.5 text-xs ${TONE[w.tone]}`}>{w.tone === 'red' ? '▲ ' : w.tone === 'green' ? '▼ ' : ''}{w.text}</li>;
 
 /** PAY-05: tick one box or several, check what changed, then record what left the UK. It only informs: nothing stops the payment. */
-export function PayForm({ boxes: invoices, methods: initialMethods, canAddMethod, kind, closingBalance, vendorId, company, currency, month, today, companies }: {
-  boxes: PayBox[]; methods: string[]; canAddMethod: boolean; kind: 'opening' | 'closing' | 'other'; closingBalance: number | null; vendorId: number; company: string;
-  currency: 'INR' | 'GBP'; month: string; today: string; companies: { code: string; name: string }[];
+export function PayForm({ boxes: invoices, methods: initialMethods, canAddMethod, initialTicked, vendorId, company, currency, today, companies }: {
+  boxes: PayBox[]; methods: string[]; canAddMethod: boolean; initialTicked: string[]; vendorId: number; company: string;
+  currency: 'INR' | 'GBP'; today: string; companies: { code: string; name: string }[];
 }) {
-  const unpaid = invoices.filter((i) => i.left > 0);
   const [methods, setMethods] = useState(initialMethods);
   const [newMethod, setNewMethod] = useState<string | null>(null);
-  const [ticked, setTicked] = useState<string[]>(kind === 'other' ? [] : unpaid.map((i) => i.key));
-  const suggested = useMemo(() => payAmount(kind, invoices.map((i) => ({ invoice_key: i.key, left_to_pay: i.left })), ticked, closingBalance), [kind, invoices, ticked, closingBalance]);
+  const [ticked, setTicked] = useState<string[]>(initialTicked);   // PAY-07 AC1: "Pay this box" arrives with it ticked
+  const suggested = useMemo(() => payAmount('other', invoices.map((i) => ({ invoice_key: i.key, left_to_pay: i.left })), ticked, null), [invoices, ticked]);
   const [typed, setTyped] = useState<string | null>(null);
   const [v, setV] = useState({ amountGbp: '', paidOn: today, method: initialMethods.includes('Wise') ? 'Wise' : initialMethods[0] ?? '', reference: '', paidFromCompany: company, notes: '' });
   const [s, setS] = useState<Result | null>(null);
@@ -38,7 +37,7 @@ export function PayForm({ boxes: invoices, methods: initialMethods, canAddMethod
 
   const save = () => start(async () => {
     const chosen = invoices.filter((i) => ticked.includes(i.key));
-    const input: PayInput = { vendorId, company, currency, month, kind, amount, ...v, items: chosen.map((i) => i.item),
+    const input: PayInput = { vendorId, company, currency, amount, ...v, items: chosen.map((i) => i.item),
       warnings: chosen.map((i) => ({ invoice: i.label, items: [...i.warnings, ...(i.fx ? [i.fx] : [])] })) };
     const r = await recordPayment(input);
     setS(r);
@@ -94,7 +93,7 @@ export function PayForm({ boxes: invoices, methods: initialMethods, canAddMethod
       </section>
 
       <section className="card space-y-3">
-        <h2 className="font-medium">{kind === 'opening' ? 'Opening payment' : kind === 'closing' ? 'Closing payment' : 'Payment'}</h2>
+        <h2 className="font-medium">Payment{ticked.length ? ` for ${ticked.length} box${ticked.length === 1 ? '' : 'es'}` : ''}</h2>
         {reds > 0 && <p className="rounded bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950/50 dark:text-red-200">{reds} thing{reds === 1 ? '' : 's'} went up on the ticked boxes (in red above). You can still pay; they are kept with the payment so you can raise them with the supplier.</p>}
         <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
           <label><span className="label text-xs">Amount ({currency === 'INR' ? '₹' : '£'}) *</span><input className="input" inputMode="decimal" value={amount} onChange={(e) => setTyped(e.target.value)} /></label>
@@ -120,7 +119,6 @@ export function PayForm({ boxes: invoices, methods: initialMethods, canAddMethod
             </select></label>
           <label className="sm:col-span-3 lg:col-span-6"><span className="label text-xs">Notes</span><input className="input" value={v.notes} onChange={(e) => setV({ ...v, notes: e.target.value })} /></label>
         </div>
-        {kind === 'closing' && <p className="text-xs text-slate-500">Pre-filled with the month&apos;s closing balance; it pays the month&apos;s boxes still open, oldest first.</p>}
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className="btn" disabled={pending} onClick={save}>{pending ? 'Saving…' : 'Record payment'}</button>
           {s?.error && <span className="text-sm text-red-600">{s.error}</span>}{s?.ok && <span className="text-sm text-emerald-600">{s.status}</span>}

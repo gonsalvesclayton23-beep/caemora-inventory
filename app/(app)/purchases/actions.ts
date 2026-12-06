@@ -111,6 +111,7 @@ export async function savePurchase(input: PurchaseInput) {
     const s = input.shipment;
     const w = validateWeight(s.weightKg);   // SUP-01 AC1: a new box needs its weight
     if ('error' in w) return { error: w.error };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s.createdOn)) return { error: 'Enter the date the box was sent.' };   // PUR-09 AC2
     const { data, error } = await supabase.from('shipments').insert({
       period_month: input.month, company_code: input.company, box_no: s.boxNo || null,
       amazon_shipment_id: s.amazonShipmentId.trim().toUpperCase() || null, tracking_no: s.trackingNo.trim() || null,
@@ -142,6 +143,8 @@ export async function savePurchase(input: PurchaseInput) {
   }
   revalidatePath('/purchases');
   revalidatePath('/');
+  // PUR-09 AC3: a boxed purchase opens its box (what it cost, paid, left to pay)
+  if (shipmentId) redirect(`/shipments/${shipmentId}?saved=${input.lines.length}`);
   redirect(`/purchases?month=${input.month}&saved=${input.lines.length}`);
 }
 

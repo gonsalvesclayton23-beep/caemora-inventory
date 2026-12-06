@@ -1,7 +1,7 @@
 'use client';
 import { useActionState, useRef, useEffect } from 'react';
 import { monthLabel } from '@/lib/format';
-import { addCreditNote, addPayment, reopenMonth } from './actions';
+import { addCreditNote, reopenMonth } from './actions';
 
 type C = { code: string; name: string }[];
 
@@ -9,44 +9,6 @@ function useResetOnSuccess(state: any) {
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => { if (state?.ok) ref.current?.reset(); }, [state]);
   return ref;
-}
-
-export function PaymentForm({ month, vendorId, currency, companies, methods }: { month: string; vendorId: number; currency: string; companies: C; methods: string[] }) {
-  const [state, action, pending] = useActionState(addPayment, null);
-  const ref = useResetOnSuccess(state);
-  return (
-    <form ref={ref} action={action} className="card space-y-3">
-      <h2 className="font-medium">Add payment</h2>
-      {/* REC-11 AC2: it is taken off the month's boxes, oldest first */}
-      <p className="text-xs text-slate-500">It is taken off this month&apos;s boxes for the company, oldest first; anything over shows as not matched to a box. To choose the boxes yourself, use <a href="/reconciliation/pay" className="text-indigo-600 hover:underline dark:text-indigo-400">Pay supplier</a>.</p>
-      <input type="hidden" name="period_month" value={month} />
-      <input type="hidden" name="vendor_id" value={vendorId} />
-      <div className="grid grid-cols-2 gap-3">
-        <label><span className="label">For company</span><select name="company_code" className="input">{companies.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}</select></label>
-        <label><span className="label">Paid from account</span>
-          <select name="paid_from_company" className="input">
-            <option value="">Same company</option>
-            {companies.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}
-            <option value="__other">Personal / other…</option>
-          </select>
-        </label>
-        <label><span className="label">Amount</span><input name="amount" inputMode="decimal" className="input" required /></label>
-        <label><span className="label">Currency</span><select name="currency" defaultValue={currency} className="input"><option>INR</option><option>GBP</option></select></label>
-        <label><span className="label">£ that left the account</span><input name="amount_gbp" inputMode="decimal" className="input" /></label>
-        <label><span className="label">Date paid</span><input type="date" name="paid_on" className="input" required /></label>
-        <label><span className="label">Kind</span><select name="kind" className="input"><option value="opening">Opening</option><option value="other">Mid-month</option><option value="closing">Closing</option></select></label>
-        {/* PAY-06: chosen from the list of payment methods (add one on Pay supplier) */}
-        <label><span className="label">Paid with</span>
-          <select name="method" defaultValue={methods.includes('Wise') ? 'Wise' : methods[0]} className="input">{methods.map((m) => <option key={m}>{m}</option>)}</select></label>
-        <label className="col-span-2"><span className="label">Reference (Wise transfer no.)</span><input name="reference" className="input" /></label>
-      </div>
-      <div className="flex items-center gap-3">
-        <button className="btn" disabled={pending}>Add payment</button>
-        {state?.error && <span className="text-sm text-red-600">{state.error}</span>}
-        {state?.ok && <span className="text-sm text-emerald-600">Added.</span>}
-      </div>
-    </form>
-  );
 }
 
 export function CreditNoteForm({ month, vendorId, currency, companies, periods }: { month: string; vendorId: number; currency: string; companies: C; periods: { month: string }[] }) {

@@ -2,6 +2,7 @@ import { getSettings, referenceData } from '@/lib/data';
 import { monthStart, UK_TZ } from '@/lib/tz';
 import { createClient } from '@/lib/supabase/server';
 import { purchaseVendors } from '@/lib/suppliers';
+import { nextBoxNo } from '@/lib/boxflow';
 import PurchaseForm from './PurchaseForm';
 
 export const dynamic = 'force-dynamic';
@@ -22,6 +23,10 @@ export default async function NewPurchasePage({ searchParams }: { searchParams: 
     if (data) { chosen = data; (shipments ?? []).unshift(data); }
   }
 
+  // PUR-09 AC1: the next box number for each company
+  const { data: allBoxes } = await supabase.from('shipments').select('company_code, box_no').not('box_no', 'is', null).limit(20000);
+  const nextBoxNos = Object.fromEntries(companies.map((c) => [c.code, nextBoxNo((allBoxes ?? []).filter((b) => b.company_code === c.code).map((b) => b.box_no))]));
+
   // SUP-13 AC5: couriers deliver the goods, they don't sell them; arriving from a supplier's page chooses that supplier
   const sellers = purchaseVendors(vendors);
 
@@ -33,6 +38,7 @@ export default async function NewPurchasePage({ searchParams }: { searchParams: 
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-semibold">New purchase</h1>
+      <p className="text-sm text-slate-500">One box at a time: who it is from, the box, then the products in it. Saving opens the box.</p>
       <PurchaseForm
         companies={companies}
         vendors={sellers}
@@ -41,6 +47,7 @@ export default async function NewPurchasePage({ searchParams }: { searchParams: 
         defaultMonth={current}
         today={today}
         thresholds={thresholds}
+        nextBoxNos={nextBoxNos}
         initialShipment={chosen ? { id: chosen.id, company_code: chosen.company_code } : undefined}
         shipments={(shipments ?? []).map((s) => ({
           id: s.id, company_code: s.company_code,
