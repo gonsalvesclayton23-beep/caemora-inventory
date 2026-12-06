@@ -9,13 +9,13 @@ select test_as(tanvi());
 insert into products (name, cae_code) values ('Catalogue test A', 'CAE9999');
 insert into products (name) values ('Catalogue test B');
 select expect((select cae_code from products where name = 'Catalogue test A') <> 'CAE9999', 'PRD-10 AC1: the CAE ID is given by the app, not typed');
-select expect((select substring(b.cae_code from 4)::int - substring(a.cae_code from 4)::int = 1 from products a, products b where a.name = 'Catalogue test A' and b.name = 'Catalogue test B'),
+select expect((select cae_number(b.cae_code) - cae_number(a.cae_code) = 1 from products a, products b where a.name = 'Catalogue test A' and b.name = 'Catalogue test B'),
               'PRD-10 AC1: in sequence');
-select expect((select substring(cae_code from 4)::int from products where name = 'Catalogue test A') >
-              (select max(substring(cae_code from 4)::int) from margin_products where product_id is distinct from (select id from products where name = 'Catalogue test A')),
+select expect((select cae_number(cae_code) from products where name = 'Catalogue test A') >
+              (select max(cae_number(cae_code)) from margin_products where product_id is distinct from (select id from products where name = 'Catalogue test A')),
               'PRD-10 AC1: after every CAE ID already used (margin lines included)');
 select expect_error($$update products set cae_code = 'CAE0001' where name = 'Catalogue test B'$$, '%CAE ID can''t be changed%');
-select expect(next_cae_code() = 'CAE' || lpad((substring((select cae_code from products where name = 'Catalogue test B') from 4)::int + 1)::text, 4, '0'), 'PRD-10 AC4: the notice can show the next CAE ID');
+select expect(next_cae_code() = 'CAE-' || lpad((cae_number((select cae_code from products where name = 'Catalogue test B')) + 1)::text, 5, '0'), 'PRD-10 AC4: the notice can show the next CAE ID');
 
 -- AC5: a new margin line must be linked to a catalogue product, and carries its CAE ID
 select test_as(clayton());
