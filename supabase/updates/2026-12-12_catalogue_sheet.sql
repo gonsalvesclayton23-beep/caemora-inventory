@@ -68,6 +68,8 @@ begin
       -- another product holding this CAE ID (one the app numbered before the sheet) gives it up: it becomes OLD-CAE-00005
       update products set cae_code = 'OLD-' || cae_code || case when exists (select 1 from products o where o.cae_code = 'OLD-' || products.cae_code) then '-' || id else '' end
        where cae_code = r ->> 'cid' and id <> pid;
+      -- and so does a margin line holding it that belongs to another product (or to none)
+      update margin_products set cae_code = 'OLD-' || cae_code || '-' || id where cae_code = r ->> 'cid' and product_id is distinct from pid;
       update products set cae_code = r ->> 'cid', name = btrim(r ->> 'child'), parent_name = nullif(btrim(r ->> 'parent'), ''), active = true
        where id = pid;
       insert into _imp values (r ->> 'cid', pid);

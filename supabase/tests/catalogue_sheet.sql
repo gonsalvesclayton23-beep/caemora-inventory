@@ -17,6 +17,8 @@ reset role;
 select test_as(null);
 -- an unrelated product the app happened to number CAE-90002 before the sheet came
 update products set cae_code = 'CAE-90002' where name = 'Sheet Not In Sheet';
+-- its margin line has the same number (as on the live database, where margin lines kept the old IDs)
+update margin_products set cae_code = 'CAE-90002' where name = 'Sheet Not In Sheet';
 select import_catalogue('GOE', $j$[
   {"cid":"CAE-90001","parent":"Cello Pen","child":"Cello-Gripper 0.5mm - Black -X10","asin":"B07HC859R9","fnsku":"XSHEET01","sku":"CE-123-BLK",
    "product_cost":80,"product_cost_currency":"INR","courier_cost":55,"courier_currency":"INR","fx_rate":118,"selling_price":4.5,"referral_pct":8,"fba_fee":1.67,"promo":0,"tax_pct":0},
