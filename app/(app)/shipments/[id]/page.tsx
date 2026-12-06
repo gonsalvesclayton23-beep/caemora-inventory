@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { payTone } from '@/lib/payTone';
 import { notFound } from 'next/navigation';
 import { canViewMoney, getProfile, isAdmin, isStaff, isSuperAdmin } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
@@ -85,8 +86,9 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
           <div className="mt-2 flex flex-wrap gap-3">{boxPay.map((b: any) => (
             <div key={`${b.vendor_id}-${b.currency}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-slate-200 px-3 py-2 text-sm tabular-nums dark:border-slate-700">
               <span>Total <b>{fmtCur(b.value, b.currency)}</b> <span className="text-xs text-slate-500">(goods {fmtCur(b.goods, b.currency)} + courier {fmtCur(b.courier, b.currency)})</span></span>
-              <span>Paid <b>{fmtCur(b.paid, b.currency)}</b></span>
-              <span>Left to pay <b>{fmtCur(b.left_to_pay, b.currency)}</b></span>
+              {/* PAY-08: paid in green, left to pay in red */}
+              <span>Paid <b className={payTone('paid', b.paid)}>{fmtCur(b.paid, b.currency)}</b></span>
+              <span>Left to pay <b className={payTone('left', b.left_to_pay)}>{fmtCur(b.left_to_pay, b.currency)}</b></span>
               <span className={`rounded px-1.5 py-0.5 text-xs ${b.pay_status === 'paid' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' : b.pay_status === 'part' ? 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}>
                 {b.pay_status === 'paid' ? 'Paid' : b.pay_status === 'part' ? 'Part paid' : 'Unpaid'}</span>
               {isAdmin(me) && b.pay_status !== 'paid' && <Link className="btn text-xs" href={`/reconciliation/pay?vendor=${b.vendor_id}&company=${b.company_code}&box=${s.id}`}>Pay this box</Link>}

@@ -60,7 +60,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
       {canAct && c.status !== 'resolved' && (
         <div className="card space-y-4">
           {c.rule === 'reorder_needed'
-            ? <div><p className="mb-2 text-sm text-slate-500">This case is for everyone. When one person marks it Ordered, it closes for all.</p><OrderedForm product={c.entity_id} today={today} /></div>
+            ? <div><p className="mb-2 text-sm text-slate-500">This case is unassigned (no owner): anyone can pick it up. When one person marks it Ordered, it closes for all.</p><OrderedForm product={c.entity_id} today={today} /></div>
             : <GroupForm current={c.id} groupLabel={c.group_label} mine={related.mine as any} others={related.others as any} />}
           {c.entity_type !== 'shipment_items' && c.rule !== 'reorder_needed' && <p className="text-xs text-slate-500">Cases also close by themselves when the problem is fixed on the {c.entity_type === 'purchase_lines' ? 'purchase line' : 'record'}. Adding a reference marks a case In progress.</p>}
         </div>

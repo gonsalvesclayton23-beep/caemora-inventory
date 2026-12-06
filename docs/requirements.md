@@ -95,6 +95,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | PUR-06 | Group several products into one shipment box | Data entry | Proposed |
 | PUR-08 | Purchases by shipment: each product in a box shows goods (price × units), courier (courier × units) and the total; each box shows Paid / Part paid / Unpaid (admins, viewers) | All (pay status: Admin, Viewer) | Built |
 | PUR-09 | New purchase is a box: box no. filled in (next number), date sent required (today to start with), Amazon ID / tracking / courier under More details; saving opens the box with Total, Paid, Left to pay and Pay this box | Data entry, Admin | Built |
+| PUR-10 | Fresh start: every purchase, box, payment, credit note and courier bill (and the to-dos raised from them) deleted once, with backup copies, so they can be entered again keyed by CAE ID | Super admin (SQL editor) | Built |
 | SHP-01 | Record a shipment or box with its IDs | Data entry | Built |
 | SHP-02 | Record what was received, short or defective | Data entry | Built |
 | SHP-03 | Allow receipts after a month is settled | Data entry | Built |
@@ -126,6 +127,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | PAY-05 | Pay by box: Pay supplier lists each box (several products each: goods, courier, total) and products not boxed yet; tick one or several and pay; linked oldest first; box status on Purchases and the box; Reconciliation shows what each payment paid for | Admin | Built |
 | PAY-06 | "Paid with" chosen from a list of payment methods (Wise, international bank transfer, credit/debit card, Trustly, bank transfer, other); admins add new ones | Admin | Built |
 | PAY-07 | One way to pay: Pay supplier lists every unpaid box for the supplier and company (no payment type or month to choose); "Pay this box" arrives with the box ticked; the payment is filed in the month it was paid | Admin | Built |
+| PAY-08 | Part payments are clear: the amount paid shows in green and the amount left to pay in red on the box, Purchases, Pay supplier and Reconciliation | Admin, Viewer | Built |
 | FLG-01 | Automatic flags on purchases, shipments, payments | All | Built |
 | FLG-02 | Flags inbox; acknowledge, resolve, clear old ones | Admin | Built |
 | ACC-01 | Logins, roles and activation | Super admin (ROLE-01) | Changed |
@@ -143,6 +145,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | INV-08 | Product owner per product; Action column "Contact for reorder: <name>" | All (set: Admin) | Built |
 | AUD-05 | Audit log shows names, not emails | Admin | Built |
 | FLG-05 | Flags and Cases in one Issues tab (To do / All warnings); assign any warning as a to-do | All (assign: Admin) | Built |
+| FLG-06 | Issues → To do opens on your own to-dos; Person is Mine / Unassigned / a person (no "Everyone"); Status is Open, In progress or Resolved (no "Open or in progress"), Open first | All | Built |
 | RET-01 | Returns register: customer returns and Amazon removals; filters, search, Track link | All (edit: Admin, Data entry) | Built |
 | RET-02 | Receive a return: date, quantity, condition split; received by the person signed in | Admin, Data entry | Built |
 | RET-03 | An action for each returned item: back to inventory, refurbish, send to FBA, dispose (a loss) | Admin, Data entry | Built |
@@ -152,6 +155,11 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | PRD-11 | "Products catalogue" tab with a + New product button (duplicate check, next CAE ID) | Admin, Data entry | Built |
 | PRD-12 | Changing an existing agreed courier rate or a margin line's product/courier cost waits for the super admin's approval | Admin (approve: Super admin) | Built |
 | PRD-14 | Products catalogue loaded from Clayton's catalogue sheet (GOEN-PMS for Goenche): parent and child names, CIDs CAE-00001, Amazon listings, margin lines; everything else switched off | Super admin (SQL editor) | Built |
+| PRD-15 | Search the catalogue by product, parent or CAE ID; from the first letter typed, the products already there are listed (Products catalogue, + New product, New purchase, Product margins) | All | Built |
+| PRD-16 | Every product has an agreed product cost and courier per unit, with currency (₹, £, $, ¥), required when it is created anywhere; shown and edited in the Products catalogue's right-hand column; a purchase above it is flagged | All (edit: Admin; change approved by Super admin) | Built |
+| PRD-17 | Other platforms' SKUs on a product (eBay, Etsy, Shopify, OnBuy, TikTok Shop, other), optional when it is created | Admin, Data entry | Built |
+| MRG-24 | Product margins: each platform cell shows the profit per unit in £ as well as the price and ROI | Admin, Viewer | Built |
+| MRG-25 | New margin line: choose the product as you type (or create it, with its cost, courier and SKUs); the line opens filled from the product | Admin | Built |
 | RET-06 | Amazon removal orders: products, parcels, Return/Disposal/Liquidation, two checks, claim window | All (edit: Admin, Data entry) | Built |
 | RET-07 | Customer returns: refund type, date, return postage; returnless = loss; SAFE-T claim / eBay case | All (edit: Admin, Data entry) | Built |
 | DSH-08 | Dashboard sales tiles: Line / Bars switch | All | Built |
@@ -164,6 +172,9 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | SUP-13 | Supplier catalogue tab: supplier ID and type (manufacturer, supplier, courier…), address and contacts, specialities, lead time, terms, courier used, paperwork with expiry, each supplier's page with what you buy from it, New purchase from a supplier | All (add, upload: Admin, Data entry; edit, delete a document: Admin) | Built |
 | SUP-14 | Suppliers and Supplier checks in one menu item: tabs Catalogue (all) and Supplier checks (admins); old address redirects | All (checks: Admin) | Built |
 | SHP-09 | Deleting a box needs the super admin's approval: ask with a reason, approve or reject, withdraw | All who edit (approve: Super admin) | Built |
+| SHP-10 | A box name can be used once a month, across all companies; New purchase suggests the month's next number | Data entry, Admin | Built |
+| SHP-11 | A box can be marked Closed (finished; still counts as received) | Data entry, Admin | Built |
+| SHP-12 | Shipments opens on All boxes; every status can be chosen | All | Built |
 | SUP-04 | A reason is required when courier or price is above the supplier's last line; box ₹/kg shown on the box | Admin, Data entry | Built |
 | LOS-05 | Refunds & losses: one register; reason (admin list), source linked to its record, value at landed cost (£ and ₹), "Value needed"; shortage case outcomes create losses | All (edit: Admin, Data entry) | Built |
 | LOS-06 | Reimbursements against a loss (£ or ₹, units); gross − reimbursed = net; units still open | All (edit: Admin, Data entry) | Built |
@@ -282,6 +293,42 @@ Read docs/requirements.md. Build batch 1: PRD-07, PRD-03, PRD-04, ACC-01, ACC-03
 - **AC6** Products catalogue shows a Parent column next to the product (child) name, and searching finds a parent name too. **+ New product** has an optional Parent and Amazon SKU.
 
 This changes the ID format of PRD-10 / MRG-21 (CAE0001 → CAE-00001). The load runs once from the SQL editor (`supabase/updates/2026-12-12_catalogue_sheet.sql`); later company sheets (CMR, ARC) can be loaded the same way.
+
+### PRD-15  Find a product as you type  \[Built\]
+
+**As** the UK admin **I want** to search the catalogue by product, parent or CAE ID and see what is already there from the first letter **so that** I never create the same product twice.
+
+- **AC1** Given "Bread loaf" (parent Bakery) and "Wholemeal" (parent Bread Co) are in the catalogue. When I type "b". Then both are listed straight away: names starting with it first, then parents starting with it, then the rest; typing "12" or "CAE-00012" puts CAE-00012 first. FNSKU and ASIN still find a product too.
+- **AC2** On Products catalogue the matches appear under the search box as I type (choosing one shows it). On **+ New product** (and wherever a product is created) the products already in the catalogue are listed under the name as I type ("Already in the catalogue"). New purchase and Product margins search the same way.
+
+### PRD-16  Product cost and courier per unit, required  \[Built\]
+
+**As** the UK admin **I want** every product to carry its agreed product cost and courier per unit **so that** its landed cost is known from the start and an inflated price or courier is caught.
+
+- **AC1** Given the GOEN-PMS sheet (CAE-00001 Cello pen: ₹80 + ₹55 courier). Then the catalogue product has product cost ₹80 and courier ₹55 per unit.
+- **AC2** Given I create a product (Products catalogue, New purchase or Product margins). When I leave product cost or courier blank. Then it is refused ("Enter the product cost per unit." / "Enter the courier cost per unit (0 if there is none)."). Each has a currency: ₹ INR, £ GBP, $ USD or ¥ CNY. Courier can be 0; product cost must be above 0.
+- **AC3** On Products catalogue the right-hand column is "Agreed cost / unit": product cost and courier per unit, each with its currency (no "from" month). Admins edit it; a change to an existing figure waits for the super admin (PRD-12).
+- **AC4** Given CAE-00001's agreed cost is ₹80. When a purchase is entered at ₹95 a unit. Then it is flagged "Price above agreed cost" (critical, a to-do), as courier above the agreed courier already is. ₹80 is not flagged.
+
+This replaces the "Agreed courier / unit … from month" column (the rate card).
+
+### PRD-17  Other platforms' SKUs  \[Built\]
+
+**As** the UK admin **I want** to record a product's eBay, Etsy, Shopify (and other) SKUs **so that** every listing can be traced to its CAE ID.
+
+- **AC1** Given I create a product. Then besides ASIN, FNSKU and Amazon SKU (all optional) I can add SKUs for eBay, Etsy, Shopify, OnBuy, TikTok Shop or Other, one per platform. They show in the product's Listings on Products catalogue.
+
+### MRG-24  Profit in £ on Product margins  \[Built\]
+
+**As** the UK admin **I want** each platform price to show the profit I make in pounds **so that** I see the money, not only the percentage.
+
+- **AC1** Given CAE-00001 sells at £4.50 on Amazon FBA (GOE). Then its cell shows £4.50, "£0.85 profit" (green; red with − for a loss) and "73.94% ROI", with the company.
+
+### MRG-25  New margin line: pick the product as you type  \[Built\]
+
+**As** the UK admin **I want** the new margin line to find the product as I type **so that** I don't retype products already in the catalogue.
+
+- **AC1** Given "Bread loaf" is in the catalogue. When I open New line and type "b". Then Bread loaf is listed; choosing it opens the line filled with its CAE ID, name, ASIN/FNSKU and its agreed cost and courier (else its latest purchase). A product that isn't there can be created there, with its cost, courier and optional ASIN, FNSKU and other SKUs (PRD-16, PRD-17).
 
 ## Purchases (PUR)
 
@@ -571,6 +618,32 @@ This changes REC-11 AC2/AC3: payments are no longer added on Reconciliation.
 
 This replaces PAY-02 (opening / closing payments).
 
+### PUR-10  Fresh start for purchases  \[Built\]
+
+**As** the UK admin **I want** the old purchases and boxes deleted **so that** I can enter them again cleanly, every product chosen by its CAE ID.
+
+- **AC1** Given the old purchases (1,245 lines, 275 boxes, 163 payments). When the update is run in the SQL editor. Then every purchase, box, payment, credit note and courier bill, and the to-dos raised from them, are deleted; copies are kept first in `*_backup_20261212` tables; the products catalogue and Product margins are not touched; the audit log records it. New purchases and boxes then work as normal.
+
+### SHP-10  One box name a month  \[Built\]
+
+**As** the UK admin **I want** each box name used once a month **so that** "Box 1" always means one box.
+
+- **AC1** Given Goenche has Box 7 in Dec 2027. When anyone saves another Box 7 (or " box 7 ") in Dec 2027, for any company. Then it is refused: "Box 7 already exists for Dec 2027. Each box needs its own name in a month." Box 7 in Jan 2028 is fine. New purchase suggests one after the month's highest number.
+
+### SHP-11  Closed boxes  \[Built\]
+
+- **AC1** Given a received box. When I set its status to **Closed**. Then it shows Closed (on the box and on Shipments, with its own filter) and still counts as received, for stock as well.
+
+### SHP-12  Shipments shows all boxes first  \[Built\]
+
+- **AC1** When I open Shipments. Then All is selected and every box is listed; I can choose In transit, Received short/defective, Received, Closed, Lost or Cancelled.
+
+### PAY-08  Paid in green, left to pay in red  \[Built\]
+
+**As** the UK admin **I want** part payments to stand out **so that** I see at once what is paid and what is still owed.
+
+- **AC1** Given a box worth ₹10,000 with ₹5,000 paid. Then on the box, Purchases, Pay supplier and Reconciliation the ₹5,000 paid shows in green and the ₹5,000 left to pay in red. A fully paid box shows ₹0 left in green.
+
 ## Flags, access and import (FLG, ACC, IMP)
 
 ### FLG-01  Automatic flags on purchases, shipments and payments
@@ -639,6 +712,13 @@ This replaces PAY-02 (opening / closing payments).
 - **AC1** Given the Jan–Nov 2026 tabs. When the import runs. Then 1,245 purchase lines, 275 shipments, 163 payments and 5 credit notes are loaded.
 - **AC2** Given any month × company × currency total differs from the sheet. Then nothing is saved and the difference is reported.
 - **AC3** Given the import has already run. When it is run again. Then it refuses ("Purchases already exist").
+
+### FLG-06  Issues: mine first, unassigned, three statuses  \[Built\]
+
+**As** anyone using Issues **I want** my own to-dos first **so that** I see what I have to do.
+
+- **AC1** When I open Issues → To do. Then Person is "Mine" (my to-dos) to begin with; I can choose Unassigned (to-dos with no owner) or, as an admin, another person. There is no "Everyone". A case type set up with no owner (formerly "Everyone") creates to-dos under Unassigned, which anyone can pick up.
+- **AC2** Status offers Open, In progress and Resolved only (no "Open or in progress"); Open is chosen to begin with.
 
 ## Interface (UI)
 
@@ -761,6 +841,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 7 Dec 2026 | SUP-13 supplier catalogue: own menu tab, supplier IDs, manufacturer and courier types, details, paperwork, supplier page linked to New purchase |
 | 8 Dec 2026 | PRD-11/12 Products catalogue and price-change approval; PAY-01..04 payments linked to invoices (opening/closing for Peace), checks before paying (inform only); FX-01/02 rate-drop alert at 2% |
 | 9 Dec 2026 | SUP-14 Supplier checks as a tab inside Suppliers; DSH-10 quote of the day (fixed list in the app) |
+| 12 Dec 2026 | The CAE ID (CID) is every product's identifier: data brought in (sheets, purchases, shipments) is matched on it, and every new product gets the next one. PRD-15..17 search as you type, cost and courier per unit required, other SKUs; MRG-24/25 profit £ and product picked as you type; SHP-10..12 one box name a month across companies, Closed, Shipments opens on All; PAY-08 paid green / left red; PUR-10 old purchases, boxes and payments deleted (backups kept); FLG-06 Issues mine first, Unassigned, three statuses |
 | 12 Dec 2026 | PRD-14 Products catalogue = the GOEN-PMS sheet (46 products, 47 listings, Amazon margin lines); products not on it switched off, not deleted (purchases, boxes and payments use them); margin lines not on it removed with a backup; CIDs written CAE-00001, new ones from CAE-00047 |
 | 12 Dec 2026 | PUR-09 New purchase is a box (number filled in, date sent required, opens the box with Pay this box); PAY-07 one way to pay: tick unpaid boxes on Pay supplier (replaces PAY-02 opening/closing); REC-12 no payment form on Reconciliation |
 | 11 Dec 2026 | REC-11 Reconciliation from the month's boxes (replaces REC-09/REC-10): left to pay per box, ₹ and £ columns apart, payments taken off the month's boxes oldest first, Match to boxes |

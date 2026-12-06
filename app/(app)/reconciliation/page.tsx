@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { payTone } from '@/lib/payTone';
 import { redirect } from 'next/navigation';
 import { canViewMoney, getProfile, isAdmin } from '@/lib/auth';
 import { referenceData } from '@/lib/data';
@@ -104,8 +105,8 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
             {currencies.map((c) => (
               <div key={c} className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
                 <div className="text-sm text-slate-500">Left to pay ({sym(c)})</div>
-                <div className={`text-3xl font-semibold tabular-nums ${totals[c].left <= 0.005 ? 'text-emerald-600' : ''}`}>{m(totals[c].left, c)}</div>
-                <div className="mt-1 text-sm tabular-nums text-slate-600 dark:text-slate-300">Bought {m(totals[c].value, c)} − paid {m(totals[c].paid, c)}</div>
+                <div className={`text-3xl tabular-nums ${payTone('left', totals[c].left)}`}>{m(totals[c].left, c)}</div>
+                <div className="mt-1 text-sm tabular-nums text-slate-600 dark:text-slate-300">Bought {m(totals[c].value, c)} − paid <span className={payTone('paid', totals[c].paid)}>{m(totals[c].paid, c)}</span></div>
                 {/* REC-12 AC1: paying is done on Pay supplier */}
                 {isAdmin(me) && totals[c].left > 0.005 && c === vendor.default_currency && (
                   <Link className="btn mt-2 text-xs" href={`/reconciliation/pay?vendor=${vendor.id}${company ? `&company=${company}` : ''}`}>Pay boxes</Link>)}
@@ -139,16 +140,16 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
                 <td className="whitespace-nowrap">{r.sent ? dateLabel(r.sent) : '—'}</td>
                 <td className="num">{r.units}</td>
                 {currencies.map((c) => r.money[c]
-                  ? [<td key={`${c}v`} className="num">{m(r.money[c].value, c)}</td>, <td key={`${c}p`} className="num">{r.money[c].paid ? m(r.money[c].paid, c) : '—'}</td>,
-                     <td key={`${c}l`} className="num font-medium">{m(r.money[c].left, c)}</td>]
+                  ? [<td key={`${c}v`} className="num">{m(r.money[c].value, c)}</td>, <td key={`${c}p`} className={`num ${payTone('paid', r.money[c].paid)}`}>{r.money[c].paid ? m(r.money[c].paid, c) : '—'}</td>,
+                     <td key={`${c}l`} className={`num font-medium ${payTone('left', r.money[c].left)}`}>{m(r.money[c].left, c)}</td>]
                   : [<td key={`${c}v`} />, <td key={`${c}p`} />, <td key={`${c}l`} />])}
                 <td><Chip s={r.status} /></td>
               </tr>
             ))}</tbody>
             <tfoot><tr className="font-semibold">
               <td colSpan={company ? 2 : 3}>Total</td><td className="num">{rows.reduce((n, r) => n + r.units, 0)}</td>
-              {currencies.map((c) => [<td key={`${c}v`} className="num">{m(totals[c].value, c)}</td>, <td key={`${c}p`} className="num">{m(totals[c].paid, c)}</td>,
-                <td key={`${c}l`} className="num">{m(totals[c].left, c)}</td>])}<td />
+              {currencies.map((c) => [<td key={`${c}v`} className="num">{m(totals[c].value, c)}</td>, <td key={`${c}p`} className={`num ${payTone('paid', totals[c].paid)}`}>{m(totals[c].paid, c)}</td>,
+                <td key={`${c}l`} className={`num ${payTone('left', totals[c].left)}`}>{m(totals[c].left, c)}</td>])}<td />
             </tr></tfoot>
           </table>
         </section>

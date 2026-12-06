@@ -7,14 +7,15 @@ const read = (f: string) => readFileSync(f, 'utf8');
 const form = () => read('app/(app)/purchases/new/PurchaseForm.tsx');
 
 // ---------------------------------------------------------------- PUR-09: a purchase is a box
-test('PUR-09 AC1: New purchase starts as a new box, numbered one after the company\'s highest box number', () => {
+test('PUR-09 AC1 (changed by SHP-10): New purchase starts as a new box, numbered one after the month\'s highest box number (any company)', () => {
   assert.equal(nextBoxNo(['1', '3', 'NA box test', null, ' 2 ']), '4');
   assert.equal(nextBoxNo([]), '1');
   assert.equal(nextBoxNo(['BX1', 'Box A']), '1');
   const f = form();
   assert.match(f, /New box/);
   assert.match(f, /nextBoxNos/);
-  assert.match(read('app/(app)/purchases/new/page.tsx'), /nextBoxNo\(/);
+  assert.match(read('app/(app)/purchases/new/page.tsx'), /boxNosByMonth\(/);
+  assert.match(f, /props\.nextBoxNos\[month\]/);
 });
 
 test('PUR-09 AC2: date sent is required (today to start with); Amazon ID, tracking and courier are under "More details"', () => {

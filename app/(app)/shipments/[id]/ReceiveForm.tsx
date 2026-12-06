@@ -39,6 +39,7 @@ export default function ReceiveForm({ shipment: s, contents, canEdit, admin }: {
             <option value="received">Received</option>
             <option value="lost">Lost</option>
             <option value="cancelled">Cancelled</option>
+            <option value="closed">Closed</option>
           </select>
         </label>
         <label><span className="label">Received date</span><input type="date" name="received_on" defaultValue={s.received_on ?? ''} className="input" /></label>

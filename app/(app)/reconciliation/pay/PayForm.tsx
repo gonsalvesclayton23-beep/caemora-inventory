@@ -1,4 +1,5 @@
 'use client';
+import { payTone } from '@/lib/payTone';
 import { useMemo, useState, useTransition } from 'react';
 import type { Result } from '@/lib/data';
 import { cur, payAmount, type Warning } from '@/lib/payments';
@@ -73,8 +74,8 @@ export function PayForm({ boxes: invoices, methods: initialMethods, canAddMethod
                   <td className="num">{cur(p.courier, currency, 2)}</td>
                   <td className="num">{cur(p.value, currency, 2)}</td>
                   {n === 0 && <>
-                    <td rowSpan={i.products.length + (i.products.length > 1 ? 1 : 0)} className="num">{i.paid ? cur(i.paid, currency, 2) : '—'}</td>
-                    <td rowSpan={i.products.length + (i.products.length > 1 ? 1 : 0)} className="num font-medium">{cur(i.left, currency, 2)}</td>
+                    <td rowSpan={i.products.length + (i.products.length > 1 ? 1 : 0)} className={`num ${payTone('paid', i.paid)}`}>{i.paid ? cur(i.paid, currency, 2) : '—'}</td>
+                    <td rowSpan={i.products.length + (i.products.length > 1 ? 1 : 0)} className={`num font-medium ${payTone('left', i.left)}`}>{cur(i.left, currency, 2)}</td>
                     <td rowSpan={i.products.length + (i.products.length > 1 ? 1 : 0)} className="min-w-80">
                       {i.warnings.length || i.fx ? <ul className="space-y-1">{i.warnings.map((w, k) => <Chip key={k} w={w} />)}{i.fx && <Chip w={i.fx} />}</ul>
                         : <span className="text-xs text-slate-500">Nothing changed since the last purchase.</span>}

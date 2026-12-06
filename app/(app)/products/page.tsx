@@ -3,7 +3,8 @@ import { getProfile, isAdmin, isStaff, isSuperAdmin } from '@/lib/auth';
 import { referenceData } from '@/lib/data';
 import { createClient } from '@/lib/supabase/server';
 import { money, monthLabel } from '@/lib/format';
-import { RateCardForm } from '../admin/forms';
+import { CatalogueSearch } from './CatalogueSearch';
+import { UnitCostForm } from './UnitCostForm';
 import { NewProductForm } from './NewProductForm';
 import { PriceChanges } from './PriceChanges';
 
@@ -15,10 +16,10 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   const me = await getProfile();
   const supabase = await createClient();
   let query = supabase.from('products')
-    .select(`id, cae_code, parent_name, name, category, agreed_courier_per_unit, agreed_courier_currency, agreed_courier_from, notes, ${company ? 'listings!inner' : 'listings'}(company_code, channel, fnsku, asin, sku)`)
+    .select(`id, cae_code, parent_name, name, category, agreed_unit_price, agreed_price_currency, agreed_courier_per_unit, agreed_courier_currency, agreed_courier_from, notes, product_skus(platform, sku), ${company ? 'listings!inner' : 'listings'}(company_code, channel, fnsku, asin, sku)`)
     .eq('active', true).order('cae_code').limit(400);
   // PRD-10: search by name or CAE ID (PRD-14: or parent name)
-  if (q) { const s = q.replace(/[%,()]/g, ' ').trim(); query = query.or(`name.ilike.%${s}%,parent_name.ilike.%${s}%,cae_code.ilike.${s}%`); }
+  if (q) { const s = q.replace(/[%,()]/g, ' ').trim(); query = query.or(`name.ilike.%${s}%,parent_name.ilike.%${s}%,cae_code.ilike.%${s}%`); }
   if (company) query = query.eq('listings.company_code', company.toUpperCase());
   const { data: products, error } = await query;
   const [{ companies }, { data: changes }] = await Promise.all([
@@ -45,16 +46,18 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         {isStaff(me) && <NewProductForm companies={companies} />}
       </div>
       <PriceChanges changes={changes ?? []} superAdmin={isSuperAdmin(me)} me={me.id} admin={isAdmin(me)} />
-      <form className="flex flex-wrap gap-2">
-        <input name="q" defaultValue={q} placeholder="Search name or CAE ID…" className="input max-w-md" />
+      <form className="flex flex-wrap gap-2" action="/products">
+        {/* PRD-15: products already in the catalogue are listed from the first letter typed */}
+        <CatalogueSearch key={q ?? ''} q={q} company={company} />
         <input name="company" defaultValue={company} placeholder="Company (e.g. ARC)" className="input w-40 uppercase" />
-        <button className="btn">Search</button>
+        <button className="btn">Show</button>
+        {(q || company) && <Link href="/products" className="btn-ghost">Clear</Link>}
       </form>
-      <p className="text-sm text-slate-500">The agreed courier rate is checked on every purchase from its “from” month. {isAdmin(me) ? (isSuperAdmin(me) ? 'Edit it in the right-hand column.' : 'Edit it in the right-hand column; a change to an existing rate waits for the super admin\'s approval.') : 'Only an admin can change it.'}</p>
+      <p className="text-sm text-slate-500">Each product&apos;s agreed product cost and courier per unit are checked on every purchase: a higher price or courier is flagged. {isAdmin(me) ? (isSuperAdmin(me) ? 'Edit them in the right-hand column.' : 'Edit them in the right-hand column; a change waits for the super admin\'s approval.') : 'Only an admin can change them.'}</p>
       {error && <p className="text-red-600">{error.message}</p>}
       <div className="card overflow-x-auto">
         <table className="table">
-          <thead><tr><th>CAE ID</th><th>Parent</th><th>Product</th><th>Listings</th><th>Last bought</th><th className="num">Agreed courier / unit</th></tr></thead>
+          <thead><tr><th>CAE ID</th><th>Parent</th><th>Product</th><th>Listings</th><th>Last bought</th><th className="num">Agreed cost / unit</th></tr></thead>
           <tbody>
             {(products ?? []).map((p: any) => {
               const l = last.get(p.id);
@@ -69,10 +72,13 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                   </td>
                   <td className="text-xs text-slate-500">
                     {p.listings.map((x: any) => <div key={`${x.company_code}${x.fnsku ?? x.asin ?? x.channel}`}>{x.company_code} · {x.channel}{x.fnsku ? ` · ${x.fnsku}` : ''}{x.asin ? ` · ${x.asin}` : ''}{x.sku ? ` · ${x.sku}` : ''}</div>)}
+                    {(p.product_skus ?? []).map((x: any) => <div key={x.platform}>{x.platform} · {x.sku}</div>)}
                   </td>
                   <td className="whitespace-nowrap text-xs">{l ? <>{money(l.unit_price, l.currency)} + {money(l.courier_per_unit, l.currency)}<div className="text-slate-500">{monthLabel(l.period_month)}</div></> : '—'}</td>
                   <td className="num">
-                    {isAdmin(me) ? <RateCardForm p={p} /> : <>{money(p.agreed_courier_per_unit, p.agreed_courier_currency)}{p.agreed_courier_from && <div className="text-xs text-slate-500">from {monthLabel(p.agreed_courier_from)}</div>}</>}
+                    {isAdmin(me) ? <UnitCostForm p={p} /> : <div className="text-xs">
+                      <div>Product {p.agreed_unit_price != null ? money(p.agreed_unit_price, p.agreed_price_currency) : '—'}</div>
+                      <div>Courier {p.agreed_courier_per_unit != null ? money(p.agreed_courier_per_unit, p.agreed_courier_currency) : '—'}</div></div>}
                   </td>
                 </tr>
               );

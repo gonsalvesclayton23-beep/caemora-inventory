@@ -6,7 +6,7 @@ import { friendlyError, type Result } from '@/lib/data';
 import { shortFromReceived } from '@/lib/cases';
 import { validateWeight } from '@/lib/supplier';
 
-const STATUSES = ['in_transit', 'received', 'received_partial', 'lost', 'cancelled'];
+const STATUSES = ['in_transit', 'received', 'received_partial', 'lost', 'cancelled', 'closed'];   // SHP-11: closed
 
 /** Saves the box's receipt details and, per product in it, the units sent, received and defective (PUR-06 per box; SHP-08). */
 export async function saveShipment(_: unknown, form: FormData): Promise<Result> {

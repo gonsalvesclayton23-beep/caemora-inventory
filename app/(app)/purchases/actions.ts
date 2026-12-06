@@ -1,4 +1,5 @@
 'use server';
+import { parseUnitCosts } from '@/lib/productCost';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -9,6 +10,8 @@ import { validateWeight } from '@/lib/supplier';
 export interface ProductHit {
   id: number;
   name: string;
+  parent_name?: string | null;
+  cae_code?: string;
   agreed_courier_per_unit: number | null;
   agreed_courier_currency: 'INR' | 'GBP';
   listings: { id: number; company_code: string; channel: string; fnsku: string | null; asin: string | null }[];
@@ -22,11 +25,11 @@ export async function searchProducts(q: string): Promise<ProductHit[]> {
   const term = q.trim();
   if (term.length < 1) return [];   // PRD-09: from the first letter
   const supabase = await createClient();
-  const select = 'id, name, agreed_courier_per_unit, agreed_courier_currency, listings(id, company_code, channel, fnsku, asin)';
+  const select = 'id, name, parent_name, cae_code, agreed_courier_per_unit, agreed_courier_currency, listings(id, company_code, channel, fnsku, asin)';
   const safe = term.replace(/[%,()"\\]/g, ' ');
 
   const [byName, byCode] = await Promise.all([
-    supabase.from('products').select(select).eq('active', true).eq('category', 'stock').ilike('name', `%${safe}%`).order('name').limit(200),
+    supabase.from('products').select(select).eq('active', true).eq('category', 'stock').or(`name.ilike.%${safe}%,parent_name.ilike.%${safe}%,cae_code.ilike.%${safe}%`).order('name').limit(200),   // PRD-15: parent and CAE ID too
     supabase.from('listings').select('product_id').or(`fnsku.ilike."${safe}%",asin.ilike."${safe}%"`).limit(20),
   ]);
   const ids = new Set((byName.data ?? []).map((p: any) => p.id));
@@ -68,21 +71,25 @@ export async function checkProductDuplicate(input: { name: string; fnsku?: strin
   return { exact: d.exact, message: d.exact ? duplicateMessage(d.exact) : null, product, similar: d.similar };
 }
 
-export async function createProduct(input: { name: string; company: string; fnsku?: string; asin?: string; channel: string }) {
+export async function createProduct(input: { name: string; company: string; fnsku?: string; asin?: string; channel: string;
+  productCost?: string; productCurrency?: string; courierCost?: string; courierCurrency?: string }) {
   const supabase = await createClient();
   const name = input.name.trim();
   if (!name) return { error: 'Enter a product name.' };
+  // PRD-16 AC2: a product can't be created without its cost and courier per unit
+  const parsed = parseUnitCosts(input);
+  if ('error' in parsed) return { error: parsed.error };
   // PRD-08: refuse a product that already exists before creating anything (the database also refuses it)
   const dup = await checkProductDuplicate({ name, fnsku: input.fnsku, asin: input.asin });
   if (dup.message) return { error: dup.message };
-  const { data: product, error } = await supabase.from('products').insert({ name }).select('id, name').single();
+  const { data: product, error } = await supabase.from('products').insert({ name, ...parsed.costs }).select('id, name, cae_code').single();
   if (error) return { error: friendlyError(error) };
   const fnsku = input.fnsku?.trim().toUpperCase() || null;
   const { data: listing, error: e2 } = await supabase.from('listings').insert({
     product_id: product.id, company_code: input.company, channel: input.channel, fnsku, asin: input.asin?.trim().toUpperCase() || null,
   }).select('id, company_code, channel, fnsku, asin').single();
   if (e2) return { error: friendlyError(e2) };
-  return { product: { ...product, agreed_courier_per_unit: null, agreed_courier_currency: 'INR', listings: [listing], last: null } as ProductHit };
+  return { product: { ...product, agreed_courier_per_unit: parsed.costs.agreed_courier_per_unit, agreed_courier_currency: parsed.costs.agreed_courier_currency, listings: [listing], last: null } as ProductHit };
 }
 
 export interface PurchaseInput {
