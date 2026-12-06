@@ -16,11 +16,10 @@ test('REC-08 AC1: a Company filter (All companies or one); one company shows onl
   assert.match(p, /company_code\.eq\.\$\{company\},company_code\.is\.null/);
 });
 
-test('REC-08 AC2: the boxes sent that month for the company (or all), with their value and Paid / Part paid / Unpaid', () => {
+test('REC-08 AC2 (changed by REC-10 AC3): what was bought that month for the company (or all), by box, with goods, courier, total and pay status', () => {
   const p = page();
-  assert.match(p, /from\('shipments'\)/);
-  assert.match(p, /v_box_payments/);
-  assert.match(p, /Boxes sent/);
+  assert.match(p, /v_payable_portions/);
+  assert.match(p, /Paid \/ Part paid|'Part paid'/);
 });
 
 // ---------------------------------------------------------------- REC-09: balance due before and after each payment
