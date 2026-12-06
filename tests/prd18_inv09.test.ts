@@ -49,3 +49,18 @@ test('PRD-18 / INV-09: guide and requirements', () => {
   const g = read('docs/how-it-works.md'), r = read('docs/requirements.md');
   for (const id of ['PRD-18', 'INV-09']) { assert.match(r, new RegExp(`\\| ${id} \\|`), id); assert.match(r, new RegExp(`### ${id}`), id); assert.match(g, new RegExp(id), id); }
 });
+
+// ---------------------------------------------------------------- LC-06: Landed cost tab removed
+test('LC-06 AC1: no Landed cost tab, page or export; product names on the catalogue no longer link to it', async () => {
+  const { existsSync } = await import('node:fs');
+  const { NAV } = await import('../lib/nav.ts');
+  assert.ok(!NAV.some((n) => n.href === '/landed-cost' || n.label === 'Landed cost'));
+  assert.ok(!existsSync('app/(app)/landed-cost'));
+  assert.doesNotMatch(read('app/(app)/products/page.tsx'), /landed-cost/);
+});
+
+test('LC-06 AC2: landed cost is still worked out for Product margins; guide and requirements', () => {
+  assert.match(read('lib/margin.ts'), /landed/);
+  const g = read('docs/how-it-works.md'), r = read('docs/requirements.md');
+  assert.match(r, /\| LC-06 \|/); assert.match(r, /### LC-06/); assert.match(g, /LC-06/);
+});

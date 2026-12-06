@@ -66,7 +66,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                   <td className="whitespace-nowrap tabular-nums text-xs text-slate-500">{p.cae_code}</td>
                   <td className="text-sm text-slate-600">{p.parent_name ?? '—'}</td>
                   <td>
-                    <Link href={`/landed-cost?q=${encodeURIComponent(p.name)}`} className="hover:underline">{p.name}</Link>
+                    <span>{p.name}</span>
                     {p.category === 'consumable' && <span className="ml-2 text-xs text-slate-500">consumable</span>}
                     {p.notes && <div className="max-w-md truncate text-xs text-slate-400" title={p.notes}>{p.notes}</div>}
                   </td>

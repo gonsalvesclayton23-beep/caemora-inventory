@@ -108,6 +108,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | LC-03 | Monthly ₹/£ rate from Wise payments | Admin | Built |
 | LC-04 | See what went up since last month: price, courier and landed cost | Admin | Proposed |
 | LC-05 | Question a supplier about an increase | Admin | Proposed |
+| LC-06 | The Landed cost tab is removed (no longer needed); landed cost is still worked out where it is used (Product margins, Refunds & losses) | All | Built |
 | REC-01 | Balance owed per company, supplier and month | Admin, Viewer | Built |
 | REC-02 | Record payments and the account that paid | Admin | Built |
 | REC-03 | Credit notes, for one or all companies | Admin | Built |
@@ -489,6 +490,13 @@ No paid tracking service: the app links to the courier's own tracking page and d
 
 **Changed 25 Nov 2026:** applies to purchases invoiced before 25 Nov 2026. From then on, purchases use the ECB daily rate of their invoice date (UI-04).
 
+### LC-06  Landed cost tab removed  \[Built\]
+
+**Decided 12 Dec 2026:** Clayton no longer needs the Landed cost tab.
+
+- **AC1** The menu has no Landed cost item; its page and CSV export are gone (the old address shows "not found"). Products catalogue names are no longer links to it.
+- **AC2** Landed cost is still worked out where it is used: Product margins (landed cost per unit) and Refunds & losses (value at landed cost). LC-01 and LC-02's screen goes with the tab; LC-03's monthly rate is unchanged.
+
 ### LC-04  See what went up since last month: price, courier and landed cost  \[Proposed\]
 
 **As** the UK admin (payment maker) **I want** to see, per product, how the product price, the courier per unit and the landed cost per unit changed from the last month it was bought **so that** I can question the supplier before I pay.
@@ -857,6 +865,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 7 Dec 2026 | SUP-13 supplier catalogue: own menu tab, supplier IDs, manufacturer and courier types, details, paperwork, supplier page linked to New purchase |
 | 8 Dec 2026 | PRD-11/12 Products catalogue and price-change approval; PAY-01..04 payments linked to invoices (opening/closing for Peace), checks before paying (inform only); FX-01/02 rate-drop alert at 2% |
 | 9 Dec 2026 | SUP-14 Supplier checks as a tab inside Suppliers; DSH-10 quote of the day (fixed list in the app) |
+| 12 Dec 2026 | LC-06: the Landed cost tab, its page and export are removed (no longer needed); landed cost stays inside Product margins and Refunds & losses |
 | 12 Dec 2026 | PRD-18 parents already in the catalogue suggested as you type on a new product; INV-09 CAE ID beside each product in Inventory, the count sheet and the reorder list |
 | 12 Dec 2026 | The CAE ID (CID) is every product's identifier: data brought in (sheets, purchases, shipments) is matched on it, and every new product gets the next one. PRD-15..17 search as you type, cost and courier per unit required, other SKUs; MRG-24/25 profit £ and product picked as you type; SHP-10..12 one box name a month across companies, Closed, Shipments opens on All; PAY-08 paid green / left red; PUR-10 old purchases, boxes and payments deleted (backups kept); FLG-06 Issues mine first, Unassigned, three statuses |
 | 12 Dec 2026 | PRD-14 Products catalogue = the GOEN-PMS sheet (46 products, 47 listings, Amazon margin lines); products not on it switched off, not deleted (purchases, boxes and payments use them); margin lines not on it removed with a backup; CIDs written CAE-00001, new ones from CAE-00047 |
