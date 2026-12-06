@@ -93,6 +93,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | PUR-04 | Edit or delete a line; settled months locked | Data entry, Admin | Built |
 | PUR-05 | Filter purchases and export to CSV | All | Built |
 | PUR-06 | Group several products into one shipment box | Data entry | Proposed |
+| PUR-08 | Purchases by shipment: each product in a box shows goods (price × units), courier (courier × units) and the total; each box shows Paid / Part paid / Unpaid (admins, viewers) | All (pay status: Admin, Viewer) | Built |
 | SHP-01 | Record a shipment or box with its IDs | Data entry | Built |
 | SHP-02 | Record what was received, short or defective | Data entry | Built |
 | SHP-03 | Allow receipts after a month is settled | Data entry | Built |
@@ -116,6 +117,8 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | PAY-02 | Pay supplier: opening payment (shipments being sent) and closing payment (month-end balance) for Peace; per invoice for others; linked oldest first | Admin | Built |
 | PAY-03 | Before paying: price/courier up (red) or down (green) vs the last purchase, edits after entry, courier per kg, courier invoice, short/defective; informs only; kept with the payment | Admin | Built |
 | PAY-04 | Invoice cost in £ at the entry rate vs today's; Wise rate vs ECB on payments | Admin | Built |
+| PAY-05 | Pay by box: Pay supplier lists each box (several products each: goods, courier, total) and products not boxed yet; tick one or several and pay; linked oldest first; box status on Purchases and the box; Reconciliation shows what each payment paid for | Admin | Built |
+| PAY-06 | "Paid with" chosen from a list of payment methods (Wise, international bank transfer, credit/debit card, Trustly, bank transfer, other); admins add new ones | Admin | Built |
 | FLG-01 | Automatic flags on purchases, shipments, payments | All | Built |
 | FLG-02 | Flags inbox; acknowledge, resolve, clear old ones | Admin | Built |
 | ACC-01 | Logins, roles and activation | Super admin (ROLE-01) | Changed |
@@ -677,6 +680,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 7 Dec 2026 | SUP-13 supplier catalogue: own menu tab, supplier IDs, manufacturer and courier types, details, paperwork, supplier page linked to New purchase |
 | 8 Dec 2026 | PRD-11/12 Products catalogue and price-change approval; PAY-01..04 payments linked to invoices (opening/closing for Peace), checks before paying (inform only); FX-01/02 rate-drop alert at 2% |
 | 9 Dec 2026 | SUP-14 Supplier checks as a tab inside Suppliers; DSH-10 quote of the day (fixed list in the app) |
+| 9 Dec 2026 | PAY-05 pay by box (box value = goods + courier; payments linked to each product's share in a box); PAY-06 payment methods list; PUR-08 goods and courier per product on Purchases |
 | 6 Dec 2026 | DSH-09 (changes DSH-04 AC3): the dashboard's 12 months are the Sales tab's complete months; SUP-01..04 Supplier checks for the Indian supplier's courier charges |
 | 5 Dec 2026 | LOS-05..07 (the brief's LOS-01..03, renumbered as those IDs were taken): Losses renamed Refunds & losses; reason, source, landed-cost value in £ and ₹, reimbursements, net; shortage outcomes create losses |
 | 1 Dec 2026 | FLG-05: one Issues tab instead of Flags and Cases; opens on To do; admins can assign any warning as a to-do |

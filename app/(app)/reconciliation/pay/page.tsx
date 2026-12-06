@@ -5,9 +5,9 @@ import { referenceData } from '@/lib/data';
 import { createClient } from '@/lib/supabase/server';
 import { dateLabel, money, monthLabel } from '@/lib/format';
 import { monthStart, UK_TZ } from '@/lib/tz';
-import { fxNote, invoiceWarnings, type LineCheck } from '@/lib/payments';
+import { fxNote, groupPortions, invoiceWarnings, type LineCheck, type Portion } from '@/lib/payments';
 import { purchaseVendors } from '@/lib/suppliers';
-import { PayForm, type PayInvoice } from './PayForm';
+import { PayForm, type PayBox } from './PayForm';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Pay supplier' };
@@ -15,10 +15,10 @@ export const metadata = { title: 'Pay supplier' };
 const KINDS = [
   { key: 'opening', label: 'Opening payment (shipments being sent)' },
   { key: 'closing', label: 'Closing payment (balance at month end)' },
-  { key: 'other', label: 'Pay invoices' },
+  { key: 'other', label: 'Pay boxes' },
 ] as const;
 
-/** PAY-01..04: pay a supplier from the UK against the invoices the India team entered, seeing first what changed. */
+/** PAY-01..05: pay a supplier from the UK by box (PAY-05), against what the India team entered, seeing first what changed. */
 export default async function PayPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const me = await getProfile();
   if (!isAdmin(me)) redirect('/');
@@ -37,36 +37,43 @@ export default async function PayPage({ searchParams }: { searchParams: Promise<
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: UK_TZ }).format(new Date());
   const supabase = await createClient();
 
-  let q = supabase.from('v_supplier_invoices').select('*').eq('vendor_id', vendor.id).eq('company_code', company).eq('currency', currency);
-  if (kind !== 'other') q = q.eq('period_month', month);
-  if (!older) q = q.eq('before_linking', false);
-  const [{ data: invs }, { data: rec }, { data: recent }] = await Promise.all([
-    q.order('invoice_date', { ascending: true, nullsFirst: true }).limit(300),
+  // PAY-05 AC1: each box (and each product not boxed yet) with its goods, courier and total, per product
+  let q = supabase.from('v_payable_portions').select('*').eq('vendor_id', vendor.id).eq('company_code', company).eq('currency', currency);
+  if (kind !== 'other') q = q.eq('period_month', month); else q = q.gt('left_to_pay', 0);
+  const [{ data: portions }, { data: rec }, { data: recent }, { data: fxToday }, { data: from }, { data: methods }] = await Promise.all([
+    q.order('line_id').limit(2000),
     supabase.from('v_reconciliation').select('opening_balance, purchases, payments, credit_notes, closing_balance')
       .eq('vendor_id', vendor.id).eq('company_code', company).eq('currency', currency).eq('period_month', month).maybeSingle(),
     supabase.from('v_payment_rates').select('*').eq('vendor_id', vendor.id).eq('company_code', company).order('paid_on', { ascending: false }).limit(8),
+    supabase.from('daily_fx_rates').select('inr_per_gbp').order('rate_date', { ascending: false }).limit(1).maybeSingle(),
+    supabase.from('settings').select('value').eq('key', 'invoice_payments_from').maybeSingle(),
+    // PAY-06: "Paid with" is chosen from this list
+    supabase.from('payment_methods').select('name').eq('active', true).order('sort_order').order('name'),
   ]);
-  const list = (invs ?? []).filter((i: any) => kind !== 'other' || Number(i.left_to_pay) > 0);
-  const keys = list.map((i: any) => i.invoice_key);
+  const linkFrom = String(from?.value ?? '2027-01-01');
+  const shown = ((portions ?? []) as Portion[]).filter((p) => older || String(p.invoice_date ?? p.period_month) >= linkFrom);
+  const items = groupPortions(shown).filter((i) => kind !== 'other' || i.left > 0);
+  const keys = [...new Set(shown.map((p: any) => p.invoice_key))];
   const { data: checks } = keys.length
     ? await supabase.from('v_invoice_line_checks').select('*').eq('vendor_id', vendor.id).eq('company_code', company).eq('currency', currency).in('invoice_key', keys)
     : { data: [] as any[] };
+  const rateToday = fxToday?.inr_per_gbp ? Number(fxToday.inr_per_gbp) : null;
 
-  const invoices: PayInvoice[] = list.map((i: any) => ({
-    key: i.invoice_key, label: i.invoice_no ?? `No invoice no. (${monthLabel(i.period_month)})`, date: i.invoice_date ? dateLabel(i.invoice_date) : null,
-    boxes: i.boxes, units: i.units, total: Number(i.total), paid: Number(i.paid), left: Number(i.left_to_pay), status: i.pay_status,
-    warnings: invoiceWarnings((checks ?? []).filter((c: any) => c.invoice_key === i.invoice_key) as LineCheck[], currency),
-    fx: fxNote({ currency, total: Number(i.total), gbp_at_entry: i.gbp_at_entry, rate_at_entry: i.rate_at_entry, rate_today: i.rate_today, gbp_today: i.gbp_today }),
+  const boxes: PayBox[] = items.map((i) => ({
+    key: i.key, item: i.item, label: i.label, date: i.sent ? dateLabel(i.sent) : null, invoices: i.invoices.join(', ') || null,
+    products: i.products, units: i.units, goods: i.goods, courier: i.courier, total: i.value, paid: i.paid, left: i.left, status: i.status,
+    warnings: invoiceWarnings((checks ?? []).filter((c: any) => i.lineIds.includes(c.line_id)) as LineCheck[], currency),
+    fx: fxNote({ currency, total: i.value, gbp_at_entry: i.gbpAtEntry, rate_at_entry: i.gbpAtEntry ? i.value / i.gbpAtEntry : null,
+      rate_today: rateToday, gbp_today: rateToday ? Math.round((i.value / rateToday) * 100) / 100 : null }),
   }));
   const qs = (patch: Record<string, string>) => `/reconciliation/pay?${new URLSearchParams({ vendor: String(vendor.id), company, kind, month, ...(older ? { older: '1' } : {}), ...patch })}`;
-  const rateToday = (invs ?? [])[0]?.rate_today;
 
   return (
     <div className="space-y-4">
       <Link href="/reconciliation" className="text-sm text-slate-500 hover:underline">← Reconciliation</Link>
       <header>
         <h1 className="text-2xl font-semibold">Pay supplier</h1>
-        <p className="text-sm text-slate-500">Pay from the UK against the invoices entered by the India team. Each invoice shows what went <span className="text-red-600">up (red)</span> or <span className="text-emerald-600">down (green)</span> since the last purchase, changes made after it was entered, courier checks and what the exchange rate does to its cost. It only informs you: nothing stops the payment.</p>
+        <p className="text-sm text-slate-500">Pay from the UK by box: tick one box or several (or products not boxed yet). Each box shows per product the goods, the courier and the total, and what went <span className="text-red-600">up (red)</span> or <span className="text-emerald-600">down (green)</span> since the last purchase, changes made after it was entered, courier checks and what the exchange rate does to its cost. It only informs you: nothing stops the payment.</p>
       </header>
 
       <form className="flex flex-wrap items-end gap-2">
@@ -81,10 +88,10 @@ export default async function PayPage({ searchParams }: { searchParams: Promise<
         <button className="btn">Show</button>
       </form>
       <p className="text-xs text-slate-500">
-        {kind === 'opening' && 'Opening: the invoices for the shipments being sent this month. Tick them and pay.'}
-        {kind === 'closing' && 'Closing: what is still owed for the month, from Reconciliation.'}
-        {kind === 'other' && 'Every invoice not yet fully paid.'}
-        {!older && ' Invoices from before payments were linked to invoices are hidden; tick "Older invoices too" to see them.'}
+        {kind === 'opening' && 'Opening: the boxes bought this month. Tick the ones you are paying for.'}
+        {kind === 'closing' && 'Closing: what is still owed for the month, from Reconciliation; it pays the month\'s boxes still open, oldest first.'}
+        {kind === 'other' && 'Every box (and product not boxed yet) not fully paid.'}
+        {!older && ' Purchases from before payments were linked are hidden; tick "Older invoices too" to see them.'}
         {rateToday && ` Today's rate: ₹${Number(rateToday).toFixed(2)} per £.`}
       </p>
 
@@ -96,7 +103,7 @@ export default async function PayPage({ searchParams }: { searchParams: Promise<
         </section>
       )}
 
-      <PayForm key={`${vendor.id}-${company}-${kind}-${month}-${older}`} invoices={invoices} kind={kind} closingBalance={rec ? Number(rec.closing_balance) : null}
+      <PayForm key={`${vendor.id}-${company}-${kind}-${month}-${older}`} boxes={boxes} methods={(methods ?? []).map((m: any) => m.name)} canAddMethod={isAdmin(me)} kind={kind} closingBalance={rec ? Number(rec.closing_balance) : null}
         vendorId={vendor.id} company={company} currency={currency} month={kind === 'other' ? monthStart(new Date()) : month} today={today}
         companies={companies.map((c) => ({ code: c.code, name: c.name }))} />
 
@@ -105,7 +112,7 @@ export default async function PayPage({ searchParams }: { searchParams: Promise<
         <section className="card overflow-x-auto">
           <h2 className="mb-2 font-medium">Recent payments to {vendor.name} ({company})</h2>
           <table className="table">
-            <thead><tr><th>Paid on</th><th className="num">Amount</th><th className="num">£</th><th className="num">Wise rate</th><th className="num">ECB that day</th><th className="num">Difference</th><th className="num">Linked to invoices</th></tr></thead>
+            <thead><tr><th>Paid on</th><th className="num">Amount</th><th className="num">£</th><th className="num">Wise rate</th><th className="num">ECB that day</th><th className="num">Difference</th><th className="num">Linked</th></tr></thead>
             <tbody>{recent.map((p: any) => (
               <tr key={p.id}>
                 <td>{dateLabel(p.paid_on)}</td><td className="num">{money(p.amount, p.currency)}</td><td className="num">{money(p.amount_gbp, 'GBP')}</td>
@@ -118,7 +125,7 @@ export default async function PayPage({ searchParams }: { searchParams: Promise<
           <p className="mt-1 text-xs text-slate-500">A Wise rate more than 1% below the ECB rate is shown in red: you got fewer rupees per pound.</p>
         </section>
       )}
-      <p className="text-xs"><Link href={qs({ kind: 'other' })} className="text-indigo-600 hover:underline dark:text-indigo-400">See every unpaid invoice</Link></p>
+      <p className="text-xs"><Link href={qs({ kind: 'other' })} className="text-indigo-600 hover:underline dark:text-indigo-400">See every unpaid box</Link></p>
     </div>
   );
 }

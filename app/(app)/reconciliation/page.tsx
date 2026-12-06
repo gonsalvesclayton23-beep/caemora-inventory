@@ -20,13 +20,19 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
   const period = periods.find((p) => p.month === month);
   const supabase = await createClient();
 
-  const [{ data: rows }, { data: total }, { data: payments }, { data: credits }] = await Promise.all([
+  const [{ data: rows }, { data: total }, { data: payments }, { data: credits }, { data: methods }] = await Promise.all([
     supabase.from('v_reconciliation').select('*').eq('vendor_id', vendor.id).eq('period_month', month).order('company_code'),
     supabase.from('v_vendor_balance').select('*').eq('vendor_id', vendor.id).eq('period_month', month),
     supabase.from('payments').select('id, company_code, kind, amount, currency, amount_gbp, fx_rate, paid_on, method, paid_from, paid_from_company, reference, confirmed, notes')
       .eq('vendor_id', vendor.id).eq('period_month', month).order('paid_on', { nullsFirst: false }).order('id'),
     supabase.from('credit_notes').select('id, company_code, amount, currency, reason, relates_to_month').eq('vendor_id', vendor.id).eq('period_month', month).order('id'),
+    // PAY-06: "Paid with" comes from this list
+    supabase.from('payment_methods').select('name').eq('active', true).order('sort_order').order('name'),
   ]);
+  // PAY-05 AC4: what each payment paid for (boxes, or products not yet boxed)
+  const payIds = (payments ?? []).map((p: any) => p.id);
+  const { data: paidFor } = payIds.length ? await supabase.from('v_payment_paid_for').select('payment_id, paid_for, linked').in('payment_id', payIds) : { data: [] as any[] };
+  const forOf = new Map((paidFor ?? []).map((x: any) => [x.payment_id, x]));
 
   const Row = ({ r, label, bold }: { r: any; label: string; bold?: boolean }) => (
     <tr className={bold ? 'font-semibold' : ''}>
@@ -81,7 +87,7 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
       <section className="card overflow-x-auto">
         <h2 className="mb-2 font-medium">Payments</h2>
         <table className="table">
-          <thead><tr><th>Date</th><th>For</th><th>From account</th><th>Kind</th><th className="num">Amount</th><th className="num">£</th><th className="num">Rate</th><th>Ref.</th><th></th></tr></thead>
+          <thead><tr><th>Date</th><th>For</th><th>From account</th><th>Kind</th><th className="num">Amount</th><th className="num">£</th><th className="num">Rate</th><th>Paid with · ref.</th><th>Paid for</th><th></th></tr></thead>
           <tbody>
             {(payments ?? []).map((p: any) => {
               const onBehalf = p.paid_from_company !== p.company_code;
@@ -94,7 +100,9 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
                   <td className="num">{money(p.amount, p.currency)}</td>
                   <td className="num">{money(p.amount_gbp, 'GBP')}</td>
                   <td className="num">{p.fx_rate ?? ''}</td>
-                  <td className="text-xs">{p.reference}{p.method && ` · ${p.method}`}</td>
+                  <td className="text-xs">{[p.method, p.reference].filter(Boolean).join(' · ')}</td>
+                  <td className="text-xs">{forOf.get(p.id)?.paid_for ?? <span className="text-slate-500">on account</span>}
+                    {forOf.has(p.id) && Number(forOf.get(p.id).linked) < Number(p.amount) - 0.005 && <div className="text-slate-500">{money(Number(p.amount) - Number(forOf.get(p.id).linked), p.currency)} on account</div>}</td>
                   <td>{!p.confirmed && isAdmin(me) && <form action={confirmPayment}><input type="hidden" name="id" value={p.id} /><button className="btn-ghost text-xs">Confirm paid</button></form>}</td>
                 </tr>
               );
@@ -116,7 +124,7 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
 
       {isAdmin(me) && month && (
         <div className="grid gap-4 lg:grid-cols-2">
-          <PaymentForm month={month} vendorId={vendor.id} currency={vendor.default_currency} companies={companies} />
+          <PaymentForm month={month} vendorId={vendor.id} currency={vendor.default_currency} companies={companies} methods={(methods ?? []).map((m: any) => m.name)} />
           <CreditNoteForm month={month} vendorId={vendor.id} currency={vendor.default_currency} companies={companies} periods={periods} />
         </div>
       )}

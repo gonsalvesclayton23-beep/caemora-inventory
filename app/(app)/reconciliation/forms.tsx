@@ -11,7 +11,7 @@ function useResetOnSuccess(state: any) {
   return ref;
 }
 
-export function PaymentForm({ month, vendorId, currency, companies }: { month: string; vendorId: number; currency: string; companies: C }) {
+export function PaymentForm({ month, vendorId, currency, companies, methods }: { month: string; vendorId: number; currency: string; companies: C; methods: string[] }) {
   const [state, action, pending] = useActionState(addPayment, null);
   const ref = useResetOnSuccess(state);
   return (
@@ -33,7 +33,9 @@ export function PaymentForm({ month, vendorId, currency, companies }: { month: s
         <label><span className="label">£ that left the account</span><input name="amount_gbp" inputMode="decimal" className="input" /></label>
         <label><span className="label">Date paid</span><input type="date" name="paid_on" className="input" required /></label>
         <label><span className="label">Kind</span><select name="kind" className="input"><option value="opening">Opening</option><option value="other">Mid-month</option><option value="closing">Closing</option></select></label>
-        <label><span className="label">Method</span><input name="method" defaultValue="Wise" className="input" /></label>
+        {/* PAY-06: chosen from the list of payment methods (add one on Pay supplier) */}
+        <label><span className="label">Paid with</span>
+          <select name="method" defaultValue={methods.includes('Wise') ? 'Wise' : methods[0]} className="input">{methods.map((m) => <option key={m}>{m}</option>)}</select></label>
         <label className="col-span-2"><span className="label">Reference (Wise transfer no.)</span><input name="reference" className="input" /></label>
       </div>
       <div className="flex items-center gap-3">

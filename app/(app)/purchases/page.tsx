@@ -73,6 +73,21 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
   }
   const groups = grouped ? groupByShipment((lines ?? []) as any[], items, shipments, otherMonths) : [];
 
+  // PAY-05 AC3: each box's payment status (goods + courier, all its suppliers), for those who see money
+  const boxPay = new Map<number, { paid: number; left: number; status: string }>();
+  if (grouped && shipments.length && canViewMoney(await getProfile())) {
+    const sids = shipments.map((x) => x.id);
+    for (let i = 0; i < sids.length; i += 300) {
+      const { data } = await supabase.from('v_box_payments').select('shipment_id, paid, left_to_pay').in('shipment_id', sids.slice(i, i + 300));
+      for (const b of data ?? []) {
+        const o = boxPay.get(b.shipment_id) ?? { paid: 0, left: 0, status: 'unpaid' };
+        o.paid += Number(b.paid); o.left += Number(b.left_to_pay);
+        o.status = o.left <= 0.005 ? 'paid' : o.paid > 0 ? 'part' : 'unpaid';
+        boxPay.set(b.shipment_id, o);
+      }
+    }
+  }
+
   // PAY-01 AC1: Paid / Part paid / Unpaid on each invoice, for those who see money (v_supplier_invoices shows them nothing otherwise)
   const me = await getProfile();
   const pay = new Map<string, string>();
@@ -133,6 +148,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
                 <span className="text-sm tabular-nums">
                   {g.products} product{g.products === 1 ? '' : 's'} · {g.units.toLocaleString('en-GB')} units · {Object.entries(g.totals).map(([c, t]) => money(t, c as 'INR')).join(' + ')}
                   {g.received && <span className={`ml-2 ${g.received.includes('short') ? 'text-amber-700 dark:text-amber-400' : 'text-slate-500'}`}>{g.received}</span>}
+                  {g.shipment && boxPay.has(g.shipment.id) && <BoxPayChip s={boxPay.get(g.shipment.id)!.status} />}
                 </span>
               </summary>
               <div className="border-t border-slate-100 px-4 pb-3 dark:border-slate-800">
@@ -146,13 +162,14 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
                     <li key={r.line.id}><Link href={`/purchases/${r.line.id}`} className="block rounded-lg border border-slate-200 p-3 dark:border-slate-800">
                       <div className="flex justify-between gap-2 text-sm"><span className="font-medium">{r.line.product_name}</span><span className="tabular-nums">{money(r.value, r.line.currency)}</span></div>
                       <div className="mt-1 text-xs text-slate-500">{r.line.company_code} · {r.units}{r.units < r.partOf ? ` of ${r.partOf}` : ''} × {money(r.line.unit_price, r.line.currency)} + {money(r.line.courier_per_unit, r.line.currency)} · {r.line.invoice_no ?? 'no invoice'} · {monthLabel(r.line.period_month)}</div>
+                      <div className="text-xs tabular-nums text-slate-500">Goods {money(r.units * Number(r.line.unit_price ?? 0), r.line.currency)} · Courier {money(r.units * Number(r.line.courier_per_unit ?? 0), r.line.currency)}</div>
                     </Link></li>
                   ))}
                 </ul>
                 <table className="table hidden md:table">
                   <thead><tr>
                     <th>Month</th><th>Co.</th><th>Product</th><th className="num">Qty</th><th className="num">Price</th><th className="num">Courier</th>
-                    <th className="num">Total</th><th>Invoice</th><th className="num">Rcvd</th>
+                    <th className="num">Goods</th><th className="num">Courier total</th><th className="num">Total</th><th>Invoice</th><th className="num">Rcvd</th>
                   </tr></thead>
                   <tbody>
                     {g.rows.map((r) => (
@@ -163,7 +180,10 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
                         <td className="num">{r.units}{r.units < r.partOf && <div className="text-xs text-slate-500">of {r.partOf}</div>}</td>
                         <td className="num">{money(r.line.unit_price, r.line.currency)}</td>
                         <td className="num">{money(r.line.courier_per_unit, r.line.currency)}</td>
-                        <td className="num">{money(r.value, r.line.currency)}</td>
+                        {/* PUR-08 AC1: what the goods cost and what the courier cost for this product in the box, then the total */}
+                        <td className="num">{money(r.units * Number(r.line.unit_price ?? 0), r.line.currency)}</td>
+                        <td className="num">{money(r.units * Number(r.line.courier_per_unit ?? 0), r.line.currency)}</td>
+                        <td className="num font-medium">{money(r.value, r.line.currency)}</td>
                         <td><InvoiceCell line={r.line} files={files} pay={pay.get(payKey(r.line))} /></td>
                         <td className={`num ${g.shipment && r.received < r.units ? 'text-amber-600' : ''}`}>{g.shipment ? r.received : '—'}</td>
                       </tr>
@@ -175,6 +195,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
                       <tr key={f.currency} className="font-medium">
                         <td colSpan={3}>{i === 0 ? `Total (${g.products} product${g.products === 1 ? '' : 's'})` : ''}</td>
                         <td className="num">{i === 0 ? g.units.toLocaleString('en-GB') : ''}</td>
+                        <td colSpan={2}></td>
                         <td className="num" title="Goods: price × units">{money(f.goods, f.currency as 'INR')}{i === 0 && <div className="text-xs font-normal text-slate-500">goods</div>}</td>
                         <td className="num" title="Courier paid: courier × units">{money(f.courier, f.currency as 'INR')}{i === 0 && <div className="text-xs font-normal text-slate-500">courier paid</div>}</td>
                         <td className="num">{money(f.total, f.currency as 'INR')}</td>
@@ -255,4 +276,10 @@ function InvoiceCell({ line, files, pay }: { line: any; files: Map<string, { id:
         {pay === 'paid' ? 'Paid' : pay === 'part' ? 'Part paid' : 'Unpaid'}</span>}
     </span>
   );
+}
+
+/** PAY-05 AC3: Paid / Part paid / Unpaid on a box. */
+function BoxPayChip({ s }: { s: string }) {
+  const c = s === 'paid' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' : s === 'part' ? 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
+  return <span className={`ml-2 rounded px-1.5 py-0.5 text-xs ${c}`}>{s === 'paid' ? 'Paid' : s === 'part' ? 'Part paid' : 'Unpaid'}</span>;
 }
