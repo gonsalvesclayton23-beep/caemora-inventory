@@ -17,7 +17,6 @@ export const NAV: { href: string; label: string; who: 'all' | 'money' | 'admin' 
   { href: '/issues', label: 'Issues', who: 'all' },              // FLG-05: Flags and Cases together
   { href: '/losses', label: 'Refunds & losses', who: 'all' },
   { href: '/reconciliation', label: 'Reconciliation', who: 'money' },
-  { href: '/landed-cost', label: 'Landed cost', who: 'money' },
   { href: '/audit', label: 'Audit log', who: 'admin' },
   { href: '/admin', label: 'Admin', who: 'admin' },
 ];

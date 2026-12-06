@@ -12,7 +12,7 @@ export default async function NewCount() {
   const me = await getProfile();
   if (me.role === 'viewer') redirect('/inventory');
   const supabase = await createClient();
-  const { data } = await supabase.from('v_inventory').select('*').order('name').limit(10000);
+  const { data } = await supabase.from('v_inventory').select('*').order('cae_code').limit(10000);
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: UK_TZ }).format(new Date());
   return (
     <div className="space-y-4">

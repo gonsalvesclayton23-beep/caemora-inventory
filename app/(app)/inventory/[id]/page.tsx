@@ -32,7 +32,7 @@ export default async function ProductStock({ params }: { params: Promise<{ id: s
   return (
     <div className="space-y-4">
       <Link href="/inventory" className="text-sm text-slate-500 hover:underline">← Inventory</Link>
-      <h1 className="text-2xl font-semibold">{row.name}</h1>
+      <h1 className="text-2xl font-semibold">{row.cae_code && <span className="mr-2 tabular-nums text-base font-normal text-slate-500">{row.cae_code}</span>}{row.name}</h1>
       <div className="card grid gap-3 text-sm sm:grid-cols-4">
         <div><div className="text-slate-500">Stock at 2 Copperfield Crescent</div><div className="text-lg font-semibold">{stockText(row)}</div></div>
         <div><div className="text-slate-500">Status</div><div className={`text-lg font-semibold ${st.tone === 'red' ? 'text-red-600 dark:text-red-400' : ''}`}>{st.label}</div></div>

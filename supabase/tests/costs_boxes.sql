@@ -52,3 +52,8 @@ select expect(exists (select 1 from audit_log where reason = 'PUR-10: all purcha
 set role authenticated; select test_as(tanvi());
 insert into shipments (period_month, company_code, channel, box_no, created_on) values ('2027-12-01', 'GOE', 'FBA', '1', '2027-12-02');
 select expect_error($$insert into shipments (period_month, company_code, channel, box_no, created_on) values ('2027-12-01', 'ARC', 'FBA', '1', '2027-12-02')$$, '%already exists%');
+
+-- INV-09: Inventory reads the CAE ID (and parent) of each product, on the stock list and the reorder list
+select expect((select cae_code = 'CAE-90001' and parent_name = 'Cello Pen' from v_inventory where name = 'Cello-Gripper 0.5mm - Black -X10'),
+              'INV-09 AC1: the inventory list carries each product''s CAE ID and parent');
+select expect(exists (select 1 from information_schema.columns where table_name = 'v_reorder_list' and column_name = 'cae_code'), 'INV-09 AC1: so does the reorder list');
