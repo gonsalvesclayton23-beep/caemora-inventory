@@ -114,8 +114,9 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | REC-06 | Opening and closing payments, linked to the month's invoices | Admin | Proposed |
 | REC-07 | Track money owed back to personal accounts (Clayton, Alroy) | Admin | Proposed |
 | REC-08 | Reconciliation filtered by company (or all): that company's balance, payments, credit notes and the boxes sent that month with their goods, courier, total and pay status | Admin, Viewer | Built |
-| REC-09 | Each payment on Reconciliation shows the balance due before it and after it | Admin, Viewer | Built |
-| REC-10 | Simpler Reconciliation: the balance due first; every company that owes anything (the total adds up); ₹ and £ apart; what was bought this month by box; money not linked to a box called out | Admin, Viewer | Built |
+| REC-09 | Each payment on Reconciliation shows the balance due before it and after it | Admin, Viewer | Replaced by REC-11 |
+| REC-10 | Simpler Reconciliation: the balance due first; every company that owes anything (the total adds up); ₹ and £ apart; what was bought this month by box; money not linked to a box called out | Admin, Viewer | Replaced by REC-11 |
+| REC-11 | Reconciliation from the month's boxes: left to pay per box and in total (₹ and £ in their own columns, the summary is the table's total); a payment added there is taken off the month's boxes oldest first; money not matched to a box shown and can be matched | Admin, Viewer | Built |
 | PAY-01 | Payments linked to supplier invoices: paid / part paid / unpaid per invoice (Pay supplier, Purchases) | Admin, Viewer | Built |
 | PAY-02 | Pay supplier: opening payment (shipments being sent) and closing payment (month-end balance) for Peace; per invoice for others; linked oldest first | Admin | Built |
 | PAY-03 | Before paying: price/courier up (red) or down (green) vs the last purchase, edits after entry, courier per kg, courier invoice, short/defective; informs only; kept with the payment | Admin | Built |
@@ -518,6 +519,16 @@ How it works today: the supplier spreads items across several companies, sends a
 
 This changes REC-08 AC2: the boxes listed are those holding this month's purchases (so they add up to "Bought this month"), not the boxes whose shipment is dated this month.
 
+### REC-11  Reconciliation from the month's boxes
+
+**As** the UK admin **I want** Reconciliation to show this month's boxes, what has been paid on each and what is left to pay **so that** the figure at the top and the boxes underneath are the same and I can see exactly what to pay.
+
+- **AC1** Given Caemora bought Box 1 (₹47,375) and Box 3 (₹17,300) and a £270.84 box from Peace in Dec 2026. Then "Left to pay (₹) ₹64,675 · Bought ₹64,675 − paid ₹0" and "Left to pay (£) £270.84" show at the top, and the boxes table lists each box with Rupees (₹) Total / Paid / Left to pay and Pounds (£) Total / Paid / Left to pay in separate columns, ending with totals equal to the figures at the top. There is no "owed at start of month".
+- **AC2** Given those boxes. When I add a ₹50,000 payment for Caemora on Reconciliation. Then it is taken off the oldest box first: Box 1 paid (₹0 left), Box 3 part paid with ₹14,675 left, and left to pay at the top becomes ₹14,675.
+- **AC3** Given ₹14,675 is left. When I add a ₹20,000 payment. Then Box 3 is paid, left to pay is ₹0, and the payment shows ₹5,325 "Not matched" with a note at the top. A payment added before this change (not matched to any box) shows its whole amount as Not matched with a "Match to boxes" button that takes it off the boxes still to pay, oldest first.
+
+This replaces REC-09 (due before / after each payment) and REC-10 (balance due with owed at start of month). Credit notes are listed but not taken off any box.
+
 ## Flags, access and import (FLG, ACC, IMP)
 
 ### FLG-01  Automatic flags on purchases, shipments and payments
@@ -708,6 +719,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 7 Dec 2026 | SUP-13 supplier catalogue: own menu tab, supplier IDs, manufacturer and courier types, details, paperwork, supplier page linked to New purchase |
 | 8 Dec 2026 | PRD-11/12 Products catalogue and price-change approval; PAY-01..04 payments linked to invoices (opening/closing for Peace), checks before paying (inform only); FX-01/02 rate-drop alert at 2% |
 | 9 Dec 2026 | SUP-14 Supplier checks as a tab inside Suppliers; DSH-10 quote of the day (fixed list in the app) |
+| 11 Dec 2026 | REC-11 Reconciliation from the month's boxes (replaces REC-09/REC-10): left to pay per box, ₹ and £ columns apart, payments taken off the month's boxes oldest first, Match to boxes |
 | 11 Dec 2026 | REC-10 simpler Reconciliation: balance due first, all companies owing listed so the total adds up, ₹ and £ apart, bought this month by box, on-account money called out |
 | 10 Dec 2026 | REC-08 Reconciliation filtered by company, with the boxes sent that month; REC-09 balance due before and after each payment |
 | 9 Dec 2026 | PAY-05 pay by box (box value = goods + courier; payments linked to each product's share in a box); PAY-06 payment methods list; PUR-08 goods and courier per product on Purchases |
