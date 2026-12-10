@@ -6,19 +6,26 @@ import { sortForRecount, type InventoryRow } from '../lib/inventory.ts';
 const read = (f: string) => readFileSync(f, 'utf8');
 const row = (o: Partial<InventoryRow>): InventoryRow => ({ name: 'X', stock: 1, counted: 1, counted_on: null, received_since: 0, reorder_level: null, reorder_qty: null, on_order_ref: null, ...o });
 
-// ---------------------------------------------------------------- INV-10: set the reorder level from the Inventory list
-test('INV-10 AC1: an admin sets the reorder level and quantity on each row of the Inventory list', () => {
+// ---------------------------------------------------------------- INV-10: set reorder levels on their own page
+// Changed 10 Dec: the editable boxes were on every row of the Inventory list, which Clayton found misleading.
+// The list now only shows stock; admins press Set reorder levels to open a separate page.
+test('INV-10 AC1: an admin presses Set reorder levels on Inventory and sets each product\'s level and order quantity on that page', () => {
   const page = read('app/(app)/inventory/page.tsx');
-  assert.match(page, /isAdmin\(me\) \? <ReorderCell product=\{r\.product_id\} level=\{r\.reorder_level\} qty=\{r\.reorder_qty\} \/>/);
-  const forms = read('app/(app)/inventory/forms.tsx');
-  assert.match(forms, /export function ReorderCell/);
+  assert.match(page, /isAdmin\(me\) && <Link href="\/inventory\/levels"[^>]*>Set reorder levels<\/Link>/);
+  const levels = read('app/(app)/inventory/levels/page.tsx');
+  assert.match(levels, /if \(!isAdmin\(me\)\) redirect\('\/inventory'\)/);
+  assert.match(levels, /<ReorderCell product=\{r\.product_id\} level=\{r\.reorder_level\} qty=\{r\.reorder_qty\} \/>/);
+  assert.match(levels, /Reorder level<\/strong>: when stock at home is at or below this number/);
+  assert.match(levels, /Order quantity<\/strong>: how many to buy/);
   // same save (and the same checks) as the product page's Reorder settings
-  assert.match(forms, /function ReorderCell[\s\S]*useActionState\(setReorder, null\)/);
+  assert.match(read('app/(app)/inventory/forms.tsx'), /function ReorderCell[\s\S]*useActionState\(setReorder, null\)/);
   assert.match(read('app/(app)/inventory/[id]/page.tsx'), /<ReorderForm product=\{id\}/);
 });
 
-test('INV-10 AC2: others still see the reorder level read-only', () => {
-  assert.match(read('app/(app)/inventory/page.tsx'), /: \(r\.reorder_level \?\? <span className="text-slate-400">—<\/span>\)/);
+test('INV-10 AC2: the Inventory list only shows the reorder level (no boxes), for everyone', () => {
+  const page = read('app/(app)/inventory/page.tsx');
+  assert.match(page, /<td className="num">\{r\.reorder_level \?\? <span className="text-slate-400">—<\/span>\}<\/td>/);
+  assert.doesNotMatch(page, /ReorderCell/);
 });
 
 // ---------------------------------------------------------------- INV-11: oldest count first
