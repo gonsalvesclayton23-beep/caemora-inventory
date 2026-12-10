@@ -1,8 +1,9 @@
 import Link from 'next/link';
-import { getProfile } from '@/lib/auth';
+import { getProfile, isAdmin } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { dateLabel } from '@/lib/format';
-import { filterInventory, reorderAction, statusOf, stockText, type InventoryRow } from '@/lib/inventory';
+import { filterInventory, reorderAction, sortForRecount, statusOf, stockText, type InventoryRow } from '@/lib/inventory';
+import { ReorderCell } from './forms';
 import { countStatus } from './data';
 
 export const dynamic = 'force-dynamic';
@@ -18,7 +19,8 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
   const supabase = await createClient();
   const [{ schedule }, { data, error }] = await Promise.all([countStatus(), supabase.from('v_inventory').select('*').order('cae_code').limit(10000)]);
   const all = (data ?? []) as (InventoryRow & { product_id: number; counted_by_name: string | null; in_last_count: boolean; on_order_date: string | null })[];
-  const rows = filterInventory(all, { q: sp.q, status: sp.status });
+  // INV-11: counted longest ago (or never) first, so it gets recounted
+  const rows = sortForRecount(filterInventory(all, { q: sp.q, status: sp.status }));
   const counts = { reorder: all.filter((r) => statusOf(r).key === 'reorder').length, not_counted: all.filter((r) => r.counted == null).length };
   const banner = schedule.state === 'overdue' ? 'border-red-300 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200'
     : schedule.state === 'due_today' ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200'
@@ -44,11 +46,11 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
         <button className="btn">Show</button>
       </form>
       {error && <p className="text-red-600">{error.message}</p>}
-      <p className="text-sm text-slate-500">{rows.length} product{rows.length === 1 ? '' : 's'}{counts.not_counted ? ` · ${counts.not_counted} not counted yet` : ''}</p>
+      <p className="text-sm text-slate-500">{rows.length} product{rows.length === 1 ? '' : 's'} · oldest count first{counts.not_counted ? ` · ${counts.not_counted} not counted yet` : ''}</p>
 
       <div className="card overflow-x-auto">
         <table className="table">
-          <thead><tr><th>CAE ID</th><th>Product</th><th className="num">Stock</th><th>Last count</th><th className="num">Reorder level</th><th>Status</th><th>Action</th></tr></thead>
+          <thead><tr><th>CAE ID</th><th>Product</th><th className="num">Stock</th><th>Last count</th><th className="num">{isAdmin(me) ? 'Reorder level · qty' : 'Reorder level'}</th><th>Status</th><th>Action</th></tr></thead>
           <tbody>
             {rows.map((r) => {
               const st = statusOf(r);
@@ -59,7 +61,8 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
                   <td><Link href={`/inventory/${r.product_id}`} className="font-medium hover:underline">{r.name}</Link>{r.parent_name && <div className="text-xs text-slate-500">{r.parent_name}</div>}</td>
                   <td className="num">{stockText(r)}</td>
                   <td className="whitespace-nowrap text-xs">{r.counted_on ? <>{dateLabel(r.counted_on)} · {r.counted_by_name ?? '—'}{!r.in_last_count && <div className="text-slate-500">Not in this count</div>}</> : '—'}</td>
-                  <td className="num">{r.reorder_level ?? <span className="text-slate-400">—</span>}</td>
+                  {/* INV-10: admins set the reorder level and quantity right here */}
+                  <td className="num">{isAdmin(me) ? <ReorderCell product={r.product_id} level={r.reorder_level} qty={r.reorder_qty} /> : (r.reorder_level ?? <span className="text-slate-400">—</span>)}</td>
                   <td><span className={`whitespace-nowrap rounded px-2 py-0.5 text-xs ${TONE[st.tone]}`}>{st.label}</span></td>
                   {/* INV-08: who to contact to reorder, or who ordered it */}
                   <td>{(() => { const a = reorderAction(r); return a.text ? <span className={`text-xs ${a.tone === 'red' ? 'font-medium text-red-600 dark:text-red-400' : a.tone === 'amber' ? 'text-amber-600' : 'text-slate-500'}`}>{a.text}</span> : null; })()}</td>
