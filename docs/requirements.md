@@ -145,7 +145,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | OPX-04 | Operating costs in £ and ₹; 12-month chart on Enter costs; £ / ₹ switch | Admin, Super admin | Built |
 | INV-08 | Product owner per product; Action column "Contact for reorder: <name>" | All (set: Admin) | Built |
 | INV-09 | Inventory, the count sheet, the reorder list and a product's page show the CAE ID beside the product (in CAE ID order); search by CAE ID or parent | All | Built |
-| INV-10 | Admins set the reorder level and quantity straight from each row of the Inventory list (as well as on the product's page) | Admin | Built |
+| INV-10 | Set reorder levels button on Inventory (admins) opens a page to set every product's reorder level and order quantity; the Inventory list itself only shows them | Admin | Built |
 | INV-11 | Inventory lists the product counted longest ago first (never counted at the very top), so it gets recounted | All | Built |
 | AUD-05 | Audit log shows names, not emails | Admin | Built |
 | FLG-05 | Flags and Cases in one Issues tab (To do / All warnings); assign any warning as a to-do | All (assign: Admin) | Built |
@@ -349,12 +349,12 @@ This replaces the "Agreed courier / unit … from month" column (the rate card).
 - **AC1** Inventory, the Count sheet, the Reorder list and a product's stock page show the CAE ID beside the product name (Inventory also shows the parent), listed in CAE ID order (the Inventory list itself is now oldest count first, INV-11; CAE ID order within the same date).
 - **AC2** Searching Inventory or the Count sheet finds a product by its CAE ID (e.g. CAE-00046) or parent, as well as its name.
 
-### INV-10  Reorder level set from the Inventory list  \[Built\]
+### INV-10  Set reorder levels page  \[Built\]
 
-**As** the UK admin **I want** to set a product's reorder level on the Inventory list **so that** I don't have to open each product.
+**As** the UK admin **I want** a Set reorder levels button that opens its own page **so that** the Inventory list just shows stock and isn't confusing.
 
-- **AC1** Given I am an admin on Inventory. When I type a reorder level (and quantity) in a product's row and press Save. Then it is saved with the same checks as the product page's Reorder settings (level a whole number 0 or more, quantity more than 0, blank for none) and the status updates.
-- **AC2** Anyone who is not an admin sees the reorder level read-only, as before.
+- **AC1** Given I am an admin on Inventory. When I press **Set reorder levels**. Then a page lists every product (searchable) with what Reorder level and Order quantity mean, and a level and quantity box with Save on each row; saving uses the same checks as the product page's Reorder settings (level a whole number 0 or more, quantity more than 0, blank for none). Non-admins don't see the button and are sent back to Inventory.
+- **AC2** The Inventory list shows the reorder level read-only for everyone (no boxes).
 
 ### INV-11  Oldest count first  \[Built\]
 
@@ -881,7 +881,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 7 Dec 2026 | SUP-13 supplier catalogue: own menu tab, supplier IDs, manufacturer and courier types, details, paperwork, supplier page linked to New purchase |
 | 8 Dec 2026 | PRD-11/12 Products catalogue and price-change approval; PAY-01..04 payments linked to invoices (opening/closing for Peace), checks before paying (inform only); FX-01/02 rate-drop alert at 2% |
 | 9 Dec 2026 | SUP-14 Supplier checks as a tab inside Suppliers; DSH-10 quote of the day (fixed list in the app) |
-| 12 Dec 2026 | INV-10 reorder level and quantity set from the Inventory list (admins); INV-11 Inventory lists the oldest count first so it gets recounted |
+| 12 Dec 2026 | INV-10 reorder levels set on their own page from a Set reorder levels button on Inventory (boxes on every row were misleading); INV-11 Inventory lists the oldest count first so it gets recounted |
 | 12 Dec 2026 | LC-06: the Landed cost tab, its page and export are removed (no longer needed); landed cost stays inside Product margins and Refunds & losses |
 | 12 Dec 2026 | PRD-18 parents already in the catalogue suggested as you type on a new product; INV-09 CAE ID beside each product in Inventory, the count sheet and the reorder list |
 | 12 Dec 2026 | The CAE ID (CID) is every product's identifier: data brought in (sheets, purchases, shipments) is matched on it, and every new product gets the next one. PRD-15..17 search as you type, cost and courier per unit required, other SKUs; MRG-24/25 profit £ and product picked as you type; SHP-10..12 one box name a month across companies, Closed, Shipments opens on All; PAY-08 paid green / left red; PUR-10 old purchases, boxes and payments deleted (backups kept); FLG-06 Issues mine first, Unassigned, three statuses |

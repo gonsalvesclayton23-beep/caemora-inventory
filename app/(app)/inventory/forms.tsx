@@ -20,16 +20,15 @@ export function ReorderForm({ product, level, qty }: { product: number; level: n
   );
 }
 
-/** INV-10: the reorder level and quantity, set straight from a row of the Inventory list (admin). */
+/** INV-10: one product's reorder level and order quantity, on the Set reorder levels page (admin). */
 export function ReorderCell({ product, level, qty }: { product: number; level: number | null; qty: number | null }) {
   const [s, action, pending] = useActionState(setReorder, null);
   return (
-    <form action={action} className="flex items-center justify-end gap-1">
+    <form action={action} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="product" value={product} />
-      <input name="level" defaultValue={level ?? ''} inputMode="numeric" className="input w-16 px-1 py-0.5 text-right text-sm" placeholder="level" aria-label="Reorder level" title="Reorder level (units)" />
-      <input name="qty" defaultValue={qty ?? ''} inputMode="numeric" className="input w-16 px-1 py-0.5 text-right text-sm" placeholder="qty" aria-label="Reorder quantity" title="Reorder quantity" />
-      <button className="btn-ghost px-2 py-0.5 text-xs" disabled={pending}>{pending ? '…' : 'Save'}</button>
-      {s?.error ? <span className="text-xs text-red-600" title={s.error}>!</span> : s?.ok ? <span className="text-xs text-emerald-600">✓</span> : null}
+      <input name="level" defaultValue={level ?? ''} inputMode="numeric" className="input text-right" style={{ width: '6rem' }} placeholder="none" aria-label="Reorder level" />
+      <input name="qty" defaultValue={qty ?? ''} inputMode="numeric" className="input text-right" style={{ width: '6rem' }} placeholder="none" aria-label="Order quantity" />
+      <button className={ghost} disabled={pending}>{pending ? 'Saving…' : 'Save'}</button><Msg s={s} />
     </form>
   );
 }

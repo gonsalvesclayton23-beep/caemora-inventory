@@ -3,7 +3,6 @@ import { getProfile, isAdmin } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { dateLabel } from '@/lib/format';
 import { filterInventory, reorderAction, sortForRecount, statusOf, stockText, type InventoryRow } from '@/lib/inventory';
-import { ReorderCell } from './forms';
 import { countStatus } from './data';
 
 export const dynamic = 'force-dynamic';
@@ -32,6 +31,8 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div><h1 className="text-2xl font-semibold">Inventory</h1><p className="text-sm text-slate-500">Stock held at home, 2 Copperfield Crescent. Amazon warehouse stock is in Seller Central.</p></div>
         <div className="flex flex-wrap gap-2">
+          {/* INV-10: reorder levels are set on their own page, so this list just shows stock */}
+          {isAdmin(me) && <Link href="/inventory/levels" className="btn-ghost border border-slate-300 dark:border-slate-700">Set reorder levels</Link>}
           <Link href="/inventory/reorder" className="btn-ghost border border-slate-300 dark:border-slate-700">Reorder list{counts.reorder ? ` (${counts.reorder})` : ''}</Link>
           {me.role !== 'viewer' && <Link href="/inventory/count" className="btn">New count</Link>}
         </div>
@@ -50,7 +51,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
 
       <div className="card overflow-x-auto">
         <table className="table">
-          <thead><tr><th>CAE ID</th><th>Product</th><th className="num">Stock</th><th>Last count</th><th className="num">{isAdmin(me) ? 'Reorder level · qty' : 'Reorder level'}</th><th>Status</th><th>Action</th></tr></thead>
+          <thead><tr><th>CAE ID</th><th>Product</th><th className="num">Stock</th><th>Last count</th><th className="num">Reorder level</th><th>Status</th><th>Action</th></tr></thead>
           <tbody>
             {rows.map((r) => {
               const st = statusOf(r);
@@ -61,8 +62,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
                   <td><Link href={`/inventory/${r.product_id}`} className="font-medium hover:underline">{r.name}</Link>{r.parent_name && <div className="text-xs text-slate-500">{r.parent_name}</div>}</td>
                   <td className="num">{stockText(r)}</td>
                   <td className="whitespace-nowrap text-xs">{r.counted_on ? <>{dateLabel(r.counted_on)} · {r.counted_by_name ?? '—'}{!r.in_last_count && <div className="text-slate-500">Not in this count</div>}</> : '—'}</td>
-                  {/* INV-10: admins set the reorder level and quantity right here */}
-                  <td className="num">{isAdmin(me) ? <ReorderCell product={r.product_id} level={r.reorder_level} qty={r.reorder_qty} /> : (r.reorder_level ?? <span className="text-slate-400">—</span>)}</td>
+                  <td className="num">{r.reorder_level ?? <span className="text-slate-400">—</span>}</td>
                   <td><span className={`whitespace-nowrap rounded px-2 py-0.5 text-xs ${TONE[st.tone]}`}>{st.label}</span></td>
                   {/* INV-08: who to contact to reorder, or who ordered it */}
                   <td>{(() => { const a = reorderAction(r); return a.text ? <span className={`text-xs ${a.tone === 'red' ? 'font-medium text-red-600 dark:text-red-400' : a.tone === 'amber' ? 'text-amber-600' : 'text-slate-500'}`}>{a.text}</span> : null; })()}</td>
