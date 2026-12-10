@@ -6,6 +6,7 @@ import { getProfile, canViewMoney, isAdmin, ROLE_LABEL } from '@/lib/auth';
 import { signOut } from '@/app/login/actions';
 import { APP_NAME, NAV } from '@/lib/nav';
 import { createClient } from '@/lib/supabase/server';
+import { NavLinks } from '@/components/NavLinks';
 
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -34,15 +35,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const { count: myCases } = await supabase.from('v_my_cases').select('id', { count: 'exact', head: true });
   const badge = (href: string) => href === '/issues' && myCases
     ? <span className="ml-2 rounded-full bg-red-600 px-1.5 py-0.5 text-xs font-medium text-white" aria-label={`${myCases} to-dos`}>{myCases}</span> : null;
+  const items = nav.map((n) => ({ href: n.href, label: n.label, badge: badge(n.href) }));
 
   return (
     <div className="min-h-dvh md:flex">
       <aside className="hidden w-56 shrink-0 border-r border-slate-200 bg-white p-4 md:block dark:border-slate-800 dark:bg-slate-900">
         <div className="mb-6 font-semibold leading-snug">{APP_NAME}</div>
         <nav className="space-y-1">
-          {nav.map((n) => (
-            <Link key={n.href} href={n.href} className="block rounded-lg px-3 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-800">{n.label}{badge(n.href)}</Link>
-          ))}
+          {/* UI-05: the page you are on is highlighted */}
+          <NavLinks variant="side" items={items} />
         </nav>
         <div className="mt-8 border-t border-slate-200 pt-4 text-xs text-slate-500 dark:border-slate-800">
           <div className="font-medium text-slate-700 dark:text-slate-300">{me.full_name}</div>
@@ -57,7 +58,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <details className="relative">
           <summary className="cursor-pointer list-none rounded-lg px-2 py-1 hover:bg-slate-100 dark:hover:bg-slate-800">{me.full_name.split(' ')[0]} ▾</summary>
           <div className="absolute right-0 z-20 mt-1 w-48 rounded-lg border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-800 dark:bg-slate-900">
-            {nav.slice(5).map((n) => <Link key={n.href} href={n.href} className="block rounded px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800">{n.label}{badge(n.href)}</Link>)}
+            <NavLinks variant="menu" items={items.slice(5)} />
             <Link href="/account" className="block rounded px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800">My account</Link>
             <form action={signOut}><button className="w-full rounded px-3 py-2 text-left hover:bg-slate-100 dark:hover:bg-slate-800">Sign out</button></form>
           </div>
@@ -68,9 +69,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
       {/* phone: bottom tab bar with the most-used screens */}
       <nav className="fixed inset-x-0 bottom-0 z-10 flex justify-around border-t border-slate-200 bg-white py-2 text-xs md:hidden dark:border-slate-800 dark:bg-slate-900">
-        {nav.slice(0, 5).map((n) => (
-          <Link key={n.href} href={n.href} className="px-2 py-1">{n.label}</Link>
-        ))}
+        <NavLinks variant="bottom" items={items.slice(0, 5)} />
       </nav>
     </div>
   );
