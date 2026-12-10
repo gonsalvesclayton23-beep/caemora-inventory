@@ -8,6 +8,7 @@ import ReceiveForm from './ReceiveForm';
 import { CourierInvoiceForm } from './CourierInvoiceForm';
 import { DeleteBox } from './DeleteBox';
 import { fmtCur } from '@/lib/supplier';
+import { boxBreakdown } from '@/lib/boxflow';
 
 export const dynamic = 'force-dynamic';
 
@@ -51,7 +52,7 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
   // SUP-01/SUP-04: what the courier charged on this box comes to per kg (shown to whoever enters the box); SUP-03: its courier bills
   const sent = s.created_on as string | null;
   const near = (d: string, n: number) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
-  const [{ data: courierRows }, { data: billLinks }, { data: nearby }, { data: pendingDel }, { data: courierList }, { data: boxPay }] = await Promise.all([
+  const [{ data: courierRows }, { data: billLinks }, { data: nearby }, { data: pendingDel }, { data: courierList }, { data: boxPay }, { data: costRows }] = await Promise.all([
     supabase.from('v_box_courier').select('currency, units, courier, weight_used, weight_assumed, courier_per_kg, vendor_id').eq('shipment_id', s.id),
     supabase.from('courier_invoice_boxes').select('invoice_id').eq('shipment_id', s.id),
     sent ? supabase.from('shipments').select('id, box_no, amazon_shipment_id, created_on').neq('id', s.id).gte('created_on', near(sent, -14)).lte('created_on', near(sent, 14)).order('created_on').limit(60)
@@ -63,6 +64,9 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
     // PAY-05 AC3: what has been paid for this box (goods + courier), per supplier
     canViewMoney(me) ? supabase.from('v_box_payments').select('vendor_id, company_code, currency, goods, courier, value, paid, left_to_pay, pay_status').eq('shipment_id', s.id)
                      : Promise.resolve({ data: [] as any[] }),
+    // SHP-13: the box's cost product by product (product cost and courier, per unit and in total)
+    canViewMoney(me) ? supabase.from('v_payable_portions').select('product_name, invoice_no, currency, units, unit_price, courier_per_unit, paid').eq('shipment_id', s.id).order('product_name')
+      : Promise.resolve({ data: [] as any[] })
   ]);
   const billIds = (billLinks ?? []).map((b: any) => b.invoice_id);
   const { data: bills } = billIds.length ? await supabase.from('v_courier_invoices').select('*').in('id', billIds).order('invoice_date') : { data: [] as any[] };
@@ -70,6 +74,7 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
   const { data: nearCovered } = nearIds.length ? await supabase.from('courier_invoice_boxes').select('shipment_id').in('shipment_id', nearIds) : { data: [] as any[] };
   const coveredSet = new Set((nearCovered ?? []).map((x: any) => x.shipment_id));
   const boxLabel = (b: any) => b.amazon_shipment_id ? `${b.amazon_shipment_id}${b.box_no ? ` box ${b.box_no}` : ''}` : b.box_no ? `Box ${b.box_no}` : `Box #${b.id}`;
+  const breakdown = boxBreakdown((costRows ?? []) as any[]);
   const mainCourier = (courierRows ?? []).slice().sort((a: any, b: any) => Number(b.courier) - Number(a.courier))[0] as any;
 
   return (
@@ -96,6 +101,35 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
           ))}</div>
         )}
       </header>
+      {/* SHP-13: what this box cost, product by product: product cost and courier, per unit and in total */}
+      {breakdown.length > 0 && (
+        <section className="card overflow-x-auto">
+          <h2 className="mb-2 font-medium">Cost breakdown</h2>
+          {breakdown.map((g) => (
+            <table key={g.currency} className="table mb-2">
+              <thead><tr><th>Product</th><th>Invoice</th><th className="num">Units</th><th className="num">Product cost / unit</th><th className="num">Product cost</th><th className="num">Courier / unit</th><th className="num">Courier</th><th className="num">Total</th><th className="num">Paid</th><th className="num">Left to pay</th></tr></thead>
+              <tbody>
+                {g.lines.map((l, i) => (
+                  <tr key={i}>
+                    <td>{l.product_name}</td><td className="text-xs">{l.invoice_no ?? '—'}</td><td className="num">{l.units}</td>
+                    <td className="num">{fmtCur(l.unit_price, g.currency, 2)}</td><td className="num">{fmtCur(l.goods, g.currency, 2)}</td>
+                    <td className="num">{fmtCur(l.courier_per_unit, g.currency, 2)}</td><td className="num">{fmtCur(l.courier, g.currency, 2)}</td>
+                    <td className="num font-medium">{fmtCur(l.value, g.currency, 2)}</td>
+                    <td className={`num ${payTone('paid', l.paid)}`}>{fmtCur(l.paid, g.currency, 2)}</td><td className={`num ${payTone('left', l.left)}`}>{fmtCur(l.left, g.currency, 2)}</td>
+                  </tr>
+                ))}
+                <tr className="border-t-2 font-semibold">
+                  <td colSpan={2}>Total</td><td className="num">{g.total.units}</td><td />
+                  <td className="num">{fmtCur(g.total.goods, g.currency, 2)}</td><td />
+                  <td className="num">{fmtCur(g.total.courier, g.currency, 2)}</td>
+                  <td className="num">{fmtCur(g.total.value, g.currency, 2)}</td>
+                  <td className={`num ${payTone('paid', g.total.paid)}`}>{fmtCur(g.total.paid, g.currency, 2)}</td><td className={`num ${payTone('left', g.total.left)}`}>{fmtCur(g.total.left, g.currency, 2)}</td>
+                </tr>
+              </tbody>
+            </table>
+          ))}
+        </section>
+      )}
       {pendingDel && (isStaff(me) ? (
         <DeleteBox shipmentId={s.id} label={boxLabel(s)} pending={pendingDel as any} me={{ id: me.id, superAdmin: isSuperAdmin(me), admin: isAdmin(me) }} />
       ) : <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">Deletion of this box has been asked for; waiting for the super admin.</p>)}

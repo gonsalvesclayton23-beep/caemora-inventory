@@ -20,3 +20,9 @@ export const NAV: { href: string; label: string; who: 'all' | 'money' | 'admin' 
   { href: '/audit', label: 'Audit log', who: 'admin' },
   { href: '/admin', label: 'Admin', who: 'admin' },
 ];
+
+/** UI-05: is this menu item the page you are on? Its own pages count too (/shipments/285 is Shipments); Dashboard only on /. */
+export function navActive(pathname: string, href: string): boolean {
+  if (href === '/') return pathname === '/';
+  return pathname === href || pathname.startsWith(`${href}/`);
+}

@@ -17,3 +17,26 @@ export function boxNameTaken(name: string, month: string, boxes: { period_month:
   const n = name.trim().toLowerCase();
   return !!n && boxes.some((b) => b.period_month === month && (b.box_no ?? '').trim().toLowerCase() === n);
 }
+
+export type BoxCostLine = { product_name: string; invoice_no: string | null; currency: string; units: number; unit_price: number; courier_per_unit: number; paid: number };
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * SHP-13: what a box cost, product by product: units × product cost per unit, units × courier per unit, the line total,
+ * what has been paid and what is left. One group per currency (₹ and £ never added together), each with its total.
+ * Same sums as payable_portions_core in the database, so it agrees with Total / Paid / Left to pay at the top of the box.
+ */
+export function boxBreakdown(rows: BoxCostLine[]) {
+  const groups = new Map<string, { currency: string; lines: (BoxCostLine & { goods: number; courier: number; value: number; left: number })[];
+    total: { units: number; goods: number; courier: number; value: number; paid: number; left: number } }>();
+  for (const x of rows) {
+    const units = Number(x.units), unit = Number(x.unit_price ?? 0), cpu = Number(x.courier_per_unit ?? 0), paid = Number(x.paid ?? 0);
+    const goods = r2(units * unit), courier = r2(units * cpu), value = r2(units * (unit + cpu)), left = r2(value - paid);
+    const g = groups.get(x.currency) ?? { currency: x.currency, lines: [], total: { units: 0, goods: 0, courier: 0, value: 0, paid: 0, left: 0 } };
+    g.lines.push({ ...x, units, unit_price: unit, courier_per_unit: cpu, paid, goods, courier, value, left });
+    const t = g.total;
+    t.units += units; t.goods = r2(t.goods + goods); t.courier = r2(t.courier + courier); t.value = r2(t.value + value); t.paid = r2(t.paid + paid); t.left = r2(t.left + left);
+    groups.set(x.currency, g);
+  }
+  return [...groups.values()];
+}

@@ -181,6 +181,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | SHP-10 | A box name can be used once a month, across all companies; New purchase suggests the month's next number | Data entry, Admin | Built |
 | SHP-11 | A box can be marked Closed (finished; still counts as received) | Data entry, Admin | Built |
 | SHP-12 | Shipments opens on All boxes; every status can be chosen | All | Built |
+| SHP-13 | A box shows its cost product by product: units, product cost and courier per unit and in total, line total, paid and left to pay, with totals | Admin, viewer | Built |
 | SUP-04 | A reason is required when courier or price is above the supplier's last line; box ₹/kg shown on the box | Admin, Data entry | Built |
 | LOS-05 | Refunds & losses: one register; reason (admin list), source linked to its record, value at landed cost (£ and ₹), "Value needed"; shortage case outcomes create losses | All (edit: Admin, Data entry) | Built |
 | LOS-06 | Reimbursements against a loss (£ or ₹, units); gross − reimbursed = net; units still open | All (edit: Admin, Data entry) | Built |
@@ -193,6 +194,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | UI-02 | Chart of units sent by each supplier | All | Proposed |
 | UI-03 | Clear, easy-to-understand layout | All | Agreed |
 | UI-04 | Daily FX rate on the dashboard | All | Proposed |
+| UI-05 | The menu item for the page you are on is highlighted | All | Built |
 | FX-01 | "Rate has dropped" warning when today's ₹/£ rate is over 2% below a product margin's rate (Dashboard, Issues) | Admin | Built |
 | FX-02 | Product margins lists the products affected: landed cost and lowest profit at their rate and at today's | All | Built |
 
@@ -688,6 +690,14 @@ This replaces PAY-02 (opening / closing payments).
 
 - **AC1** When I open Shipments. Then All is selected and every box is listed; I can choose In transit, Received short/defective, Received, Closed, Lost or Cancelled.
 
+### SHP-13  Box cost breakdown  \[Built\]
+
+**As** the UK admin **I want** a box to show what each product cost and what the courier cost **so that** I can check what I owe the supplier before paying.
+
+- **AC1** Given Box 1 holds 10 × Colgate Gentle Enamel Expert at ₹20 + ₹49.50 courier per unit and 10 × uni-ball pens at ₹0 + ₹49.50. When I open the box. Then **Cost breakdown** lists each product with units, product cost per unit, product cost (₹200 and ₹0), courier per unit, courier (₹495 each), total, paid and left to pay, and a Total row: product cost ₹200, courier ₹990, total ₹1,190, the same as at the top of the box.
+- **AC2** Products in ₹ and £ are shown in separate tables, each with its own total.
+- **AC3** Only those who can see money (admins and viewers) see it, like Total / Paid / Left to pay.
+
 ### PAY-08  Paid in green, left to pay in red  \[Built\]
 
 **As** the UK admin **I want** part payments to stand out **so that** I see at once what is paid and what is still owed.
@@ -806,6 +816,13 @@ A switch at the top shows either **Units bought** (units on purchase lines, by i
 - **AC4** Given any form field. Then it has a plain label with its currency and an example, e.g. "Courier per unit (₹), e.g. 130", and the menu is in the same place and order on every screen.
 - **AC5** Given an India team member who has not used the app before. When they are asked to enter invoice PE-131 with 3 products on a laptop. Then they finish it in under 5 minutes without help.
 
+### UI-05  The tab you are on is highlighted  \[Built\]
+
+**As** any user **I want** the menu to show which tab I am on **so that** I don't lose my place.
+
+- **AC1** The menu item for the page I am on, and for pages inside it (e.g. a box under Shipments, Set reorder levels under Inventory), is shown with a dark indigo background and bold white text. Dashboard is only highlighted on the dashboard itself.
+- **AC2** The same applies in the phone menu and bottom tab bar.
+
 ### UI-04  Daily FX rate on the dashboard  \[Proposed\]
 
 **As** the UK admin and the India team **I want** today's £ to ₹ exchange rate shown on the dashboard **so that** we can see how the rate is moving before we price stock or pay suppliers.
@@ -891,6 +908,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 7 Dec 2026 | SUP-13 supplier catalogue: own menu tab, supplier IDs, manufacturer and courier types, details, paperwork, supplier page linked to New purchase |
 | 8 Dec 2026 | PRD-11/12 Products catalogue and price-change approval; PAY-01..04 payments linked to invoices (opening/closing for Peace), checks before paying (inform only); FX-01/02 rate-drop alert at 2% |
 | 9 Dec 2026 | SUP-14 Supplier checks as a tab inside Suppliers; DSH-10 quote of the day (fixed list in the app) |
+| 12 Dec 2026 | SHP-13 box cost breakdown (product cost and courier per product, per unit and in total); UI-05 the current tab highlighted in the menu |
 | 12 Dec 2026 | INV-12 Inventory shows Reorder (urgent) first, then not counted, then oldest count |
 | 12 Dec 2026 | INV-10 reorder levels set on their own page from a Set reorder levels button on Inventory (boxes on every row were misleading); INV-11 Inventory lists the oldest count first so it gets recounted |
 | 12 Dec 2026 | LC-06: the Landed cost tab, its page and export are removed (no longer needed); landed cost stays inside Product margins and Refunds & losses |
