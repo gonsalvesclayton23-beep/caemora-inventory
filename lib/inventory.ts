@@ -48,6 +48,15 @@ export function filterInventory<T extends InventoryRow>(rows: T[], f: { q?: stri
   return rows.filter((r) => (!q || hit(r)) && (!f.status || statusOf(r).key === f.status));
 }
 
+/**
+ * INV-11: the product counted longest ago comes first, so it gets recounted: never counted first,
+ * then the oldest count date; the same date in CAE ID order. Returns a new list.
+ */
+export function sortForRecount<T extends InventoryRow>(rows: T[]): T[] {
+  const when = (r: T) => (r.counted == null || !r.counted_on ? '' : r.counted_on.slice(0, 10));
+  return [...rows].sort((a, b) => when(a).localeCompare(when(b)) || (a.cae_code ?? '').localeCompare(b.cae_code ?? '') || a.name.localeCompare(b.name));
+}
+
 export const COUNT_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
 
 const addDays = (iso: string, n: number) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
