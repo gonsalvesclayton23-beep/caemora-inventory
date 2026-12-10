@@ -49,12 +49,14 @@ export function filterInventory<T extends InventoryRow>(rows: T[], f: { q?: stri
 }
 
 /**
- * INV-11: the product counted longest ago comes first, so it gets recounted: never counted first,
- * then the oldest count date; the same date in CAE ID order. Returns a new list.
+ * INV-12 then INV-11: products at Reorder (urgent) first, then never counted, then the rest with the
+ * oldest count first so it gets recounted; within each, the oldest count first, the same date in CAE ID order.
+ * Returns a new list.
  */
 export function sortForRecount<T extends InventoryRow>(rows: T[]): T[] {
+  const group = (r: T) => { const k = statusOf(r).key; return k === 'reorder' ? 0 : k === 'not_counted' ? 1 : 2; };
   const when = (r: T) => (r.counted == null || !r.counted_on ? '' : r.counted_on.slice(0, 10));
-  return [...rows].sort((a, b) => when(a).localeCompare(when(b)) || (a.cae_code ?? '').localeCompare(b.cae_code ?? '') || a.name.localeCompare(b.name));
+  return [...rows].sort((a, b) => group(a) - group(b) || when(a).localeCompare(when(b)) || (a.cae_code ?? '').localeCompare(b.cae_code ?? '') || a.name.localeCompare(b.name));
 }
 
 export const COUNT_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;

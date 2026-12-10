@@ -147,6 +147,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | INV-09 | Inventory, the count sheet, the reorder list and a product's page show the CAE ID beside the product (in CAE ID order); search by CAE ID or parent | All | Built |
 | INV-10 | Set reorder levels button on Inventory (admins) opens a page to set every product's reorder level and order quantity; the Inventory list itself only shows them | Admin | Built |
 | INV-11 | Inventory lists the product counted longest ago first (never counted at the very top), so it gets recounted | All | Built |
+| INV-12 | Inventory lists products at Reorder (urgent) at the very top, then never counted, then the rest oldest count first | All | Built |
 | AUD-05 | Audit log shows names, not emails | Admin | Built |
 | FLG-05 | Flags and Cases in one Issues tab (To do / All warnings); assign any warning as a to-do | All (assign: Admin) | Built |
 | FLG-06 | Issues → To do opens on your own to-dos; Person is Mine / Unassigned / a person (no "Everyone"); Status is Open, In progress or Resolved (no "Open or in progress"), Open first | All | Built |
@@ -358,9 +359,18 @@ This replaces the "Agreed courier / unit … from month" column (the rate card).
 
 ### INV-11  Oldest count first  \[Built\]
 
+(Since INV-12, this order applies after the Reorder products at the top.)
+
 **As** the UK admin **I want** the product counted longest ago at the top of Inventory **so that** we know what needs recounting.
 
 - **AC1** Given products never counted, counted 1 Nov, 20 Nov (two) and 8 Dec. When I open Inventory. Then the never-counted ones come first, then 1 Nov, then the two 20 Nov ones in CAE ID order, and 8 Dec last.
+- **AC2** Searching or filtering by status keeps that order.
+
+### INV-12  Reorder first  \[Built\]
+
+**As** the UK admin **I want** the urgent reorders at the top of Inventory **so that** I see them before anything else.
+
+- **AC1** Given products at Reorder (counted 20 Nov and 8 Dec), one never counted, and others OK or On order. When I open Inventory. Then the Reorder ones come first (20 Nov before 8 Dec), then the never-counted one, then the rest oldest count first (On order and OK together).
 - **AC2** Searching or filtering by status keeps that order.
 
 ## Purchases (PUR)
@@ -881,6 +891,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 7 Dec 2026 | SUP-13 supplier catalogue: own menu tab, supplier IDs, manufacturer and courier types, details, paperwork, supplier page linked to New purchase |
 | 8 Dec 2026 | PRD-11/12 Products catalogue and price-change approval; PAY-01..04 payments linked to invoices (opening/closing for Peace), checks before paying (inform only); FX-01/02 rate-drop alert at 2% |
 | 9 Dec 2026 | SUP-14 Supplier checks as a tab inside Suppliers; DSH-10 quote of the day (fixed list in the app) |
+| 12 Dec 2026 | INV-12 Inventory shows Reorder (urgent) first, then not counted, then oldest count |
 | 12 Dec 2026 | INV-10 reorder levels set on their own page from a Set reorder levels button on Inventory (boxes on every row were misleading); INV-11 Inventory lists the oldest count first so it gets recounted |
 | 12 Dec 2026 | LC-06: the Landed cost tab, its page and export are removed (no longer needed); landed cost stays inside Product margins and Refunds & losses |
 | 12 Dec 2026 | PRD-18 parents already in the catalogue suggested as you type on a new product; INV-09 CAE ID beside each product in Inventory, the count sheet and the reorder list |
