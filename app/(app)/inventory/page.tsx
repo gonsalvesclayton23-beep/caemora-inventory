@@ -18,7 +18,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
   const supabase = await createClient();
   const [{ schedule }, { data, error }] = await Promise.all([countStatus(), supabase.from('v_inventory').select('*').order('cae_code').limit(10000)]);
   const all = (data ?? []) as (InventoryRow & { product_id: number; counted_by_name: string | null; in_last_count: boolean; on_order_date: string | null })[];
-  // INV-11: counted longest ago (or never) first, so it gets recounted
+  // INV-12: Reorder (urgent) first; then INV-11: never counted, then counted longest ago, so it gets recounted
   const rows = sortForRecount(filterInventory(all, { q: sp.q, status: sp.status }));
   const counts = { reorder: all.filter((r) => statusOf(r).key === 'reorder').length, not_counted: all.filter((r) => r.counted == null).length };
   const banner = schedule.state === 'overdue' ? 'border-red-300 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200'
@@ -47,7 +47,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
         <button className="btn">Show</button>
       </form>
       {error && <p className="text-red-600">{error.message}</p>}
-      <p className="text-sm text-slate-500">{rows.length} product{rows.length === 1 ? '' : 's'} · oldest count first{counts.not_counted ? ` · ${counts.not_counted} not counted yet` : ''}</p>
+      <p className="text-sm text-slate-500">{rows.length} product{rows.length === 1 ? '' : 's'} · Reorder first, then not counted, then oldest count{counts.not_counted ? ` · ${counts.not_counted} not counted yet` : ''}</p>
 
       <div className="card overflow-x-auto">
         <table className="table">

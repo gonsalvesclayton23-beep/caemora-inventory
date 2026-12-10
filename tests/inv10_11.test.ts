@@ -46,6 +46,24 @@ test('INV-11 AC2: the Inventory list uses that order', () => {
   assert.match(read('app/(app)/inventory/page.tsx'), /sortForRecount\(filterInventory\(all/);
 });
 
+// ---------------------------------------------------------------- INV-12: Reorder (urgent) first
+test('INV-12 AC1: products at Reorder come first, then never counted, then the rest oldest count first', () => {
+  const rows = [
+    row({ name: 'ok-old', cae_code: 'CAE-00001', counted_on: '2026-11-01', stock: 50, reorder_level: 10 }),
+    row({ name: 'never', cae_code: 'CAE-00002', counted: null }),
+    row({ name: 'reorder-new', cae_code: 'CAE-00003', counted_on: '2026-12-08', stock: 5, reorder_level: 10 }),
+    row({ name: 'ok-new', cae_code: 'CAE-00004', counted_on: '2026-12-08' }),
+    row({ name: 'reorder-old', cae_code: 'CAE-00005', counted_on: '2026-11-20', stock: 10, reorder_level: 10 }),
+    row({ name: 'on-order', cae_code: 'CAE-00006', counted_on: '2026-11-25', stock: 2, reorder_level: 10, on_order_ref: 'PO-1' }),
+  ];
+  assert.deepEqual(sortForRecount(rows).map((r) => r.name), ['reorder-old', 'reorder-new', 'never', 'ok-old', 'on-order', 'ok-new']);
+});
+
+test('INV-10 / INV-11 / INV-12: guide and requirements', () => {
+  const g = read('docs/how-it-works.md'), r = read('docs/requirements.md');
+  for (const id of ['INV-12']) { assert.match(r, new RegExp(`\\| ${id} \\|`), id); assert.match(r, new RegExp(`### ${id}`), id); assert.match(g, new RegExp(id), id); }
+});
+
 test('INV-10 / INV-11: guide and requirements', () => {
   const g = read('docs/how-it-works.md'), r = read('docs/requirements.md');
   for (const id of ['INV-10', 'INV-11']) { assert.match(r, new RegExp(`\\| ${id} \\|`), id); assert.match(r, new RegExp(`### ${id}`), id); assert.match(g, new RegExp(id), id); }
