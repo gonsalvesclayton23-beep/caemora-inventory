@@ -29,7 +29,14 @@ export function FxCard({ latest, label, updated, wise, wiseMonth, history }: {
             <div className="text-2xl font-semibold tabular-nums">{rateLine(latest)}</div>
           </div>
           <div className="text-right text-sm">
-            <div className="text-slate-500">{wiseMonth} Wise rate</div>
+            {/* DSH-13: the Wise logo beside the Wise rate */}
+            <div className="flex items-center justify-end gap-1.5 text-slate-500">
+              <span className="inline-flex items-center gap-1 rounded-md bg-[#9FE870] px-1.5 py-0.5">
+                <img src="/logos/wise.svg" alt="Wise" className="h-3.5 w-3.5" />
+                <span className="text-xs font-bold text-[#163300]">Wise</span>
+              </span>
+              <span>{wiseMonth} Wise rate</span>
+            </div>
             <div className="tabular-nums">{wise ? `₹${wise.toFixed(2)}` : 'No Wise payment yet this month'}</div>
           </div>
         </div>

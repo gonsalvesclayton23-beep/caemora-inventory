@@ -175,6 +175,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | DSH-10 | A business-mindset quote of the day on the dashboard, the same for everyone all day | All | Built |
 | DSH-11 | Dashboard ticker: logos for Goenche, ARC UK G, Amazon, eBay and OnBuy; Goasales, Gentech and Al Store added | All | Built |
 | DSH-12 | The UK and India clocks on the dashboard show the UK and India flags | All | Built |
+| DSH-13 | The Wise rate on the dashboard shows the Wise logo | All | Built |
 | SUP-01 | Box weight on every new box; courier per box and per kg; usual per kg; chart | Admin, Super admin (weight: Admin, Data entry) | Built |
 | SUP-02 | Courier per unit by product and month: ups/downs, up and stayed up, extra paid; price alongside | Admin, Super admin | Built |
 | SUP-03 | Courier invoice uploaded per box(es); bill vs charged; "No courier invoice" case from 1 Jan 2027 | Admin, Data entry (compare: Admin) | Built |
@@ -392,6 +393,12 @@ This replaces the "Agreed courier / unit … from month" column (the rate card).
 
 - **AC1** The UK clock shows the UK flag (Union Jack) and the India clock the India flag (saffron, white with the Ashoka Chakra, green), beside the name.
 - **AC2** The flags are drawn in the page, so they look the same on every computer (flag emoji show as "GB" and "IN" letters on Windows).
+
+### DSH-13  Wise logo on the Wise rate  \[Built\]
+
+**As** the UK admin **I want** the Wise logo beside the Wise rate **so that** I can tell at a glance which rate is ours from Wise.
+
+- **AC1** On the dashboard's exchange-rate card, this month's Wise rate has the Wise logo (Wise mark and name on Wise green) beside "<month> Wise rate".
 
 ### NFR-10  Dashboard in under a second  \[Built\]
 
@@ -951,6 +958,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 7 Dec 2026 | SUP-13 supplier catalogue: own menu tab, supplier IDs, manufacturer and courier types, details, paperwork, supplier page linked to New purchase |
 | 8 Dec 2026 | PRD-11/12 Products catalogue and price-change approval; PAY-01..04 payments linked to invoices (opening/closing for Peace), checks before paying (inform only); FX-01/02 rate-drop alert at 2% |
 | 9 Dec 2026 | SUP-14 Supplier checks as a tab inside Suppliers; DSH-10 quote of the day (fixed list in the app) |
+| 11 Dec 2026 | DSH-13 Wise logo beside the Wise rate on the dashboard |
 | 11 Dec 2026 | DSH-12 flags on the UK and India clocks; NFR-10 dashboard in under a second (one round of reading, top drawn at once) |
 | 11 Dec 2026 | DSH-11 new logos in the dashboard ticker (Goenche, ARC UK G, Amazon, eBay, OnBuy) and Goasales, Gentech, Al Store added |
 | 13 Dec 2026 | DSP-06 daily dispatch entered per company (the day's total is their sum); DSP-07 the dispatch chart for all companies or one |
