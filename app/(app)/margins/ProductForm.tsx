@@ -60,6 +60,7 @@ export function ProductForm({ initial, companies, settings, canEdit, costNote, m
   const fxTyped = v.fx_rate !== initial.fx_rate;
   // MRG-26: does any platform reach the ROI target? Only then is adding it to the catalogue offered
   const verdict = marginVerdict(cmp.rows, settings.roiTargetPct);
+  const anyPriced = cmp.rows.some((r) => r.state === 'priced');
 
   // MRG-11: product and courier cost are required; a product cost that looks like the other currency asks first
   const formRef = useRef<HTMLFormElement>(null);
@@ -93,6 +94,8 @@ export function ProductForm({ initial, companies, settings, canEdit, costNote, m
   useEffect(() => { if (submitAfter && v.product_id) { setSubmitAfter(false); formRef.current?.requestSubmit(); } }, [submitAfter, v.product_id]);
   async function startAdd() {
     setAddErr(null);
+    // MRG-27: the button is always there; below the target it asks first
+    if (!verdict.meets && !confirm(`No platform reaches your ${settings.roiTargetPct}% ROI target. Add it to the catalogue anyway?`)) return;
     const errs = validateCosts(v);
     setCostErrors(errs);
     if (Object.keys(errs).length) return;
@@ -318,18 +321,21 @@ export function ProductForm({ initial, companies, settings, canEdit, costNote, m
           <p className="text-sm">Add to the catalogue: it gets the ID {nextCode}. Cost and courier per unit come from the check; add its parent and SKUs if you have them.</p>
           <NewProductFields v={draft} set={setDraft} />
           <div className="flex gap-2">
-            <button type="button" className="btn" disabled={creating || pending} onClick={addAndSave}>{creating || pending ? 'Saving…' : 'Add to catalogue and save'}</button>
+            <button type="button" className="btn" disabled={creating || pending} onClick={addAndSave}>{creating || pending ? 'Saving…' : 'Create product and save margin line'}</button>
             <button type="button" className="btn-ghost" onClick={() => setAdding(false)}>Cancel</button>
           </div>
         </div>
       )}
 
-      {/* MRG-26 AC3/AC4: the verdict; adding to the catalogue is offered only once a platform reaches the target */}
+      {/* MRG-26 AC3/AC4 + MRG-27 AC3: the verdict, and Create product in catalogue (green once a platform reaches the target) */}
       {check && (
         <div className="sticky bottom-16 z-10 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-sm md:bottom-4 dark:border-slate-800 dark:bg-slate-900/95">
           <span className={`text-sm font-medium ${verdict.meets ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-300'}`}>{verdict.text}</span>
-          {verdict.meets && isAdminUser && !adding && <button type="button" className="btn ml-auto" onClick={startAdd}>Add to catalogue and save this margin line</button>}
-          {verdict.meets && !isAdminUser && <span className="text-sm text-slate-500">An admin can add it to the catalogue.</span>}
+          {!adding && (
+            <button type="button" className={`${verdict.meets ? 'btn-success' : 'btn-accent'} ml-auto`} disabled={!isAdminUser || !anyPriced} onClick={startAdd}
+              title={!isAdminUser ? 'Only an admin can create products' : !anyPriced ? 'Enter a selling price first' : 'Creates the product and saves this margin line'}>Create product in catalogue</button>
+          )}
+          {!isAdminUser && <span className="w-full text-right text-xs text-slate-500">Only an admin can create products in the catalogue.</span>}
           {addErr && <span className="text-sm text-red-600">{addErr}</span>}
           {s?.error && <span className="text-sm text-red-600">{s.error}</span>}
         </div>
