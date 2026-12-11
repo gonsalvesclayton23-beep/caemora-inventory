@@ -8,13 +8,9 @@ import { TICKER_COMPANIES } from '../lib/ticker.ts';
 const dashboard = readFileSync('app/(app)/page.tsx', 'utf8');
 const ticker = readFileSync('components/CompanyTicker.tsx', 'utf8');
 
-test('DSH-05 AC1: the ticker shows Caemora (logo), YouDent (logo), Goenche Ltd and ARC UK G Ltd (names), in that order', () => {
-  assert.deepEqual(TICKER_COMPANIES.map((c) => [c.code, c.name, c.logo ?? null]), [
-    ['CMR', 'Caemora Ltd', '/logos/caemora.png'],
-    ['YD', 'Youdent Ltd', '/logos/youdent.png'],
-    ['GOE', 'Goenche Ltd', null],
-    ['ARC', 'ARC UK G Ltd', null],
-  ]);
+// Changed by DSH-11 (11 Dec 2026): Goenche and ARC now have logos, and Goasales, Gentech and Al Store were added.
+test('DSH-05 AC1: the ticker starts with the companies (Caemora and YouDent logos first)', () => {
+  assert.deepEqual(TICKER_COMPANIES.slice(0, 2).map((c) => [c.code, c.logo]), [['CMR', '/logos/caemora.png'], ['YD', '/logos/youdent.png']]);
   for (const c of TICKER_COMPANIES) if (c.logo) assert.ok(existsSync(`public${c.logo}`), c.logo);
   assert.match(dashboard, /<CompanyTicker/);
 });
@@ -31,12 +27,33 @@ test('DSH-05 AC3: "My cases" is no longer on the dashboard; the Cases tab keeps 
   assert.match(readFileSync('app/(app)/layout.tsx', 'utf8'), /v_my_cases[\s\S]*badge\(n\.href\)/);
 });
 
-test('DSH-07 AC1: the ticker also shows the platforms: Amazon, eBay, Shopify, Etsy, OnBuy and TikTok (logo where there is one)', async () => {
+// Changed by DSH-11 (11 Dec 2026): Amazon, eBay and OnBuy now use the logos Clayton supplied.
+test('DSH-07 AC1: the ticker also shows the platforms: Amazon, eBay, Shopify, Etsy, OnBuy and TikTok', async () => {
   const { TICKER_PLATFORMS } = await import('../lib/ticker.ts');
-  assert.deepEqual(TICKER_PLATFORMS.map((p) => [p.name, p.logo ?? null]), [
-    ['Amazon', null], ['eBay', '/logos/platforms/ebay.svg'], ['Shopify', '/logos/platforms/shopify.svg'],
-    ['Etsy', '/logos/platforms/etsy.svg'], ['OnBuy', null], ['TikTok', '/logos/platforms/tiktok.svg'],
-  ]);
+  assert.deepEqual(TICKER_PLATFORMS.map((p) => p.name), ['Amazon', 'eBay', 'Shopify', 'Etsy', 'OnBuy', 'TikTok']);
   for (const p of TICKER_PLATFORMS) if (p.logo) assert.ok(existsSync(`public${p.logo}`), p.logo);
   assert.match(ticker, /TICKER_PLATFORMS/);
 });
+
+// ---------------------------------------------------------------- DSH-11: new logos, three more companies
+test('DSH-11 AC1: companies: Caemora and YouDent unchanged; Goenche and ARC UK G with their new logos; Goasales, Gentech and Al Store added with theirs', () => {
+  assert.deepEqual(TICKER_COMPANIES.map((c) => [c.code, c.logo ?? null]), [
+    ['CMR', '/logos/caemora.png'], ['YD', '/logos/youdent.png'], ['GOE', '/logos/goenche.png'], ['ARC', '/logos/arc.png'],
+    ['GOA', '/logos/goasales.png'], ['GEN', '/logos/gentech.png'], ['ALS', '/logos/alstore.png'],
+  ]);
+  for (const c of TICKER_COMPANIES) assert.ok(existsSync(`public${c.logo}`), c.name);
+});
+
+test('DSH-11 AC2: Amazon, eBay and OnBuy use the supplied logos (the old eBay icon is gone); Shopify, Etsy and TikTok unchanged', async () => {
+  const { TICKER_PLATFORMS } = await import('../lib/ticker.ts');
+  assert.deepEqual(TICKER_PLATFORMS.map((p) => [p.name, p.logo ?? null, !!p.withName]), [
+    ['Amazon', '/logos/platforms/amazon.png', false], ['eBay', '/logos/platforms/ebay.png', false],
+    ['Shopify', '/logos/platforms/shopify.svg', true], ['Etsy', '/logos/platforms/etsy.svg', true],
+    ['OnBuy', '/logos/platforms/onbuy.png', false], ['TikTok', '/logos/platforms/tiktok.svg', true],
+  ]);
+  for (const p of TICKER_PLATFORMS) assert.ok(existsSync(`public${p.logo}`), p.name);
+  assert.ok(!existsSync('public/logos/platforms/ebay.svg'));
+  const g = readFileSync('docs/how-it-works.md', 'utf8'), r = readFileSync('docs/requirements.md', 'utf8');
+  assert.match(r, /\| DSH-11 \|/); assert.match(r, /### DSH-11/); assert.match(g, /DSH-11/);
+});
+

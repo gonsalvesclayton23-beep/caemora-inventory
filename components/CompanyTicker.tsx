@@ -1,7 +1,7 @@
 import { TICKER_COMPANIES, TICKER_PLATFORMS } from '@/lib/ticker';
 
 /**
- * DSH-05: the four companies moving across the top of the dashboard, in a loop. Pauses while the pointer is over it,
+ * DSH-05: our companies moving across the top of the dashboard, in a loop. Pauses while the pointer is over it,
  * and stands still for anyone who has turned off motion on their device. Logos sit on a light pill so they read in dark mode too.
  */
 export function CompanyTicker() {
