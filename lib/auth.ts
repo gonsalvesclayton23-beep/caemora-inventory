@@ -9,16 +9,20 @@ export interface Profile { id: string; full_name: string; role: Role; active: bo
 /** The signed-in user's profile, or a redirect to /login. Cached per request. */
 export const getProfile = cache(async (): Promise<Profile> => {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect('/login');
-  const { data, error } = await supabase.from('profiles').select('id, full_name, role, active').eq('id', user.id).maybeSingle();
+  // NFR-10: getClaims checks the login locally when the project's signing keys allow it (no trip to Supabase Auth);
+  // otherwise it asks Supabase, as getUser did. The middleware has already refreshed the session.
+  const { data: auth } = await supabase.auth.getClaims();
+  const claims = auth?.claims as { sub?: string; email?: string } | undefined;
+  if (!claims?.sub) redirect('/login');
+  const id = claims.sub, email = claims.email ?? null;
+  const { data, error } = await supabase.from('profiles').select('id, full_name, role, active').eq('id', id).maybeSingle();
   return {
     error: error ? error.message : data ? null : 'No profile found for this login.',
-    id: user.id,
-    full_name: data?.full_name ?? user.email ?? 'User',
+    id,
+    full_name: data?.full_name ?? email ?? 'User',
     role: (data?.role ?? 'data_entry') as Role,
     active: data?.active ?? false,
-    email: user.email ?? null,
+    email,
   };
 });
 

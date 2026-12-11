@@ -10,7 +10,10 @@ import { NavLinks } from '@/components/NavLinks';
 
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const me = await getProfile();
+  // NFR-10: the profile and the to-do count for the menu badge are read at the same time
+  const [me, { count: myCases }] = await Promise.all([
+    getProfile(), (await createClient()).from('v_my_cases').select('id', { count: 'exact', head: true }),
+  ]);
 
   if (!me.active) {
     return (
@@ -31,8 +34,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const nav = me.role === 'dispatch' ? NAV.filter((n) => dispatchMayOpen(n.href))
     : NAV.filter((n) => n.who === 'all' || (n.who === 'dispatch' ? me.role !== 'viewer' : n.who === 'money' ? canViewMoney(me) : isAdmin(me)));
   // FLG-03 AC2: a badge with the number of my open cases
-  const supabase = await createClient();
-  const { count: myCases } = await supabase.from('v_my_cases').select('id', { count: 'exact', head: true });
   const badge = (href: string) => href === '/issues' && myCases
     ? <span className="ml-2 rounded-full bg-red-600 px-1.5 py-0.5 text-xs font-medium text-white" aria-label={`${myCases} to-dos`}>{myCases}</span> : null;
   const items = nav.map((n) => ({ href: n.href, label: n.label, badge: badge(n.href) }));
