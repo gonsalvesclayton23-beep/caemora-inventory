@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { DISPATCH_PERIODS, dispatchSeries, periodRange, periodTotals, validateCustomPeriod, type CustomPeriod, type DispatchPeriod, type DispatchRow } from '@/lib/dispatch';
+import { DISPATCH_COMPANIES, DISPATCH_COMPANY_NAMES, companyDispatchRows, dayBreakdown, type CompanyDispatchRow, DISPATCH_PERIODS, dispatchSeries, periodRange, periodTotals, validateCustomPeriod, type CustomPeriod, type DispatchPeriod, type DispatchRow } from '@/lib/dispatch';
 import { DispatchChart } from './DispatchChart';
 
 const n0 = (v: number) => v.toLocaleString('en-GB');
@@ -17,7 +17,10 @@ function Change({ v }: { v: number | null }) {
 
 /** DSP-04/DSP-05: the period switch (Custom with From and To), the totals compared with the period before, the chart,
  *  and on Daily dispatch the past dispatches for the same period (showEntries). */
-export function DispatchPanel({ rows, today, showEntries = false }: { rows: Entry[]; today: string; showEntries?: boolean }) {
+export function DispatchPanel({ rows: allRows, today, showEntries = false, byCompany }: { rows: Entry[]; today: string; showEntries?: boolean; byCompany?: CompanyDispatchRow[] }) {
+  // DSP-07: on Daily dispatch the chart can show one company; the dashboard (no byCompany) is always all companies together
+  const [company, setCompany] = useState('');
+  const rows: Entry[] = byCompany && company ? companyDispatchRows(byCompany, company) : allRows;
   const [period, setPeriod] = useState<DispatchPeriod>('30d');
   const [from, setFrom] = useState(addDays(today, -29));
   const [to, setTo] = useState(today);
@@ -34,6 +37,14 @@ export function DispatchPanel({ rows, today, showEntries = false }: { rows: Entr
     .sort((a, b) => b.day.localeCompare(a.day));
   return (
     <div className="space-y-3">
+      {byCompany && (
+        <label className="flex items-center gap-2 text-sm"><span className="text-slate-500">Show</span>
+          <select value={company} onChange={(e) => setCompany(e.target.value)} className="input w-48">
+            <option value="">All companies</option>
+            {DISPATCH_COMPANIES.map((c) => <option key={c} value={c}>{DISPATCH_COMPANY_NAMES[c]}</option>)}
+          </select>
+        </label>
+      )}
       <div role="tablist" aria-label="Period" className="flex flex-wrap gap-1">
         {DISPATCH_PERIODS.map((x) => (
           <button key={x.key} role="tab" aria-selected={period === x.key} onClick={() => choose(x.key)}
@@ -57,17 +68,17 @@ export function DispatchPanel({ rows, today, showEntries = false }: { rows: Entr
       <DispatchChart data={dispatchSeries(rows, today, p, custom)} bucket={range.bucket} />
       {showEntries && (
         <div className="overflow-x-auto border-t border-slate-200 pt-3 dark:border-slate-800">
-          <h3 className="mb-2 text-sm font-medium">Past dispatches · {entries.length} day{entries.length === 1 ? '' : 's'} entered in this period</h3>
+          <h3 className="mb-2 text-sm font-medium">Past dispatches{company ? ` · ${DISPATCH_COMPANY_NAMES[company]}` : ''} · {entries.length} day{entries.length === 1 ? '' : 's'} entered in this period</h3>
           <div className="max-h-96 overflow-y-auto">
             <table className="table">
-              <thead><tr><th>Day</th><th className="num">Orders</th><th className="num">Units</th><th>Note</th><th>Entered by</th><th>Corrected</th></tr></thead>
+              <thead><tr><th>Day</th><th className="num">Orders</th><th className="num">Units</th>{byCompany && !company && <th>By company</th>}<th>Note</th><th>Entered by</th><th>Corrected</th></tr></thead>
               <tbody>
                 {entries.map((r) => (
                   <tr key={r.day}><td className="whitespace-nowrap">{dayLabel(r.day.slice(0, 10))}</td><td className="num font-medium">{n0(Number(r.orders))}</td><td className="num">{r.units == null ? '—' : n0(Number(r.units))}</td>
-                    <td className="text-sm">{r.note ?? ''}</td><td className="text-xs">{r.entered_by_name ?? '—'}</td>
+                    {byCompany && !company && <td className="text-xs text-slate-500">{dayBreakdown(byCompany, r.day.slice(0, 10)) || 'one total (before per company)'}</td>}<td className="text-sm">{r.note ?? ''}</td><td className="text-xs">{r.entered_by_name ?? '—'}</td>
                     <td className="text-xs">{r.updated_by_name && r.updated_at ? `${r.updated_by_name}, ${new Date(r.updated_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/London' })}` : ''}</td></tr>
                 ))}
-                {!entries.length && <tr><td colSpan={6} className="py-6 text-center text-slate-500">Nothing entered in this period.</td></tr>}
+                {!entries.length && <tr><td colSpan={7} className="py-6 text-center text-slate-500">Nothing entered in this period.</td></tr>}
               </tbody>
             </table>
           </div>

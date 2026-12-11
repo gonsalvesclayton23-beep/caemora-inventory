@@ -133,3 +133,45 @@ export function missingDispatchDays(today: string, dispatchDays: number[], enter
   }
   return out;
 }
+
+// ---------------------------------------------------------------- DSP-06/DSP-07: per company
+/** DSP-06: the companies dispatch is entered for, in the usual order, with the short names used on screen. */
+export const DISPATCH_COMPANIES = ['CMR', 'ARC', 'YD', 'GOE', 'GOA', 'GEN', 'ALS'] as const;
+export const DISPATCH_COMPANY_NAMES: Record<string, string> = {
+  CMR: 'Caemora', ARC: 'ARC', YD: 'Youdent', GOE: 'Goenche', GOA: 'Goasales', GEN: 'Gentech', ALS: 'Al Store',
+};
+const coName = (c: string) => DISPATCH_COMPANY_NAMES[c] ?? c;
+
+export interface CompanyDispatchRow { day: string; company_code: string; orders: number; units: number }
+
+/**
+ * DSP-06 AC1/AC2: the figures typed for each company. Both blank = that company not entered (cleared if it was);
+ * otherwise both are needed, whole numbers, units never fewer than orders. At least one company must be entered.
+ */
+export function parseCompanyDispatch(entries: { company_code: string; orders: string; units: string }[]) {
+  const rows: { company_code: string; orders: number | null; units: number | null }[] = [];
+  const total = { orders: 0, units: 0 };
+  for (const x of entries) {
+    const o = (x.orders ?? '').trim(), u = (x.units ?? '').trim();
+    if (o === '' && u === '') { rows.push({ company_code: x.company_code, orders: null, units: null }); continue; }
+    const err = validateOrders(o) ?? validateUnits(u, o);
+    if (err) return { error: `${coName(x.company_code)}: ${err.charAt(0).toLowerCase()}${err.slice(1)}`, rows: [], total };
+    rows.push({ company_code: x.company_code, orders: Number(o), units: Number(u) });
+    total.orders += Number(o); total.units += Number(u);
+  }
+  if (!rows.some((r) => r.orders != null)) return { error: 'Enter orders and units for at least one company.', rows: [], total };
+  return { error: null as string | null, rows, total };
+}
+
+/** DSP-07: one company's days, in the shape the chart and totals use. */
+export function companyDispatchRows(rows: CompanyDispatchRow[], company: string): DispatchRow[] {
+  return rows.filter((r) => r.company_code === company).map((r) => ({ day: r.day, orders: Number(r.orders), units: Number(r.units), note: null }))
+    .sort((a, b) => a.day.localeCompare(b.day));
+}
+
+/** DSP-06 AC3: a day's orders by company, e.g. "Caemora 20 · ARC 10" (usual company order). */
+export function dayBreakdown(rows: CompanyDispatchRow[], day: string): string {
+  const order = (c: string) => { const i = (DISPATCH_COMPANIES as readonly string[]).indexOf(c); return i < 0 ? 99 : i; };
+  return rows.filter((r) => r.day.slice(0, 10) === day).sort((a, b) => order(a.company_code) - order(b.company_code))
+    .map((r) => `${coName(r.company_code)} ${Number(r.orders)}`).join(' · ');
+}
