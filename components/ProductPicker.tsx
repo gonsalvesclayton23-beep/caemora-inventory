@@ -10,9 +10,11 @@ export type PickedProduct = { id: number; name: string; cae_code: string | null 
  *  With allowCreate (New purchase, Product margins), a product that isn't there can be created, after a notice that it goes
  *  into the catalogue with its CAE ID, with its cost and courier per unit (PRD-16). `name` puts the chosen product's id in the form. `find` looks a product up by
  *  FNSKU/ASIN and pre-selects it when there is exactly one match (Amazon removals). */
-export function ProductPicker({ value, onChange, name, allowCreate, company, find, disabled, required }: {
+export function ProductPicker({ value, onChange, name, allowCreate, checkHref, company, find, disabled, required }: {
   value: PickedProduct | null; onChange: (p: PickedProduct | null) => void; name?: string;
-  allowCreate?: boolean; company?: string; find?: string; disabled?: boolean; required?: boolean;
+  allowCreate?: boolean; company?: string;
+  /** MRG-26: where to check the margin of a product that isn't in the catalogue (instead of creating it) */
+  checkHref?: (q: string) => string; find?: string; disabled?: boolean; required?: boolean;
 }) {
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<CatalogueHit[]>([]);
@@ -85,7 +87,10 @@ export function ProductPicker({ value, onChange, name, allowCreate, company, fin
           ))}
         </ul>
       )}
-      {q.trim() && !busy && !hits.length && <p className="text-xs text-slate-500">Not in the catalogue{allowCreate ? '' : '. An admin adds products on Products.'}</p>}
+      {q.trim() && !busy && !hits.length && <p className="text-xs text-slate-500">Not in the catalogue{allowCreate || checkHref ? '' : '. An admin adds products on Products.'}</p>}
+      {checkHref && q.trim().length >= 2 && !exact && !busy && (
+        <a href={checkHref(q.trim())} className="text-sm text-indigo-600 hover:underline dark:text-indigo-400">Check the margin for “{q.trim()}” first (nothing is saved)</a>
+      )}
       {allowCreate && !draft && q.trim().length >= 3 && !exact && (
         <button type="button" onClick={startCreate} className="text-sm text-indigo-600 hover:underline dark:text-indigo-400">+ Create “{q.trim()}” as a new catalogue product</button>
       )}

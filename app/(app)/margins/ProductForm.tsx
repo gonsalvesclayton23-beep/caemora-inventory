@@ -7,7 +7,10 @@ import type { Result } from '@/lib/data';
 import { checkMarginDuplicate, saveMarginProduct } from './actions';
 import { ProductPicker } from '@/components/ProductPicker';
 import type { PlatformValues, ProductValues } from './values';
-import { displayState, nudgePrice, receiptLines, roundTo99 } from '@/lib/calculator';
+import { displayState, marginVerdict, nudgePrice, receiptLines, roundTo99 } from '@/lib/calculator';
+import { blankProduct, NewProductFields, type NewProductValues } from '@/components/NewProductFields';
+import { createCatalogueProduct, nextCaeCode } from '@/app/(app)/products/actions';
+import { createNotice } from '@/lib/catalogue';
 
 const tone = { red: 'text-red-600 dark:text-red-400', green: 'text-emerald-600 dark:text-emerald-400', grey: 'text-slate-500' } as const;
 const f = (s: string) => (s.trim() === '' ? null : Number(s));
@@ -15,9 +18,12 @@ const ghost = 'btn-ghost border border-slate-300 dark:border-slate-700';
 
 type Company = { code: string; name: string; default_vat_pct: number };
 
-export function ProductForm({ initial, companies, settings, canEdit, costNote }: {
+export function ProductForm({ initial, companies, settings, canEdit, costNote, mode = 'line', isAdminUser = false }: {
   initial: ProductValues; companies: Company[]; settings: MarginSettings; canEdit: boolean; costNote?: string | null;
+  /** MRG-26: 'check' works the margin out without saving anything or needing a catalogue product */
+  mode?: 'line' | 'check'; isAdminUser?: boolean;
 }) {
+  const check = mode === 'check';
   const [v, setV] = useState(initial);
   const [saved, setSaved] = useState(initial);
   const [s, action, pending] = useActionState<Result | null, FormData>(saveMarginProduct, null);
@@ -25,7 +31,7 @@ export function ProductForm({ initial, companies, settings, canEdit, costNote }:
   useEffect(() => { if (s?.ok) setSaved(v); }, [s]); // eslint-disable-line react-hooks/exhaustive-deps
   // MRG-05 AC2: warn before leaving with changes not saved
   useEffect(() => {
-    if (!dirty || !canEdit) return;
+    if (!dirty || !canEdit || check) return;
     const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
@@ -52,6 +58,8 @@ export function ProductForm({ initial, companies, settings, canEdit, costNote }:
   const key = JSON.stringify([costs, entries]);
   const cmp = useMemo(() => compareProduct(costs, entries, settings), [key, settings]); // eslint-disable-line react-hooks/exhaustive-deps
   const fxTyped = v.fx_rate !== initial.fx_rate;
+  // MRG-26: does any platform reach the ROI target? Only then is adding it to the catalogue offered
+  const verdict = marginVerdict(cmp.rows, settings.roiTargetPct);
 
   // MRG-11: product and courier cost are required; a product cost that looks like the other currency asks first
   const formRef = useRef<HTMLFormElement>(null);
@@ -74,6 +82,37 @@ export function ProductForm({ initial, companies, settings, canEdit, costNote }:
     if (Object.keys(errs).length || needsAnswer || dup?.exact) ev.preventDefault();
   };
   const payload = JSON.stringify({ ...v, fx_source: fxTyped ? null : v.fx_source });
+
+  // MRG-26 AC4: add the checked product to the catalogue (cost, courier, parent, SKUs filled from the check), then save the line
+  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState<NewProductValues | null>(null);
+  const [nextCode, setNextCode] = useState('');
+  const [addErr, setAddErr] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [submitAfter, setSubmitAfter] = useState(false);
+  useEffect(() => { if (submitAfter && v.product_id) { setSubmitAfter(false); formRef.current?.requestSubmit(); } }, [submitAfter, v.product_id]);
+  async function startAdd() {
+    setAddErr(null);
+    const errs = validateCosts(v);
+    setCostErrors(errs);
+    if (Object.keys(errs).length) return;
+    if (dup?.exact) { setAddErr(`${dup.message}: open it instead.`); return; }
+    setNextCode(await nextCaeCode());
+    setDraft({ ...blankProduct(v.platforms.AMAZON?.company_code ?? '', v.name), productCost: v.product_cost, productCurrency: v.product_cost_currency,
+      courierCost: v.courier_cost, courierCurrency: v.courier_currency, asin: v.asin, fnsku: v.fnsku });
+    setAdding(true);
+  }
+  async function addAndSave() {
+    if (!draft || !confirm(createNotice(draft.name || v.name, nextCode))) return;
+    setCreating(true); setAddErr(null);
+    const r = await createCatalogueProduct(draft);
+    setCreating(false);
+    if (r.error || !r.product) { setAddErr(r.error ?? 'Could not create the product.'); return; }
+    const made = r.product;
+    setV((x) => ({ ...x, product_id: made.id, name: made.name, cae_code: made.cae_code }));
+    setAdding(false);
+    setSubmitAfter(true);   // the line is saved as soon as it carries the new product
+  }
 
   const num = (ch: Channel, k: keyof PlatformValues, label: string) => (
     <label><span className="label text-xs">{label}</span>
@@ -170,6 +209,8 @@ export function ProductForm({ initial, companies, settings, canEdit, costNote }:
 
       {/* entered once per product (MRG-09) */}
       <div className="card grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {/* MRG-26: a check needs no catalogue product */}
+        {check ? <p className="sm:col-span-2 lg:col-span-4 rounded-lg bg-indigo-50 p-2 text-sm text-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-200">Margin check: nothing is saved, and the product doesn&apos;t need to be in the catalogue. Enter the name, cost, courier and a price for each platform.</p> : <>
         {/* PRD-10: every margin line belongs to a catalogue product and shows its CAE ID */}
         <div className="sm:col-span-2 lg:col-span-4"><span className="label">Catalogue product</span>
           <ProductPicker allowCreate disabled={!canEdit}
@@ -180,7 +221,8 @@ export function ProductForm({ initial, companies, settings, canEdit, costNote }:
         <div><span className="label">Caemora product ID</span>
           <div className="py-2 font-semibold tabular-nums">{v.cae_code ?? <span className="font-normal text-slate-500">The catalogue product&apos;s ID</span>}</div>
         </div>
-        <div className="sm:col-span-2 lg:col-span-3"><label><span className="label">Name on this line</span><input value={v.name} onChange={setP('name')} className="input" disabled={!canEdit} /></label>
+        </>}
+        <div className="sm:col-span-2 lg:col-span-3"><label><span className="label">{check ? 'Product name' : 'Name on this line'}</span><input value={v.name} onChange={setP('name')} className="input" disabled={!canEdit} /></label>
           {dup?.message && (
             <div role="alert" className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 p-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
               <span>{dup.message}</span>
@@ -271,7 +313,29 @@ export function ProductForm({ initial, companies, settings, canEdit, costNote }:
         <p className="mt-2 text-xs text-slate-500">ROI target {settings.roiTargetPct}%. ROI = profit ÷ landed cost.</p>
       </div>
 
-      {canEdit && (
+      {check && adding && draft && (
+        <div className="card space-y-2 border-indigo-200 dark:border-indigo-900">
+          <p className="text-sm">Add to the catalogue: it gets the ID {nextCode}. Cost and courier per unit come from the check; add its parent and SKUs if you have them.</p>
+          <NewProductFields v={draft} set={setDraft} />
+          <div className="flex gap-2">
+            <button type="button" className="btn" disabled={creating || pending} onClick={addAndSave}>{creating || pending ? 'Saving…' : 'Add to catalogue and save'}</button>
+            <button type="button" className="btn-ghost" onClick={() => setAdding(false)}>Cancel</button>
+          </div>
+        </div>
+      )}
+
+      {/* MRG-26 AC3/AC4: the verdict; adding to the catalogue is offered only once a platform reaches the target */}
+      {check && (
+        <div className="sticky bottom-16 z-10 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-sm md:bottom-4 dark:border-slate-800 dark:bg-slate-900/95">
+          <span className={`text-sm font-medium ${verdict.meets ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-300'}`}>{verdict.text}</span>
+          {verdict.meets && isAdminUser && !adding && <button type="button" className="btn ml-auto" onClick={startAdd}>Add to catalogue and save this margin line</button>}
+          {verdict.meets && !isAdminUser && <span className="text-sm text-slate-500">An admin can add it to the catalogue.</span>}
+          {addErr && <span className="text-sm text-red-600">{addErr}</span>}
+          {s?.error && <span className="text-sm text-red-600">{s.error}</span>}
+        </div>
+      )}
+
+      {canEdit && !check && (
         <div className="sticky bottom-16 z-10 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-sm md:bottom-4 dark:border-slate-800 dark:bg-slate-900/95">
           <button className="btn" disabled={pending}>{pending ? 'Saving…' : v.id ? 'Save' : 'Create line'}</button>
           {dirty && <span className="text-sm font-medium text-amber-600 dark:text-amber-400">Not saved</span>}

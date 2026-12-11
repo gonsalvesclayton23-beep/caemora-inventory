@@ -71,6 +71,8 @@ export default async function MarginsPage({ searchParams }: { searchParams: Prom
         <div className="flex flex-wrap gap-2">
           <Link href="/margins/settings" className="btn-ghost border border-slate-300 dark:border-slate-700">Fees and ROI target</Link>
           <a href={`/margins/export?${exportQs}`} className="btn-ghost border border-slate-300 dark:border-slate-700">Export CSV</a>
+          {/* MRG-26: check a new product's margin without adding it anywhere */}
+          <Link href="/margins/check" className="btn-ghost border border-slate-300 dark:border-slate-700">Check a margin</Link>
           {isAdmin(me) && <Link href="/margins/new" className="btn">New line</Link>}
         </div>
       </div>
