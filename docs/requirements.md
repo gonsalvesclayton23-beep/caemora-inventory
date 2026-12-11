@@ -138,6 +138,8 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | SAL-03 | Sales period switch, comparisons (period before, same months last year), line chart, yearly totals | All | Built |
 | INV-07 | Save next to each count on the count sheet, plus Save all | Admin, Data entry | Built |
 | DSP-05 | Custom period (From/To) for daily dispatch; past dispatches follow the period | All | Built |
+| DSP-06 | Daily dispatch orders and units entered per company; the day's total is their sum; past dispatches split by company | All (enter: not viewers) | Built |
+| DSP-07 | Daily dispatch chart for all companies together or one company, with every period | All | Built |
 | FLG-04 | Related cases (same shipment or invoice) shown together and resolved in one go; no status buttons | Admin, Data entry | Built |
 | OPX-01 | Operating costs tab and colleagues list, admins and super admin only | Admin, Super admin | Built |
 | OPX-02 | Enter salaries per colleague and other costs per category (date paid, company, £ or ₹); copy last month | Admin, Super admin | Built |
@@ -374,6 +376,21 @@ This replaces the "Agreed courier / unit … from month" column (the rate card).
 
 - **AC1** Given products at Reorder (counted 20 Nov and 8 Dec), one never counted, and others OK or On order. When I open Inventory. Then the Reorder ones come first (20 Nov before 8 Dec), then the never-counted one, then the rest oldest count first (On order and OK together).
 - **AC2** Searching or filtering by status keeps that order.
+
+### DSP-06  Dispatch entered per company  \[Built\]
+
+**As** the UK admin **I want** each company's merchant fulfilled orders and units entered every day **so that** I can see which company is dispatching what.
+
+- **AC1** Given I open Daily dispatch. Then there is a line for each company (Caemora, ARC, Youdent, Goenche, Goasales, Gentech, Al Store) with orders and units, and an All companies total added up as I type. When I enter Caemora 20 orders / 30 units and ARC 10 / 12 and save. Then the day's total is 30 orders, 42 units (the dashboard chart uses this total). A company left blank is not entered.
+- **AC2** Each company entered needs both figures, whole numbers, units never fewer than orders; at least one company must be entered. Saving the day again corrects it (a company cleared to blank is removed and the total follows). Who entered and corrected it is kept, and every change is in the Audit log.
+- **AC3** Past dispatches show each day's orders by company (e.g. "Caemora 20 · ARC 10"). A day entered as one total before this change stays as it is ("one total (before per company)") until it is entered per company, which replaces it.
+
+### DSP-07  Dispatch chart by company  \[Built\]
+
+**As** the UK admin **I want** to choose a company for the dispatch chart **so that** I can see each company's trend.
+
+- **AC1** On Daily dispatch a **Show** list offers All companies (default) or one company. The chart, the orders/units/units-per-order figures with the comparison, and the past dispatches follow it, for every period (Last 30 days, Last month, Last 3, 6, 12 months, Custom).
+- **AC2** The dashboard chart stays all companies together.
 
 ## Purchases (PUR)
 
@@ -908,6 +925,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 7 Dec 2026 | SUP-13 supplier catalogue: own menu tab, supplier IDs, manufacturer and courier types, details, paperwork, supplier page linked to New purchase |
 | 8 Dec 2026 | PRD-11/12 Products catalogue and price-change approval; PAY-01..04 payments linked to invoices (opening/closing for Peace), checks before paying (inform only); FX-01/02 rate-drop alert at 2% |
 | 9 Dec 2026 | SUP-14 Supplier checks as a tab inside Suppliers; DSH-10 quote of the day (fixed list in the app) |
+| 13 Dec 2026 | DSP-06 daily dispatch entered per company (the day's total is their sum); DSP-07 the dispatch chart for all companies or one |
 | 12 Dec 2026 | SHP-13 box cost breakdown (product cost and courier per product, per unit and in total); UI-05 the current tab highlighted in the menu |
 | 12 Dec 2026 | INV-12 Inventory shows Reorder (urgent) first, then not counted, then oldest count |
 | 12 Dec 2026 | INV-10 reorder levels set on their own page from a Set reorder levels button on Inventory (boxes on every row were misleading); INV-11 Inventory lists the oldest count first so it gets recounted |

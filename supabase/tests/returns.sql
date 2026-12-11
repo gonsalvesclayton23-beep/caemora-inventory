@@ -124,7 +124,7 @@ select expect((select count(*) from v_returns_to_fba where return_id = ret('R-SP
 
 -- RET-04 AC2: 3 customer returns of one product in 30 days → "Frequent returns" warning
 insert into returns (kind, platform, company_code, product_text, qty, return_reason, carrier, tracking_no, tracking_date)
-values ('customer', 'EBAY', 'YD', 'Mercedes Benz Bonnet Raised Star Emblem', 1, 'Item defective', 'royal_mail', 'VXFREQ2', '2026-11-25'),
+values ('customer', 'EBAY', 'YD', 'Mercedes Benz Bonnet Raised Star Emblem', 1, 'Item defective', 'royal_mail', 'VXFREQ2', current_date - 2)  /* relative: the insert checks against the real date */,
        ('customer', 'AMAZON_FBM', 'YD', 'Mercedes Benz Bonnet Raised Star Emblem', 2, 'Item didn''t match description', 'evri', 'VXFREQ3', '2026-11-26');
 reset role;
 select expect((select count(*) from flags where rule = 'frequent_returns' and entity_type = 'products' and status = 'open'
@@ -141,7 +141,7 @@ select expect((select count(*) from cases where rule = 'platform_case' and entit
 -- RET-05 AC1: in transit for more than 14 days since its tracking date → "Chase return"; closed as not found → Not received (and a loss)
 select refresh_return_flags(null, '2026-12-08');
 select expect((select count(*) from cases where rule = 'chase_return' and entity_id = ret('VX628237048GB') and status = 'open') = 1, 'RET-05 AC1: "Chase return" (23 Nov + 14 < 8 Dec)');
-select expect(not exists (select 1 from cases where rule = 'chase_return' and entity_id = ret('VXFREQ2')), 'RET-05 AC1: 25 Nov is not yet over 14 days');
+select expect(not exists (select 1 from cases where rule = 'chase_return' and entity_id = ret('VXFREQ2')), 'RET-05 AC1: a recent tracking date is not yet over 14 days');
 -- RET-05 AC3: closed "Not recovered" → a loss for the missing units
 select resolve_cases(jsonb_build_array(jsonb_build_object('case', (select id from cases where rule = 'chase_return' and entity_id = ret('VX628237048GB')), 'outcome', 'not_recovered', 'note', 'Royal Mail: lost')));
 select expect((select status = 'not_received' from v_returns where id = ret('VX628237048GB')), 'RET-05 AC1: Not received');
