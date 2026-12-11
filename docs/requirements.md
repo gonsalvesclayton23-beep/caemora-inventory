@@ -173,6 +173,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | DSH-08 | Dashboard sales tiles: Line / Bars switch | All | Built |
 | DSH-09 | Dashboard sales total uses the Sales tab's 12 complete months, so they match | All | Built |
 | DSH-10 | A business-mindset quote of the day on the dashboard, the same for everyone all day | All | Built |
+| DSH-11 | Dashboard ticker: logos for Goenche, ARC UK G, Amazon, eBay and OnBuy; Goasales, Gentech and Al Store added | All | Built |
 | SUP-01 | Box weight on every new box; courier per box and per kg; usual per kg; chart | Admin, Super admin (weight: Admin, Data entry) | Built |
 | SUP-02 | Courier per unit by product and month: ups/downs, up and stayed up, extra paid; price alongside | Admin, Super admin | Built |
 | SUP-03 | Courier invoice uploaded per box(es); bill vs charged; "No courier invoice" case from 1 Jan 2027 | Admin, Data entry (compare: Admin) | Built |
@@ -376,6 +377,13 @@ This replaces the "Agreed courier / unit … from month" column (the rate card).
 
 - **AC1** Given products at Reorder (counted 20 Nov and 8 Dec), one never counted, and others OK or On order. When I open Inventory. Then the Reorder ones come first (20 Nov before 8 Dec), then the never-counted one, then the rest oldest count first (On order and OK together).
 - **AC2** Searching or filtering by status keeps that order.
+
+### DSH-11  New logos in the dashboard ticker  \[Built\]
+
+**As** the UK admin **I want** the ticker to use our own logo files and show every company **so that** the dashboard looks right.
+
+- **AC1** The companies run Caemora, YouDent (unchanged), Goenche and ARC UK G (now logos instead of names), then Goasales, Gentech and Al Store (new, with their logos).
+- **AC2** The platforms run Amazon, eBay and OnBuy with the supplied logos (replacing the Amazon and OnBuy names and the old eBay mark), and Shopify, Etsy and TikTok unchanged.
 
 ### DSP-06  Dispatch entered per company  \[Built\]
 
@@ -925,6 +933,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 7 Dec 2026 | SUP-13 supplier catalogue: own menu tab, supplier IDs, manufacturer and courier types, details, paperwork, supplier page linked to New purchase |
 | 8 Dec 2026 | PRD-11/12 Products catalogue and price-change approval; PAY-01..04 payments linked to invoices (opening/closing for Peace), checks before paying (inform only); FX-01/02 rate-drop alert at 2% |
 | 9 Dec 2026 | SUP-14 Supplier checks as a tab inside Suppliers; DSH-10 quote of the day (fixed list in the app) |
+| 11 Dec 2026 | DSH-11 new logos in the dashboard ticker (Goenche, ARC UK G, Amazon, eBay, OnBuy) and Goasales, Gentech, Al Store added |
 | 13 Dec 2026 | DSP-06 daily dispatch entered per company (the day's total is their sum); DSP-07 the dispatch chart for all companies or one |
 | 12 Dec 2026 | SHP-13 box cost breakdown (product cost and courier per product, per unit and in total); UI-05 the current tab highlighted in the menu |
 | 12 Dec 2026 | INV-12 Inventory shows Reorder (urgent) first, then not counted, then oldest count |
