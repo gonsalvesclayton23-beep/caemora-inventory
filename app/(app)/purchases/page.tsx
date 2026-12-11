@@ -6,7 +6,7 @@ import { invoiceFilesFor, invoiceKey, queryLines } from '@/lib/queries';
 import { PURCHASES_ALL_MONTHS_LIMIT, PURCHASES_ONE_MONTH_LIMIT } from '@/lib/limits';
 import { createClient } from '@/lib/supabase/server';
 import { money, monthLabel } from '@/lib/format';
-import { groupByShipment, type GroupItem, type GroupShipment } from '@/lib/purchase-groups';
+import { boxTone, groupByShipment, type GroupItem, type GroupShipment } from '@/lib/purchase-groups';
 import { DESTINATIONS } from '@/lib/cases';
 import { canViewMoney, getProfile } from '@/lib/auth';
 
@@ -135,9 +135,10 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
 
       {grouped && (
         <div className="space-y-3">
-          {groups.map((g) => (
-            <details key={g.shipment?.id ?? 'none'} open className="card p-0">
-              <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3">
+          {/* UI-07: each box is a shaded band with a coloured edge, alternating, so one box is easy to tell from the next */}
+          {groups.map((g, gi) => { const tone = boxTone(gi, !!g.shipment); return (
+            <details key={g.shipment?.id ?? 'none'} open className={`card overflow-hidden border-l-4 p-0 ${tone.edge}`}>
+              <summary className={`flex cursor-pointer flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3 ${tone.header}`}>
                 <span>
                   <span className="font-semibold">{g.title}</span>
                   {g.shipment && (
@@ -146,6 +147,8 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
                         g.shipment.status?.replace('_', ' '), g.shipment.tracking_no && g.shipment.amazon_shipment_id ? `tracking ${g.shipment.tracking_no}` : null].filter(Boolean).join(' · ')}
                     </span>
                   )}
+                  {/* PUR-11: who the box's products were bought from */}
+                  {g.suppliers.length > 0 && <span className="mt-0.5 block text-sm text-slate-600 dark:text-slate-300">Supplier{g.suppliers.length > 1 ? 's' : ''}: <b className="font-semibold text-slate-900 dark:text-slate-100">{g.suppliers.join(', ')}</b></span>}
                 </span>
                 <span className="text-sm tabular-nums">
                   {g.products} product{g.products === 1 ? '' : 's'} · {g.units.toLocaleString('en-GB')} units · {Object.entries(g.totals).map(([c, t]) => money(t, c as 'INR')).join(' + ')}
@@ -215,7 +218,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
                 </div>
               </div>
             </details>
-          ))}
+          ); })}
           {!groups.length && <p className="card text-sm text-slate-500">No purchases match these filters.</p>}
         </div>
       )}
