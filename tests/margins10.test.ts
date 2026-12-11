@@ -17,9 +17,10 @@ const fbm: MarginInput = { ...soap, channel: 'AMAZON_FBM', fbaFee: null, localSh
 const lines = (i: MarginInput, s: MarginSettings = S) => breakdown(i, s).map(breakdownText);
 
 // MRG-10 ------------------------------------------------------------------------------------------
-test('MRG-10 AC1/AC2: Product margins is second in the menu, for everyone; the rest keep their order', () => {
-  assert.deepEqual(NAV.map((n) => n.href), ['/', '/margins', '/sales', '/costs', '/purchases', '/shipments', '/inventory', '/returns', '/dispatch', '/products', '/suppliers', '/issues', '/losses', '/reconciliation', '/audit', '/admin']);   // + SUP-01; LC-06: Landed cost removed
-  assert.equal(NAV[1].who, 'all');
+// Changed by UI-06 (11 Dec 2026): Sales, Products catalogue and Shipments moved up, so Product margins is now fifth.
+test('MRG-10 AC1/AC2: Product margins is in the menu for everyone (fifth since UI-06)', () => {
+  assert.equal(NAV[4].href, '/margins');
+  assert.equal(NAV[4].who, 'all');
 });
 
 // MRG-11 ------------------------------------------------------------------------------------------

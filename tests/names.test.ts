@@ -24,10 +24,11 @@ test('Rename AC2: the Margins tab is called "Product margins" (menu, heading, ba
   assert.deepEqual(old, [], 'old tab name still shown');
 });
 
+// Order changed by UI-06 (11 Dec 2026); the names and addresses are what this checks.
 test('Rename AC3: addresses and every other tab are unchanged', () => {
-  assert.deepEqual(NAV.map((n) => `${n.href}=${n.label}`), [
+  assert.deepEqual(NAV.map((n) => `${n.href}=${n.label}`).sort(), [
     '/=Dashboard', '/margins=Product margins', '/sales=Sales', '/costs=Operating costs', '/purchases=Purchases', '/shipments=Shipments', '/inventory=Inventory', '/returns=Returns', '/dispatch=Daily dispatch', '/products=Products catalogue', '/suppliers=Suppliers', '/issues=Issues',
     '/losses=Refunds & losses', '/reconciliation=Reconciliation', '/audit=Audit log'   // LC-06: Landed cost tab removed
    , '/admin=Admin',
-  ]);
+  ].sort());
 });

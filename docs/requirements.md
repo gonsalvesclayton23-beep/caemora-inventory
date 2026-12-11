@@ -200,6 +200,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | UI-03 | Clear, easy-to-understand layout | All | Agreed |
 | UI-04 | Daily FX rate on the dashboard | All | Proposed |
 | UI-05 | The menu item for the page you are on is highlighted | All | Built |
+| UI-06 | Menu order: Dashboard, Sales, Products catalogue, Shipments, then the rest as before | All | Built |
 | FX-01 | "Rate has dropped" warning when today's ₹/£ rate is over 2% below a product margin's rate (Dashboard, Issues) | Admin | Built |
 | FX-02 | Product margins lists the products affected: landed cost and lowest profit at their rate and at today's | All | Built |
 
@@ -872,6 +873,13 @@ A switch at the top shows either **Units bought** (units on purchase lines, by i
 - **AC1** The menu item for the page I am on, and for pages inside it (e.g. a box under Shipments, Set reorder levels under Inventory), is shown with a dark indigo background and bold white text. Dashboard is only highlighted on the dashboard itself.
 - **AC2** The same applies in the phone menu and bottom tab bar.
 
+### UI-06  Menu order  \[Built\]
+
+**As** the UK admin **I want** the tabs I use most at the top of the menu **so that** I get to them quickly.
+
+- **AC1** The menu runs **Dashboard, Sales, Products catalogue, Shipments**, then Product margins, Operating costs, Purchases, Inventory, Returns, Daily dispatch, Suppliers, Issues, Refunds & losses, Reconciliation, Audit log, Admin (the rest in their previous order). On a phone the bottom bar shows the first five.
+- **AC2** Who sees each tab is unchanged. (Changes MRG-10: Product margins is no longer second; and SUP-13: Suppliers no longer sits right after Products catalogue.)
+
 ### UI-04  Daily FX rate on the dashboard  \[Proposed\]
 
 **As** the UK admin and the India team **I want** today's £ to ₹ exchange rate shown on the dashboard **so that** we can see how the rate is moving before we price stock or pay suppliers.
@@ -958,6 +966,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 7 Dec 2026 | SUP-13 supplier catalogue: own menu tab, supplier IDs, manufacturer and courier types, details, paperwork, supplier page linked to New purchase |
 | 8 Dec 2026 | PRD-11/12 Products catalogue and price-change approval; PAY-01..04 payments linked to invoices (opening/closing for Peace), checks before paying (inform only); FX-01/02 rate-drop alert at 2% |
 | 9 Dec 2026 | SUP-14 Supplier checks as a tab inside Suppliers; DSH-10 quote of the day (fixed list in the app) |
+| 11 Dec 2026 | UI-06 menu order: Dashboard, Sales, Products catalogue, Shipments, then the rest |
 | 11 Dec 2026 | DSH-13 Wise logo beside the Wise rate on the dashboard |
 | 11 Dec 2026 | DSH-12 flags on the UK and India clocks; NFR-10 dashboard in under a second (one round of reading, top drawn at once) |
 | 11 Dec 2026 | DSH-11 new logos in the dashboard ticker (Goenche, ARC UK G, Amazon, eBay, OnBuy) and Goasales, Gentech, Al Store added |
