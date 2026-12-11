@@ -43,3 +43,19 @@ export function receiptLines(costs: ProductCosts, e: PlatformEntry, s: MarginSet
     { label: 'ROI', text: pct(m.roi), kind: 'roi' },
   ];
 }
+
+/**
+ * MRG-26: the verdict of a margin check. A platform "reaches the target" when its ROI is at least the target; only then is
+ * adding the product to the catalogue offered.
+ */
+export function marginVerdict(rows: ComparisonRow[], targetPct: number): { meets: boolean; text: string } {
+  const priced = rows.filter((r) => r.state === 'priced' && r.result);
+  if (!priced.length) return { meets: false, text: 'Enter a selling price on at least one platform to see the margin.' };
+  const withRoi = priced.filter((r) => r.result!.roi != null && Number.isFinite(r.result!.roi));
+  const best = withRoi.slice().sort((a, b) => b.result!.roi! - a.result!.roi!)[0];
+  const bestText = best ? ` (best: ${best.label} ${pct(best.result!.roi)})` : '';
+  const hits = withRoi.filter((r) => r.result!.roi! >= targetPct).map((r) => r.label);
+  if (!hits.length) return { meets: false, text: `No platform reaches your ${targetPct}% ROI target${bestText}. Nothing has been saved; change the prices to try again, or leave this page.` };
+  const list = hits.length === 1 ? hits[0] : `${hits.slice(0, -1).join(', ')} and ${hits.at(-1)}`;
+  return { meets: true, text: `${list} ${hits.length === 1 ? 'reaches' : 'reach'} your ${targetPct}% ROI target${bestText}.` };
+}

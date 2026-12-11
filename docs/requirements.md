@@ -167,7 +167,8 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | PRD-17 | Other platforms' SKUs on a product (eBay, Etsy, Shopify, OnBuy, TikTok Shop, other), optional when it is created | Admin, Data entry | Built |
 | PRD-18 | Parent field on a new product lists the parents already in the catalogue as you type (e.g. "b" → Bread); choosing one fills it in | Admin, Data entry | Built |
 | MRG-24 | Product margins: each platform cell shows the profit per unit in £ as well as the price and ROI | Admin, Viewer | Built |
-| MRG-25 | New margin line: choose the product as you type (or create it, with its cost, courier and SKUs); the line opens filled from the product | Admin | Built |
+| MRG-25 | New margin line: choose the product as you type; the line opens filled from the product (a product not in the catalogue goes to Check a margin, MRG-26) | Admin | Built |
+| MRG-26 | Check a margin: work out a product's margin on every platform without saving it or adding it to the catalogue; only when a platform reaches the ROI target can an admin add it to the catalogue and save the line in one step | All (add: Admin) | Built |
 | RET-06 | Amazon removal orders: products, parcels, Return/Disposal/Liquidation, two checks, claim window | All (edit: Admin, Data entry) | Built |
 | RET-07 | Customer returns: refund type, date, return postage; returnless = loss; SAFE-T claim / eBay case | All (edit: Admin, Data entry) | Built |
 | DSH-08 | Dashboard sales tiles: Line / Bars switch | All | Built |
@@ -342,7 +343,16 @@ This replaces the "Agreed courier / unit … from month" column (the rate card).
 
 **As** the UK admin **I want** the new margin line to find the product as I type **so that** I don't retype products already in the catalogue.
 
-- **AC1** Given "Bread loaf" is in the catalogue. When I open New line and type "b". Then Bread loaf is listed; choosing it opens the line filled with its CAE ID, name, ASIN/FNSKU and its agreed cost and courier (else its latest purchase). A product that isn't there can be created there, with its cost, courier and optional ASIN, FNSKU and other SKUs (PRD-16, PRD-17).
+- **AC1** Given "Bread loaf" is in the catalogue. When I open New line and type "b". Then Bread loaf is listed; choosing it opens the line filled with its CAE ID, name, ASIN/FNSKU and its agreed cost and courier (else its latest purchase). A product that isn't there is no longer created here: it goes to Check a margin first (changed by MRG-26).
+
+### MRG-26  Check a margin before adding a product  \[Built\]
+
+**As** the UK admin **I want** to check a new product's margin without creating anything **so that** the catalogue only holds products worth selling.
+
+- **AC1** Product margins has a **Check a margin** button. On New line, typing a product that isn't in the catalogue offers "Check the margin for "XYZ" first (nothing is saved)" instead of creating it.
+- **AC2** Check a margin takes the product name, cost, courier, exchange rate and a price per platform, and shows every platform's profit, ROI and best return, worked out as on a margin line. Nothing is saved, no catalogue product is needed, and leaving the page gives no "not saved" warning.
+- **AC3** Given no platform reaches the ROI target (25%). Then it says "No platform reaches your 25% ROI target (best: Amazon FBA 12.35%). Nothing has been saved; …" and nothing is offered to save.
+- **AC4** Given a platform reaches the target. Then it says which (e.g. "Amazon FBA and eBay reach your 25% ROI target …") and an admin gets **Add to catalogue and save this margin line**: the new-product fields (cost and courier filled from the check, parent, ASIN/FNSKU, SKUs), the usual notice with the new CAE ID, then the product is created and the margin line saved with it in one step.
 
 ### PRD-18  Parents suggested as you type  \[Built\]
 
@@ -966,6 +976,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 7 Dec 2026 | SUP-13 supplier catalogue: own menu tab, supplier IDs, manufacturer and courier types, details, paperwork, supplier page linked to New purchase |
 | 8 Dec 2026 | PRD-11/12 Products catalogue and price-change approval; PAY-01..04 payments linked to invoices (opening/closing for Peace), checks before paying (inform only); FX-01/02 rate-drop alert at 2% |
 | 9 Dec 2026 | SUP-14 Supplier checks as a tab inside Suppliers; DSH-10 quote of the day (fixed list in the app) |
+| 11 Dec 2026 | MRG-26 Check a margin: a new product's margin is checked without saving; it is added to the catalogue (with its margin line) only once a platform reaches the ROI target |
 | 11 Dec 2026 | UI-06 menu order: Dashboard, Sales, Products catalogue, Shipments, then the rest |
 | 11 Dec 2026 | DSH-13 Wise logo beside the Wise rate on the dashboard |
 | 11 Dec 2026 | DSH-12 flags on the UK and India clocks; NFR-10 dashboard in under a second (one round of reading, top drawn at once) |

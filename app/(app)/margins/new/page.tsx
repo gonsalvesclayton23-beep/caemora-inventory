@@ -46,7 +46,7 @@ export default async function NewMarginProduct({ searchParams }: { searchParams:
     <div className="space-y-4">
       <Link href="/margins" className="text-sm text-slate-500 hover:underline">← Product margins</Link>
       <h1 className="text-2xl font-semibold">New product margin line</h1>
-      <p className="text-sm text-slate-500">Enter the product once, then a price for each platform it is sold on. Platforms with no price show “Not priced”.</p>
+      <p className="text-sm text-slate-500">Enter the product once, then a price for each platform it is sold on. Platforms with no price show “Not priced”. A product not in the catalogue yet? <Link href={`/margins/check?company=${companyCode}`} className="text-indigo-600 hover:underline dark:text-indigo-400">Check its margin first</Link>; you can add it to the catalogue from there if it pays.</p>
       <div className="card space-y-2">
         <form className="flex flex-wrap items-end gap-2">
           <label><span className="label">Usual company</span>

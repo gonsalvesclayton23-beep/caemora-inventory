@@ -85,13 +85,14 @@ test('MRG-24 AC1: each priced platform shows the price, the profit per unit in Â
   assert.match(p, /x\.result!\.profit < 0 \? 'text-red-600/);
 });
 
-test('MRG-25 AC1: New margin line: the product is chosen as you type (and can be created with cost, courier and SKUs); the line opens once chosen', () => {
+// Changed by MRG-26 (11 Dec 2026): a product not in the catalogue is no longer created here; it goes to Check a margin first.
+test('MRG-25 AC1: New margin line: the product is chosen as you type; the line opens once chosen', () => {
   const n = read('app/(app)/margins/new/page.tsx');
   assert.match(n, /<PickProduct company=\{companyCode\} \/>/);
   assert.doesNotMatch(n, /Find a product/);
   assert.match(n, /\{product && <ProductForm/);
   assert.match(n, /product\?\.agreed_unit_price \?\? last\?\.unit_price/);
-  assert.match(read('app/(app)/margins/new/PickProduct.tsx'), /<ProductPicker value=\{null\} allowCreate/);
+  assert.match(read('app/(app)/margins/new/PickProduct.tsx'), /<ProductPicker value=\{null\} company=\{company\} checkHref=/);
 });
 
 // ---------------------------------------------------------------- SHP-10 / SHP-11 / SHP-12
