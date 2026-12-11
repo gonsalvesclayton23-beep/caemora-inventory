@@ -95,3 +95,12 @@ export function groupByShipment<L extends GroupLine>(lines: L[], items: GroupIte
   if (loose.length) groups.push(summarise(null, 'Not in a shipment yet', loose));
   return groups;
 }
+
+/** UI-07: how a box stands out on Purchases: a shaded header band and a coloured left edge, alternating indigo / teal
+ *  so neighbouring boxes differ; products not in a box yet are amber. */
+export function boxTone(index: number, isBox: boolean): { header: string; edge: string } {
+  if (!isBox) return { header: 'bg-amber-50 dark:bg-amber-950/40', edge: 'border-l-amber-500' };
+  return index % 2 === 0
+    ? { header: 'bg-indigo-50 dark:bg-indigo-950/60', edge: 'border-l-indigo-500' }
+    : { header: 'bg-teal-50 dark:bg-teal-950/50', edge: 'border-l-teal-500' };
+}

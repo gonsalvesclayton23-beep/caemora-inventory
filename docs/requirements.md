@@ -205,6 +205,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | UI-04 | Daily FX rate on the dashboard | All | Proposed |
 | UI-05 | The menu item for the page you are on is highlighted | All | Built |
 | UI-06 | Menu order: Dashboard, Sales, Products catalogue, Shipments, then the rest as before | All | Built |
+| UI-07 | Each box on Purchases stands apart: a shaded header band and coloured left edge, alternating indigo and teal; Not in a shipment yet in amber | All | Built |
 | FX-01 | "Rate has dropped" warning when today's ₹/£ rate is over 2% below a product margin's rate (Dashboard, Issues) | Admin | Built |
 | FX-02 | Product margins lists the products affected: landed cost and lowest profit at their rate and at today's | All | Built |
 
@@ -906,6 +907,12 @@ A switch at the top shows either **Units bought** (units on purchase lines, by i
 - **AC1** The menu item for the page I am on, and for pages inside it (e.g. a box under Shipments, Set reorder levels under Inventory), is shown with a dark indigo background and bold white text. Dashboard is only highlighted on the dashboard itself.
 - **AC2** The same applies in the phone menu and bottom tab bar.
 
+### UI-07  Boxes on Purchases stand apart  \[Built\]
+
+**As** the UK admin **I want** each box on Purchases to look distinct **so that** I can see at a glance where one box (one purchase) ends and the next begins.
+
+- **AC1** When I open Purchases (By shipment). Then each box's header (title, company, supplier, totals) sits on a shaded band with a thick coloured left edge down the whole box; boxes alternate indigo and teal, so Box 3 and the box under it differ; "Not in a shipment yet" is amber. Shaded in light and dark mode.
+
 ### UI-06  Menu order  \[Built\]
 
 **As** the UK admin **I want** the tabs I use most at the top of the menu **so that** I get to them quickly.
@@ -999,6 +1006,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 7 Dec 2026 | SUP-13 supplier catalogue: own menu tab, supplier IDs, manufacturer and courier types, details, paperwork, supplier page linked to New purchase |
 | 8 Dec 2026 | PRD-11/12 Products catalogue and price-change approval; PAY-01..04 payments linked to invoices (opening/closing for Peace), checks before paying (inform only); FX-01/02 rate-drop alert at 2% |
 | 9 Dec 2026 | SUP-14 Supplier checks as a tab inside Suppliers; DSH-10 quote of the day (fixed list in the app) |
+| 11 Dec 2026 | UI-07 Boxes on Purchases: shaded header and coloured edge, alternating indigo/teal |
 | 11 Dec 2026 | PUR-11 / SHP-14 Supplier named on each box on Purchases, and a Supplier card with the details on the box |
 | 11 Dec 2026 | MRG-27 Check a margin as coloured buttons; Create product in catalogue always on the check (asks to confirm below the ROI target) |
 | 11 Dec 2026 | MRG-26 Check a margin: a new product's margin is checked without saving; it is added to the catalogue (with its margin line) only once a platform reaches the ROI target |
