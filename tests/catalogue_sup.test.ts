@@ -9,10 +9,10 @@ const read = (f: string) => readFileSync(f, 'utf8');
 const base: SupplierInput = { name: 'Sun Pharma Works', kind: 'manufacturer', country: 'IN', default_currency: 'INR', aliases: '', notes: '' };
 
 // ---------------------------------------------------------------- SUP-13 AC1: a Suppliers tab, a catalogue like Products
-test('SUP-13 AC1: Suppliers is in the menu for everyone, after Products (not for Dispatch logins)', () => {
+// UI-06 (11 Dec 2026): Products catalogue moved up to third; Suppliers stayed where it was, so it is no longer right after it.
+test('SUP-13 AC1: Suppliers is in the menu for everyone (not for Dispatch logins)', () => {
   const i = NAV.findIndex((n) => n.href === '/suppliers');
   assert.deepEqual(NAV[i], { href: '/suppliers', label: 'Suppliers', who: 'all' });
-  assert.equal(NAV[i - 1].href, '/products');
   assert.equal(dispatchMayOpen('/suppliers'), false);
 });
 
