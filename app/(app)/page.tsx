@@ -1,6 +1,8 @@
 import Link from 'next/link';
+import { Suspense } from 'react';
+import { after } from 'next/server';
 import { quoteOfDay } from '@/lib/quotes';
-import { canViewMoney, getProfile, isAdmin, isSuperAdmin } from '@/lib/auth';
+import { canViewMoney, getProfile, isAdmin, isSuperAdmin, type Profile } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { byCompanyOrder, referenceData } from '@/lib/data';
 import { money, monthLabel } from '@/lib/format';
@@ -20,41 +22,92 @@ import { SalesViewProvider, SalesViewSwitch } from '@/components/SalesView';
 
 export const dynamic = 'force-dynamic';
 
-export default async function Dashboard() {
-  const supabase = await createClient();
-  // DSH-01/02: the current month is the UK month; all monthly figures come from dashboard_monthly()
+/** NFR-10: the top of the dashboard (title, clocks, quote of the day, ticker) is drawn straight away; the figures stream in
+ *  underneath as soon as they are read (one round of reading, see DashboardData). */
+export default function Dashboard() {
+  // DSH-01/02: the current month is the UK month
   const month = monthStart(new Date());
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: UK_TZ }).format(new Date());
+  const q = quoteOfDay(today);
+  return (
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold">Dashboard</h1>
+          <p className="text-sm text-slate-500">{monthLabel(month)}<Suspense fallback={null}><PeriodStatus month={month} /></Suspense></p>
+        </div>
+        <Clocks />
+      </header>
+
+      {/* DSH-10: a business-mindset quote, the same for everyone all day (UK date) */}
+      <figure className="rounded-xl border-l-4 border-indigo-500 bg-indigo-50 px-4 py-3 dark:bg-indigo-950/40">
+        <div className="text-xs font-medium uppercase tracking-wide text-indigo-700 dark:text-indigo-300">Quote of the day</div>
+        <blockquote className="mt-1 text-lg font-medium text-slate-800 dark:text-slate-100">&ldquo;{q.text}&rdquo;</blockquote>
+        <figcaption className="mt-1 text-sm text-slate-600 dark:text-slate-400">— {q.by}</figcaption>
+      </figure>
+
+      <CompanyTicker />
+
+      <Suspense fallback={<DashboardSkeleton />}><DashboardData month={month} today={today} /></Suspense>
+    </div>
+  );
+}
+
+const bar = 'rounded-md bg-slate-200 dark:bg-slate-800';
+/** NFR-10: the outline shown while the figures are read. */
+function DashboardSkeleton() {
+  return (
+    <div role="status" aria-live="polite" aria-label="Loading figures" className="animate-pulse space-y-6">
+      <div className={`${bar} h-24`} />
+      <div className={`${bar} h-72`} />
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className={`${bar} h-20`} />)}</div>
+      <span className="sr-only">Loading…</span>
+    </div>
+  );
+}
+
+type Db = Awaited<ReturnType<typeof createClient>>;
+/** What each company owes Peace (its latest month with activity); only for those who can see money. */
+async function owedToPeace(supabase: Db, me: Profile): Promise<{ data: any[] | null }> {
+  if (!canViewMoney(me)) return { data: [] };
+  return supabase.from('v_reconciliation').select('company_code, closing_balance, period_month')
+    .eq('vendor_name', 'Peace Enterprises').eq('currency', 'INR').not('company_code', 'is', null)
+    .order('period_month', { ascending: false }).limit(2000);
+}
+/** FX-01: the ₹/£ rate has dropped below what product margins were worked out on (admins). */
+async function fxDropFlag(supabase: Db, me: Profile): Promise<{ data: { message: string } | null }> {
+  if (!isAdmin(me)) return { data: null };
+  return supabase.from('flags').select('message').eq('rule', 'fx_rate_drop').eq('status', 'open').maybeSingle();
+}
+
+/** NFR-10: every figure on the dashboard, read in one round. */
+async function DashboardData({ month, today }: { month: string; today: string }) {
+  const supabase = await createClient();
   // DSH-09: the same 12 complete months as the Sales tab's "Last 12 months", so the two totals always agree
   const months12 = dashboardSalesMonths(today);
+  // INV-04, DSP-03, not-in-shipment: the daily checks (run by the first page opened each day) no longer hold the page up;
+  // they finish after it is sent, so on that first open the warning counts can be a moment behind
+  after(Promise.resolve(supabase.rpc('refresh_daily_checks_if_due', {})).then(() => undefined));
 
-  // NFR-07: two rounds of reading at most. First who is signed in, the reference lists and the daily checks
-  // (INV-04, DSP-03, not-in-shipment; run by the first page opened each day, so later opens don't wait on them)
-  const [me, { companies }] = await Promise.all([
-    getProfile(), referenceData(), supabase.rpc('refresh_daily_checks_if_due', {}),
-  ]);
-  const companyOrder = byCompanyOrder(companies);
-
-  // ...then everything on the dashboard at the same time
+  // who is signed in is already known from the menu (read once per page); the reads that depend on the role start as soon
+  // as it is, alongside everything else
+  const meP = getProfile();
   const [
-    { data: flags }, { count: inTransit }, { data: latest }, { data: monthly },
+    me, { companies },
+    { data: flags }, { count: inTransit }, { data: monthly },
     { data: dailyRows }, { data: wiseRow }, { data: monthLines }, { data: owedRows },
     { data: originRows }, { data: dispatchRows }, { data: salesRows }, { data: fxDrop },
   ] = await Promise.all([
+    meP, referenceData(),
     supabase.from('flags').select('rule, severity').eq('status', 'open').limit(10000),
     supabase.from('shipments').select('id', { count: 'exact', head: true }).eq('status', 'in_transit'),
-    supabase.from('periods').select('month, status').eq('month', month).maybeSingle(),
     supabase.rpc('dashboard_monthly', { p_months: 12, p_end: month }),
     // UI-04: today's ECB rate (or the last published), this month's Wise rate (decision: current month only), 30 days of history
     supabase.from('daily_fx_rates').select('rate_date, inr_per_gbp, fetched_at').order('rate_date', { ascending: false }).limit(40),
     supabase.from('fx_rates').select('inr_per_gbp').eq('month', month).maybeSingle(),
     supabase.from('v_purchase_lines').select('company_code, line_total_inr, line_total_gbp, qty').eq('period_month', month).limit(5000),
     // what each company owes Peace (its latest month with activity)
-    canViewMoney(me)
-      ? supabase.from('v_reconciliation').select('company_code, closing_balance, period_month')
-        .eq('vendor_name', 'Peace Enterprises').eq('currency', 'INR').not('company_code', 'is', null)
-        .order('period_month', { ascending: false }).limit(2000)
-      : Promise.resolve({ data: [] as any[] }),
+    meP.then((m) => owedToPeace(supabase, m)),
     // DSH-06: units, goods and courier per month for India (₹) and China (£)
     supabase.rpc('dashboard_by_origin', { p_months: 12, p_end: month }),
     // DSP-02/DSP-04/DSP-05: merchant fulfilled orders and units per day, every day entered, for the period switch (Custom included)
@@ -63,8 +116,9 @@ export default async function Dashboard() {
     supabase.from('company_sales').select('company_code, month, amount_gbp')
       .in('company_code', [...GROUP_COMPANIES]).gte('month', months12[0]).lte('month', months12[11]),
     // FX-01: the ₹/£ rate has dropped below what product margins were worked out on (admins)
-    isAdmin(me) ? supabase.from('flags').select('message').eq('rule', 'fx_rate_drop').eq('status', 'open').maybeSingle() : Promise.resolve({ data: null })
+    meP.then((m) => fxDropFlag(supabase, m)),
   ]);
+  const companyOrder = byCompanyOrder(companies);
 
   const months = ((monthly ?? []) as { month: string; units: number; spend_inr: number; spend_gbp: number; missing_currency: number }[])
     .map((m) => ({ month: m.month, units: Number(m.units), inr: Number(m.spend_inr), gbp: Number(m.spend_gbp), missing: Number(m.missing_currency) }));
@@ -97,24 +151,6 @@ export default async function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Dashboard</h1>
-          <p className="text-sm text-slate-500">{monthLabel(month)} · {latest?.status === 'settled' ? 'settled' : 'open'}</p>
-        </div>
-        <Clocks />
-      </header>
-
-      {/* DSH-10: a business-mindset quote, the same for everyone all day (UK date) */}
-      {(() => { const q = quoteOfDay(today); return (
-        <figure className="rounded-xl border-l-4 border-indigo-500 bg-indigo-50 px-4 py-3 dark:bg-indigo-950/40">
-          <div className="text-xs font-medium uppercase tracking-wide text-indigo-700 dark:text-indigo-300">Quote of the day</div>
-          <blockquote className="mt-1 text-lg font-medium text-slate-800 dark:text-slate-100">&ldquo;{q.text}&rdquo;</blockquote>
-          <figcaption className="mt-1 text-sm text-slate-600 dark:text-slate-400">— {q.by}</figcaption>
-        </figure>
-      ); })()}
-
-      <CompanyTicker />
 
       {fxDrop?.message && (
         <Link href="/margins" className="block rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900 hover:bg-red-100 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200">
@@ -211,4 +247,10 @@ export default async function Dashboard() {
 
     </div>
   );
+}
+
+/** The month's status beside its name (settled or open). */
+async function PeriodStatus({ month }: { month: string }) {
+  const { data } = await (await createClient()).from('periods').select('status').eq('month', month).maybeSingle();
+  return <> · {data?.status === 'settled' ? 'settled' : 'open'}</>;
 }

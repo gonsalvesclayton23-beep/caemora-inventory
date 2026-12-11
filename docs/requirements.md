@@ -174,6 +174,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | DSH-09 | Dashboard sales total uses the Sales tab's 12 complete months, so they match | All | Built |
 | DSH-10 | A business-mindset quote of the day on the dashboard, the same for everyone all day | All | Built |
 | DSH-11 | Dashboard ticker: logos for Goenche, ARC UK G, Amazon, eBay and OnBuy; Goasales, Gentech and Al Store added | All | Built |
+| DSH-12 | The UK and India clocks on the dashboard show the UK and India flags | All | Built |
 | SUP-01 | Box weight on every new box; courier per box and per kg; usual per kg; chart | Admin, Super admin (weight: Admin, Data entry) | Built |
 | SUP-02 | Courier per unit by product and month: ups/downs, up and stayed up, extra paid; price alongside | Admin, Super admin | Built |
 | SUP-03 | Courier invoice uploaded per box(es); bill vs charged; "No courier invoice" case from 1 Jan 2027 | Admin, Data entry (compare: Admin) | Built |
@@ -384,6 +385,22 @@ This replaces the "Agreed courier / unit … from month" column (the rate card).
 
 - **AC1** The companies run Caemora, YouDent (unchanged), Goenche and ARC UK G (now logos instead of names), then Goasales, Gentech and Al Store (new, with their logos).
 - **AC2** The platforms run Amazon, eBay and OnBuy with the supplied logos (replacing the Amazon and OnBuy names and the old eBay mark), and Shopify, Etsy and TikTok unchanged.
+
+### DSH-12  Flags on the clocks  \[Built\]
+
+**As** any user **I want** the UK and India clocks to show their flags **so that** I can tell them apart at a glance.
+
+- **AC1** The UK clock shows the UK flag (Union Jack) and the India clock the India flag (saffron, white with the Ashoka Chakra, green), beside the name.
+- **AC2** The flags are drawn in the page, so they look the same on every computer (flag emoji show as "GB" and "IN" letters on Windows).
+
+### NFR-10  Dashboard in under a second  \[Built\]
+
+**As** the UK admin **I want** the dashboard to load in under a second **so that** I'm not waiting every time I open the app.
+
+- **AC1** The login is checked without a trip to Supabase where the project's signing keys allow it (getClaims), and the profile read once.
+- **AC2** The menu's to-do badge is read at the same time as the profile, not after it.
+- **AC3** The top of the dashboard (title, clocks, quote of the day, ticker) is drawn at once, with an outline where the figures go; the figures stream in underneath.
+- **AC4** All the dashboard's figures are read in one round, at the same time. The daily checks (run by the first page opened each day) finish after the page is sent, so they never hold it up.
 
 ### DSP-06  Dispatch entered per company  \[Built\]
 
@@ -877,6 +894,7 @@ These apply to every screen and are checked on each release.
 | NFR-07 | Fast: every page opens in under 1 second (its frame and a loading outline at once, figures filling in straight after), and searching, filtering and saving respond in under 1 second, on the India team's laptops and office internet | Timed on the India team's laptops before each release; any slower page is fixed before release |
 | NFR-08 | No passwords or secret keys in the spreadsheet, repo or chat | Review before each import |
 | NFR-09 | Responsive: anything taking over half a second shows a loading sign, the screen never freezes, and long lists (e.g. all 1,245 purchase lines for Jan–Nov 2026) open and scroll smoothly | Tested with the full imported data on a laptop before each release |
+| NFR-10 | Dashboard in under 1 second: the top (title, clocks, quote, ticker) at once, the figures in one round of reading straight after; the login checked without an extra trip where possible; the daily checks don't hold the page up | Tests check the reading rounds; timed on the live site after release |
 
 ## Backlog: future requirements
 
@@ -933,6 +951,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 7 Dec 2026 | SUP-13 supplier catalogue: own menu tab, supplier IDs, manufacturer and courier types, details, paperwork, supplier page linked to New purchase |
 | 8 Dec 2026 | PRD-11/12 Products catalogue and price-change approval; PAY-01..04 payments linked to invoices (opening/closing for Peace), checks before paying (inform only); FX-01/02 rate-drop alert at 2% |
 | 9 Dec 2026 | SUP-14 Supplier checks as a tab inside Suppliers; DSH-10 quote of the day (fixed list in the app) |
+| 11 Dec 2026 | DSH-12 flags on the UK and India clocks; NFR-10 dashboard in under a second (one round of reading, top drawn at once) |
 | 11 Dec 2026 | DSH-11 new logos in the dashboard ticker (Goenche, ARC UK G, Amazon, eBay, OnBuy) and Goasales, Gentech, Al Store added |
 | 13 Dec 2026 | DSP-06 daily dispatch entered per company (the day's total is their sum); DSP-07 the dispatch chart for all companies or one |
 | 12 Dec 2026 | SHP-13 box cost breakdown (product cost and courier per product, per unit and in total); UI-05 the current tab highlighted in the menu |

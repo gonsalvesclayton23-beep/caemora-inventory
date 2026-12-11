@@ -22,9 +22,10 @@ test('NFR-07 AC2: the login is checked once and the profile read once per page o
   assert.match(layout, /redirect\('\/'\)/);
 });
 
+// Tightened by NFR-10 (11 Dec 2026): the dashboard's figures are read in one round (DashboardData), see dsh12_nfr10.test.ts.
 test('NFR-07 AC3: the dashboard reads its data at the same time, in at most 2 rounds', () => {
   const page = read('app/(app)/page.tsx');
-  const body = page.slice(page.indexOf('export default async function Dashboard'));
+  const body = page.slice(page.indexOf('async function DashboardData'));
   const top = body.slice(0, body.indexOf('return ('));
   const awaits = top.match(/\bawait\b/g) ?? [];
   assert.ok(awaits.length <= 3, `the dashboard waits ${awaits.length} times before drawing (createClient + 2 rounds allowed)`);
