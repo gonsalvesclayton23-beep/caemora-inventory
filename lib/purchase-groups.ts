@@ -29,6 +29,8 @@ export interface Group<L extends GroupLine = GroupLine> {
   otherMonths: string | null;
   /** PUR-07 AC7: the total row at the bottom, one per currency (₹ and £ never added together) */
   footer: { currency: string; goods: number; courier: number; total: number }[];
+  /** PUR-11: who the box's products were bought from, A–Z */
+  suppliers: string[];
 }
 
 const monthName = (iso: string) => new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -78,6 +80,7 @@ export function groupByShipment<L extends GroupLine>(lines: L[], items: GroupIte
       received: shipment && !['in_transit', 'cancelled'].includes(shipment.status)
         ? `Received: ${got.toLocaleString('en-GB')} of ${units.toLocaleString('en-GB')}${units > got ? `, ${units - got} short` : ''}` : '',
       footer: [...foot.values()].sort((a, b) => (a.currency === 'INR' ? -1 : b.currency === 'INR' ? 1 : 0)),
+      suppliers: [...new Set(rows.map((r) => r.line.vendor_name).filter((n): n is string => !!n))].sort((a, b) => a.localeCompare(b)),
       otherMonths: other?.length ? other.map((o) => `+${o.lines} line${o.lines === 1 ? '' : 's'} in ${monthName(o.month)}`).join(', ') : null,
     };
   };

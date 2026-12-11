@@ -96,6 +96,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | PUR-08 | Purchases by shipment: each product in a box shows goods (price × units), courier (courier × units) and the total; each box shows Paid / Part paid / Unpaid (admins, viewers) | All (pay status: Admin, Viewer) | Built |
 | PUR-09 | New purchase is a box: box no. filled in (next number), date sent required (today to start with), Amazon ID / tracking / courier under More details; saving opens the box with Total, Paid, Left to pay and Pay this box | Data entry, Admin | Built |
 | PUR-10 | Fresh start: every purchase, box, payment, credit note and courier bill (and the to-dos raised from them) deleted once, with backup copies, so they can be entered again keyed by CAE ID | Super admin (SQL editor) | Built |
+| PUR-11 | Each box on Purchases names the supplier(s) its products were bought from | All | Built |
 | SHP-01 | Record a shipment or box with its IDs | Data entry | Built |
 | SHP-02 | Record what was received, short or defective | Data entry | Built |
 | SHP-03 | Allow receipts after a month is settled | Data entry | Built |
@@ -189,6 +190,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | SHP-11 | A box can be marked Closed (finished; still counts as received) | Data entry, Admin | Built |
 | SHP-12 | Shipments opens on All boxes; every status can be chosen | All | Built |
 | SHP-13 | A box shows its cost product by product: units, product cost and courier per unit and in total, line total, paid and left to pay, with totals | Admin, viewer | Built |
+| SHP-14 | A box shows its supplier(s): name (linked to the supplier's page), supplier ID, type, place, contact, phone, email, lead time and payment terms | All | Built |
 | SUP-04 | A reason is required when courier or price is above the supplier's last line; box ₹/kg shown on the box | Admin, Data entry | Built |
 | LOS-05 | Refunds & losses: one register; reason (admin list), source linked to its record, value at landed cost (£ and ₹), "Value needed"; shortage case outcomes create losses | All (edit: Admin, Data entry) | Built |
 | LOS-06 | Reimbursements against a loss (£ or ₹, units); gross − reimbursed = net; units still open | All (edit: Admin, Data entry) | Built |
@@ -759,6 +761,18 @@ This replaces PAY-02 (opening / closing payments).
 
 - **AC1** When I open Shipments. Then All is selected and every box is listed; I can choose In transit, Received short/defective, Received, Closed, Lost or Cancelled.
 
+### PUR-11  Supplier on each box on Purchases  \[Built\]
+
+**As** the UK admin **I want** each box on Purchases to say who we bought it from **so that** I don't have to open each line to find the supplier.
+
+- **AC1** Given Box 3 holds products bought from Peace Enterprises. When I open Purchases (By shipment). Then Box 3's header shows "Supplier: **Peace Enterprises**" under the company, destination and status. A box with products from two suppliers shows "Suppliers: Folkbella, Peace Enterprises"; lines with no supplier add nothing.
+
+### SHP-14  Supplier details on the box  \[Built\]
+
+**As** the UK admin **I want** a box to show its supplier's details **so that** I can contact them about the box straight away.
+
+- **AC1** When I open a box. Then a **Supplier** card (Suppliers when there are more) shows each supplier of its products, from the supplier catalogue: name (opens the supplier's page), supplier ID, type, city and country, contact person, phone (tap to call), email (tap to email), and lead time and payment terms when filled in.
+
 ### SHP-13  Box cost breakdown  \[Built\]
 
 **As** the UK admin **I want** a box to show what each product cost and what the courier cost **so that** I can check what I owe the supplier before paying.
@@ -985,6 +999,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 7 Dec 2026 | SUP-13 supplier catalogue: own menu tab, supplier IDs, manufacturer and courier types, details, paperwork, supplier page linked to New purchase |
 | 8 Dec 2026 | PRD-11/12 Products catalogue and price-change approval; PAY-01..04 payments linked to invoices (opening/closing for Peace), checks before paying (inform only); FX-01/02 rate-drop alert at 2% |
 | 9 Dec 2026 | SUP-14 Supplier checks as a tab inside Suppliers; DSH-10 quote of the day (fixed list in the app) |
+| 11 Dec 2026 | PUR-11 / SHP-14 Supplier named on each box on Purchases, and a Supplier card with the details on the box |
 | 11 Dec 2026 | MRG-27 Check a margin as coloured buttons; Create product in catalogue always on the check (asks to confirm below the ROI target) |
 | 11 Dec 2026 | MRG-26 Check a margin: a new product's margin is checked without saving; it is added to the catalogue (with its margin line) only once a platform reaches the ROI target |
 | 11 Dec 2026 | UI-06 menu order: Dashboard, Sales, Products catalogue, Shipments, then the rest |

@@ -146,6 +146,8 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
                         g.shipment.status?.replace('_', ' '), g.shipment.tracking_no && g.shipment.amazon_shipment_id ? `tracking ${g.shipment.tracking_no}` : null].filter(Boolean).join(' · ')}
                     </span>
                   )}
+                  {/* PUR-11: who the box's products were bought from */}
+                  {g.suppliers.length > 0 && <span className="mt-0.5 block text-sm text-slate-600 dark:text-slate-300">Supplier{g.suppliers.length > 1 ? 's' : ''}: <b className="font-semibold text-slate-900 dark:text-slate-100">{g.suppliers.join(', ')}</b></span>}
                 </span>
                 <span className="text-sm tabular-nums">
                   {g.products} product{g.products === 1 ? '' : 's'} · {g.units.toLocaleString('en-GB')} units · {Object.entries(g.totals).map(([c, t]) => money(t, c as 'INR')).join(' + ')}

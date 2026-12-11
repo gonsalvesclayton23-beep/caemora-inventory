@@ -9,6 +9,7 @@ import { CourierInvoiceForm } from './CourierInvoiceForm';
 import { DeleteBox } from './DeleteBox';
 import { fmtCur } from '@/lib/supplier';
 import { boxBreakdown } from '@/lib/boxflow';
+import { kindLabel, SUPPLIER_COUNTRIES } from '@/lib/suppliers';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,8 +30,13 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
   // receipt remarks live on the purchase line (as before)
   const lineIds = (lines ?? []).map((l) => l.purchase_line_id);
   const { data: remarks } = lineIds.length
-    ? await supabase.from('purchase_lines').select('id, remarks').in('id', lineIds)
+    ? await supabase.from('purchase_lines').select('id, remarks, vendor_id').in('id', lineIds)
     : { data: [] };
+  // SHP-14: who the box's products were bought from, with their details from the supplier catalogue
+  const vendorIds = [...new Set((remarks ?? []).map((r: any) => r.vendor_id).filter(Boolean))];
+  const { data: suppliers } = vendorIds.length
+    ? await supabase.from('vendors').select('id, code, name, kind, contact_name, phone, email, city, country, lead_time_days, payment_terms').in('id', vendorIds).order('name')
+    : { data: [] as any[] };
   // SHP-08: counts (who, when), shortage follow-up, the case for each line, and the count history
   const itemIds = (lines ?? []).map((l) => l.id);
   const [{ data: receipts }, { data: itemCases }, { data: history }] = itemIds.length ? await Promise.all([
@@ -101,6 +107,27 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
           ))}</div>
         )}
       </header>
+      {/* SHP-14: the supplier(s) of this box */}
+      {!!suppliers?.length && (
+        <section className="card">
+          <h2 className="mb-2 font-medium">Supplier{suppliers.length > 1 ? 's' : ''}</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {suppliers.map((v: any) => (
+              <div key={v.id} className="rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-700">
+                <div><Link href={`/suppliers/${v.id}`} className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400">{v.name}</Link>
+                  <span className="ml-2 text-xs text-slate-500">{[v.code, kindLabel(v.kind), [v.city, SUPPLIER_COUNTRIES.find((c) => c.key === v.country?.trim())?.label ?? v.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</span></div>
+                <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-slate-600 dark:text-slate-300">
+                  <dt className="text-slate-500">Contact</dt><dd>{v.contact_name ?? '—'}</dd>
+                  <dt className="text-slate-500">Phone</dt><dd>{v.phone ? <a href={`tel:${v.phone}`} className="hover:underline">{v.phone}</a> : '—'}</dd>
+                  <dt className="text-slate-500">Email</dt><dd>{v.email ? <a href={`mailto:${v.email}`} className="hover:underline">{v.email}</a> : '—'}</dd>
+                  {v.lead_time_days != null && <><dt className="text-slate-500">Lead time</dt><dd>{v.lead_time_days} days</dd></>}
+                  {v.payment_terms && <><dt className="text-slate-500">Payment terms</dt><dd>{v.payment_terms}</dd></>}
+                </dl>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       {/* SHP-13: what this box cost, product by product: product cost and courier, per unit and in total */}
       {breakdown.length > 0 && (
         <section className="card overflow-x-auto">
