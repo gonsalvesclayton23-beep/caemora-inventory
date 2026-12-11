@@ -46,7 +46,12 @@ export default async function NewMarginProduct({ searchParams }: { searchParams:
     <div className="space-y-4">
       <Link href="/margins" className="text-sm text-slate-500 hover:underline">← Product margins</Link>
       <h1 className="text-2xl font-semibold">New product margin line</h1>
-      <p className="text-sm text-slate-500">Enter the product once, then a price for each platform it is sold on. Platforms with no price show “Not priced”. A product not in the catalogue yet? <Link href={`/margins/check?company=${companyCode}`} className="text-indigo-600 hover:underline dark:text-indigo-400">Check its margin first</Link>; you can add it to the catalogue from there if it pays.</p>
+      <p className="text-sm text-slate-500">Enter the product once, then a price for each platform it is sold on. Platforms with no price show “Not priced”.</p>
+      {/* MRG-27: a new product's margin is checked first, so the way there stands out */}
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-950/40">
+        <p className="flex-1 text-sm text-amber-900 dark:text-amber-200"><strong>New product, not in the catalogue yet?</strong> Check its margin first. Nothing is saved, and you can create it in the catalogue from there if it pays.</p>
+        <Link href={`/margins/check?company=${companyCode}`} className="btn-accent">Check a margin first</Link>
+      </div>
       <div className="card space-y-2">
         <form className="flex flex-wrap items-end gap-2">
           <label><span className="label">Usual company</span>

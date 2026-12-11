@@ -89,7 +89,7 @@ export function ProductPicker({ value, onChange, name, allowCreate, checkHref, c
       )}
       {q.trim() && !busy && !hits.length && <p className="text-xs text-slate-500">Not in the catalogue{allowCreate || checkHref ? '' : '. An admin adds products on Products.'}</p>}
       {checkHref && q.trim().length >= 2 && !exact && !busy && (
-        <a href={checkHref(q.trim())} className="text-sm text-indigo-600 hover:underline dark:text-indigo-400">Check the margin for “{q.trim()}” first (nothing is saved)</a>
+        <div><a href={checkHref(q.trim())} className="btn-accent">Check the margin for “{q.trim()}” first (nothing is saved)</a></div>
       )}
       {allowCreate && !draft && q.trim().length >= 3 && !exact && (
         <button type="button" onClick={startCreate} className="text-sm text-indigo-600 hover:underline dark:text-indigo-400">+ Create “{q.trim()}” as a new catalogue product</button>

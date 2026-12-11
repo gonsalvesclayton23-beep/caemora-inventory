@@ -168,7 +168,8 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | PRD-18 | Parent field on a new product lists the parents already in the catalogue as you type (e.g. "b" → Bread); choosing one fills it in | Admin, Data entry | Built |
 | MRG-24 | Product margins: each platform cell shows the profit per unit in £ as well as the price and ROI | Admin, Viewer | Built |
 | MRG-25 | New margin line: choose the product as you type; the line opens filled from the product (a product not in the catalogue goes to Check a margin, MRG-26) | Admin | Built |
-| MRG-26 | Check a margin: work out a product's margin on every platform without saving it or adding it to the catalogue; only when a platform reaches the ROI target can an admin add it to the catalogue and save the line in one step | All (add: Admin) | Built |
+| MRG-26 | Check a margin: work out a product's margin on every platform without saving it or adding it to the catalogue; an admin can then add it to the catalogue and save the line in one step | All (add: Admin) | Built |
+| MRG-27 | Check a margin stands out (coloured buttons on Product margins and New line); the check always shows a Create product in catalogue button | All (create: Admin) | Built |
 | RET-06 | Amazon removal orders: products, parcels, Return/Disposal/Liquidation, two checks, claim window | All (edit: Admin, Data entry) | Built |
 | RET-07 | Customer returns: refund type, date, return postage; returnless = loss; SAFE-T claim / eBay case | All (edit: Admin, Data entry) | Built |
 | DSH-08 | Dashboard sales tiles: Line / Bars switch | All | Built |
@@ -351,8 +352,16 @@ This replaces the "Agreed courier / unit … from month" column (the rate card).
 
 - **AC1** Product margins has a **Check a margin** button. On New line, typing a product that isn't in the catalogue offers "Check the margin for "XYZ" first (nothing is saved)" instead of creating it.
 - **AC2** Check a margin takes the product name, cost, courier, exchange rate and a price per platform, and shows every platform's profit, ROI and best return, worked out as on a margin line. Nothing is saved, no catalogue product is needed, and leaving the page gives no "not saved" warning.
-- **AC3** Given no platform reaches the ROI target (25%). Then it says "No platform reaches your 25% ROI target (best: Amazon FBA 12.35%). Nothing has been saved; …" and nothing is offered to save.
-- **AC4** Given a platform reaches the target. Then it says which (e.g. "Amazon FBA and eBay reach your 25% ROI target …") and an admin gets **Add to catalogue and save this margin line**: the new-product fields (cost and courier filled from the check, parent, ASIN/FNSKU, SKUs), the usual notice with the new CAE ID, then the product is created and the margin line saved with it in one step.
+- **AC3** Given no platform reaches the ROI target (25%). Then it says "No platform reaches your 25% ROI target (best: Amazon FBA 12.35%). Nothing has been saved; …". (Changed by MRG-27: Create product in catalogue is still shown, and asks to confirm.)
+- **AC4** Given a platform reaches the target. Then it says which (e.g. "Amazon FBA and eBay reach your 25% ROI target …") and an admin's **Create product in catalogue** button turns green (MRG-27; was "Add to catalogue and save this margin line"): the new-product fields (cost and courier filled from the check, parent, ASIN/FNSKU, SKUs), the usual notice with the new CAE ID, then the product is created and the margin line saved with it in one step.
+
+### MRG-27  Check a margin stands out; Create product always shown  \[Built\]
+
+**As** the UK admin **I want** the way to check a margin to be obvious, and a clear button to create the product once I've checked it **so that** new products are checked before they go in the catalogue.
+
+- **AC1** On Product margins, **Check a margin** is a coloured (amber) button, not a grey outline.
+- **AC2** On New line, a highlighted box says "New product, not in the catalogue yet? Check its margin first…" with an amber **Check a margin first** button; when a typed product isn't found, "Check the margin for "XYZ" first" is an amber button too.
+- **AC3** On Check a margin, a **Create product in catalogue** button is always at the bottom: greyed out until a selling price is entered (and for non-admins); green once a platform reaches the ROI target; amber below it, and pressing it then asks "No platform reaches your 25% ROI target. Add it to the catalogue anyway?". It opens the new-product fields filled from the check, then creates the product and saves the margin line.
 
 ### PRD-18  Parents suggested as you type  \[Built\]
 
@@ -976,6 +985,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 7 Dec 2026 | SUP-13 supplier catalogue: own menu tab, supplier IDs, manufacturer and courier types, details, paperwork, supplier page linked to New purchase |
 | 8 Dec 2026 | PRD-11/12 Products catalogue and price-change approval; PAY-01..04 payments linked to invoices (opening/closing for Peace), checks before paying (inform only); FX-01/02 rate-drop alert at 2% |
 | 9 Dec 2026 | SUP-14 Supplier checks as a tab inside Suppliers; DSH-10 quote of the day (fixed list in the app) |
+| 11 Dec 2026 | MRG-27 Check a margin as coloured buttons; Create product in catalogue always on the check (asks to confirm below the ROI target) |
 | 11 Dec 2026 | MRG-26 Check a margin: a new product's margin is checked without saving; it is added to the catalogue (with its margin line) only once a platform reaches the ROI target |
 | 11 Dec 2026 | UI-06 menu order: Dashboard, Sales, Products catalogue, Shipments, then the rest |
 | 11 Dec 2026 | DSH-13 Wise logo beside the Wise rate on the dashboard |

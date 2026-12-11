@@ -13,7 +13,7 @@ const row = (label: string, roi: number | null, priced = true): ComparisonRow =>
 
 // ---------------------------------------------------------------- MRG-26: check a margin before anything goes in the catalogue
 test('MRG-26 AC1: Product margins has "Check a margin"; New line sends a product that isn\'t in the catalogue there instead of creating it', () => {
-  assert.match(read('app/(app)/margins/page.tsx'), /href="\/margins\/check"[^>]*>Check a margin</);
+  assert.match(read('app/(app)/margins/page.tsx'), /href="\/margins\/check"[^>]*>(<[^]*?)?Check a margin</);
   const pick = read('app/(app)/margins/new/PickProduct.tsx');
   assert.doesNotMatch(pick, /allowCreate/);
   assert.match(pick, /checkHref=\{\(q\) => `\/margins\/check\?/);
@@ -31,7 +31,8 @@ test('MRG-26 AC2: the check works out every platform from a name, cost, courier 
   assert.match(f, /if \(!dirty \|\| !canEdit \|\| check\) return;/, 'no "unsaved changes" warning when leaving a check');
 });
 
-test('MRG-26 AC3: below the ROI target on every platform: says so, and nothing is offered to save', () => {
+// Changed by MRG-27 (11 Dec): below target the Create product button is still there but asks to confirm; the verdict text is unchanged
+test('MRG-26 AC3: below the ROI target on every platform: says so', () => {
   const v = marginVerdict([row('Amazon FBA', 12.345), row('eBay', -3), row('Etsy', null, false)], 25);
   assert.equal(v.meets, false);
   assert.equal(v.text, 'No platform reaches your 25% ROI target (best: Amazon FBA 12.35%). Nothing has been saved; change the prices to try again, or leave this page.');
@@ -44,8 +45,8 @@ test('MRG-26 AC4: once a platform reaches the target, an admin can add it to the
   assert.equal(v.meets, true);
   assert.equal(v.text, 'Amazon FBA and eBay reach your 25% ROI target (best: Amazon FBA 30.00%).');
   const f = read('app/(app)/margins/ProductForm.tsx');
-  assert.match(f, /verdict\.meets && isAdminUser && !adding/);
-  assert.match(f, /Add to catalogue and save this margin line/);
+  // Changed by MRG-27: the button ("Create product in catalogue") is always shown; it is green once a platform reaches the target
+  assert.match(f, /verdict\.meets \? 'btn-success'/);
   assert.match(f, /createCatalogueProduct\(draft\)/);
   assert.match(f, /confirm\(createNotice\(/, 'the usual notice with the new CAE ID');
   assert.match(f, /<NewProductFields v=\{draft\}/, 'cost, courier, parent and SKUs as on Products catalogue, filled from the check');
