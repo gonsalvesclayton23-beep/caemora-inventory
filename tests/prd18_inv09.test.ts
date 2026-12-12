@@ -16,10 +16,11 @@ test('PRD-18 AC1: typing "b" in Parent lists the parents already used (Bread fir
 });
 
 test('PRD-18 AC2: the Parent field on every new-product form shows them; choosing one fills it in', () => {
+  // changed by PRD-21 (15 Dec 2026): Parent is now a list of the parents already there plus "+ New parent…", which is checked
+  // against them as it is typed (ParentField); choosing one still fills it in
   const f = read('components/NewProductFields.tsx');
-  assert.match(f, /searchParents\(v\.parent\)/);
-  assert.match(f, /Parents already in the catalogue/);
-  assert.match(f, /set\(\{ \.\.\.v, parent: p\.parent \}\)/);
+  assert.match(f, /<ParentField [^>]*onChange=\{\(parent\) => set\(\{ \.\.\.v, parent \}\)\}/);
+  assert.match(read('components/ParentField.tsx'), /onChange\(e\.target\.value\)/);
   assert.match(read('app/(app)/products/actions.ts'), /export async function searchParents/);
   // the same fields are used on Products catalogue and when creating from Product margins / the product picker
   assert.match(read('app/(app)/products/NewProductForm.tsx'), /<NewProductFields/);

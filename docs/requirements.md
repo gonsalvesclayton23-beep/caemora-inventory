@@ -169,11 +169,14 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | PRD-18 | Parent field on a new product lists the parents already in the catalogue as you type (e.g. "b" → Bread); choosing one fills it in | Admin, Data entry | Built |
 | PRD-19 | Click a product on Products catalogue to open its page and edit its name, parent, notes, listings (company, channel, FNSKU, ASIN, SKU), other SKUs and agreed cost | All (edit: Admin, Data entry; remove: Admin; cost: Admin) | Built |
 | PRD-20 | Products catalogue has no Listings column (the companies' FNSKU/ASIN/SKUs and other SKUs are on each product's page) | All | Built |
+| PRD-21 | Parent is a dropdown of the parents already in the catalogue (e.g. Dental, Electronics, Toys) with "+ New parent…"; a new parent is checked against the existing ones as it is typed, and one that matches is saved with the existing spelling | Admin, Data entry | Built |
 | MRG-24 | Product margins: each platform cell shows the profit per unit in £ as well as the price and ROI | Admin, Viewer | Built |
 | MRG-25 | New margin line: choose the product as you type; the line opens filled from the product (a product not in the catalogue goes to Check a margin, MRG-26) | Admin | Built |
 | MRG-26 | Check a margin: work out a product's margin on every platform without saving it or adding it to the catalogue; an admin can then add it to the catalogue and save the line in one step | All (add: Admin) | Built |
 | MRG-27 | Check a margin stands out (coloured buttons on Product margins and New line); the check always shows a Create product in catalogue button | All (create: Admin) | Built |
 | MRG-28 | Fix: editing an existing margin line saves its name, ASIN and FNSKU (they were silently dropped) | Admin | Built |
+| MRG-29 | Product margins also lists the catalogue products with no margin line yet (with Add margin line); a new product shows there straight away | All (add line: Admin) | Built |
+| MRG-30 | Check a margin has a red Cancel button beside Create product in catalogue: leaves without saving anything | All | Built |
 | RET-06 | Amazon removal orders: products, parcels, Return/Disposal/Liquidation, two checks, claim window | All (edit: Admin, Data entry) | Built |
 | RET-07 | Customer returns: refund type, date, return postage; returnless = loss; SAFE-T claim / eBay case | All (edit: Admin, Data entry) | Built |
 | DSH-08 | Dashboard sales tiles: Line / Bars switch | All | Built |
@@ -370,7 +373,7 @@ This replaces the "Agreed courier / unit … from month" column (the rate card).
 - **AC2** On New line, a highlighted box says "New product, not in the catalogue yet? Check its margin first…" with an amber **Check a margin first** button; when a typed product isn't found, "Check the margin for "XYZ" first" is an amber button too.
 - **AC3** On Check a margin, a **Create product in catalogue** button is always at the bottom: greyed out until a selling price is entered (and for non-admins); green once a platform reaches the ROI target; amber below it, and pressing it then asks "No platform reaches your 25% ROI target. Add it to the catalogue anyway?". It opens the new-product fields filled from the check, then creates the product and saves the margin line.
 
-### PRD-18  Parents suggested as you type  \[Built\]
+### PRD-18  Parents suggested as you type  \[Built; changed by PRD-21\]
 
 **As** the UK admin **I want** the parents already in the catalogue offered as I type **so that** the same brand isn't spelled two ways.
 
@@ -399,6 +402,29 @@ This replaces the "Agreed courier / unit … from month" column (the rate card).
 **As** the UK admin **I want** the catalogue list without the Listings column **so that** it is easier to read.
 
 - **AC1** Products catalogue shows CAE ID, Parent, Product, Last bought and Agreed cost / unit only. Each company's listings (FNSKU, ASIN, SKU) and other platforms' SKUs are on the product's page (PRD-19). The Company filter still lists the products listed for that company.
+
+### MRG-29  Catalogue products on Product margins  \[Built\]
+
+**As** the UK admin **I want** Product margins to show every product in the catalogue **so that** I can see which ones have no margin worked out yet, including one I have just created.
+
+- **AC1** Given CAE-00047 is in the catalogue with no margin line. Then Product margins lists it at the bottom under "In the catalogue, no margin line yet", in CAE ID order, with its CAE ID, name (opening the product's page) and parent, and an admin's **Add margin line** (opens New line with that product chosen). The count says how many there are. Searching finds them too; filtering by company or platform leaves them out (they have no prices).
+- **AC2** Given a product is created anywhere (Products catalogue, New purchase, Check a margin). When I open Product margins. Then it is there straight away; once it has a margin line it moves up to the lines.
+
+### MRG-30  Cancel on Check a margin  \[Built\]
+
+**As** the UK admin **I want** a Cancel button on Check a margin **so that** I can drop a product that doesn't pay without saving anything.
+
+- **AC1** Beside **Create product in catalogue** there is a red **Cancel** button. Pressing it goes back to Product margins; nothing is saved and no product is created.
+
+### PRD-21  Parent chosen from a list, or a new one checked for duplicates  \[Built\]
+
+**As** the UK admin **I want** Parent to be a list of the parents (categories) already used, with a way to add a new one **so that** the same parent isn't created twice under another spelling.
+
+- **AC1** Given parents Dental (3 products), Electronics (1) and Toys (2). Then Parent is a dropdown: — None —, Dental (3), Electronics (1), Toys (2) (A–Z, once each), and **+ New parent…**. This is the same on + New product, when a product is created from Product margins or New purchase, and on a product's page (PRD-19).
+- **AC2** Given I choose + New parent… and type "dental", "Toy" or "electronic". Then it says it is already a parent (Dental / Toys / Electronics) with a **Use …** button. Given I type "Dentl" or "Elec". Then "Similar parents already there" lists Dental / Electronics to choose. Given nothing is close (e.g. "Garden"). Then it says it is a new parent.
+- **AC3** A new parent that matches an existing one (ignoring capitals, spaces, punctuation and a plural "s") is saved with the existing spelling, so no duplicate parent is made.
+
+This replaces PRD-18's type-ahead box with the list; choosing a parent still fills it in.
 
 ### INV-09  CAE ID in Inventory  \[Built\]
 
@@ -1048,6 +1074,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 15 Dec 2026 | PRD-19 each catalogue product opens its own page to edit details, listings, other SKUs and agreed cost; MRG-28 fix: an edited margin line keeps its ASIN, FNSKU and name |
 | 15 Dec 2026 | PRD-20 the Listings column taken off Products catalogue (Clayton doesn't need it there); listings and other SKUs are seen and edited on the product's page; the Company filter still works |
 | 15 Dec 2026 | SHP-15 AC2 changed: the tracking job runs once a day (06:10 UTC) instead of every 4 hours, because Vercel's Hobby plan refuses to deploy a job that runs more often (the deploys of #68 and #69 failed); opening Shipments or a box refreshes boxes not checked for 4 hours |
+| 15 Dec 2026 | MRG-29 catalogue products without a margin line listed at the bottom of Product margins; MRG-30 red Cancel on Check a margin; PRD-21 Parent chosen from a list or + New parent, checked against the existing parents (changes PRD-18) |
 | 11 Dec 2026 | PUR-11 / SHP-14 Supplier named on each box on Purchases, and a Supplier card with the details on the box |
 | 11 Dec 2026 | MRG-27 Check a margin as coloured buttons; Create product in catalogue always on the check (asks to confirm below the ROI target) |
 | 11 Dec 2026 | MRG-26 Check a margin: a new product's margin is checked without saving; it is added to the catalogue (with its margin line) only once a platform reaches the ROI target |

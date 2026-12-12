@@ -37,3 +37,39 @@ export function rankParents(parents: (string | null)[], typed: string, limit = 8
   }
   return [...by.values()].sort((a, b) => Number(!a.parent.toLowerCase().startsWith(t)) - Number(!b.parent.toLowerCase().startsWith(t)) || a.parent.localeCompare(b.parent)).slice(0, limit);
 }
+
+/** PRD-21 AC1: every parent in the catalogue once (ignoring capitals and spaces, first spelling kept), A–Z, with its number of products. */
+export function listParents(parents: (string | null)[]): { parent: string; products: number }[] {
+  return rankParents(parents, '', Infinity).sort((a, b) => a.parent.localeCompare(b.parent));
+}
+
+/** PRD-21: a parent compared ignoring capitals, spaces, punctuation and a plural "s" ("Toys" = "toy", "Electronics" = "electronic"). */
+export const parentKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/(?<=.{2})s$/, '');
+
+const distance = (a: string, b: string) => {
+  const d = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = d[0]; d[0] = i;
+    for (let j = 1; j <= b.length; j++) { const t = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = t; }
+  }
+  return d[b.length];
+};
+
+/** PRD-21 AC2: a new parent typed in: the existing one it is the same as, and those it is close to (one contains the other, or a typo or two). */
+export function parentMatches<P extends { parent: string }>(parents: P[], typed: string): { exact: P | null; similar: P[] } {
+  const k = parentKey(typed);
+  if (!k) return { exact: null, similar: [] };
+  const exact = parents.find((p) => parentKey(p.parent) === k) ?? null;
+  if (exact) return { exact, similar: [] };
+  const similar = parents.filter((p) => {
+    const q = parentKey(p.parent);
+    return (k.length >= 3 && (q.includes(k) || k.includes(q))) || (k.length >= 4 && distance(k, q) <= (k.length >= 7 ? 2 : 1));
+  });
+  return { exact: null, similar: similar.slice(0, 6) };
+}
+
+/** MRG-29 AC1: the catalogue products that have no margin line yet, in CAE ID order. */
+export function withoutMarginLine<P extends { id: number; cae_code: string | null }>(products: P[], linked: (number | null)[]): P[] {
+  const have = new Set(linked.filter((x): x is number => x != null));
+  return products.filter((p) => !have.has(p.id)).sort((a, b) => String(a.cae_code ?? '').localeCompare(String(b.cae_code ?? '')));
+}

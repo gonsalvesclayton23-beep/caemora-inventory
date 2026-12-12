@@ -57,7 +57,8 @@ test('PRD-14 AC6: Products catalogue shows and searches the parent; + New produc
   assert.match(f, /Parent \(brand \/ range, optional\)/);
   assert.match(f, /Amazon SKU \(optional\)/);
   const a = read('app/(app)/products/actions.ts');
-  assert.match(a, /parent_name: input\.parent/);
+  // changed by PRD-21 (15 Dec 2026): the parent is saved with the existing parent's spelling when it matches one
+  assert.match(a, /parent_name: await canonicalParent\(input\.parent\)/);
   assert.match(a, /fnsku, asin, sku \}/);
 });
 

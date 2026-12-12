@@ -11,6 +11,7 @@ import { displayState, marginVerdict, nudgePrice, receiptLines, roundTo99 } from
 import { blankProduct, NewProductFields, type NewProductValues } from '@/components/NewProductFields';
 import { createCatalogueProduct, nextCaeCode } from '@/app/(app)/products/actions';
 import { createNotice } from '@/lib/catalogue';
+import { useRouter } from 'next/navigation';
 
 const tone = { red: 'text-red-600 dark:text-red-400', green: 'text-emerald-600 dark:text-emerald-400', grey: 'text-slate-500' } as const;
 const f = (s: string) => (s.trim() === '' ? null : Number(s));
@@ -24,6 +25,7 @@ export function ProductForm({ initial, companies, settings, canEdit, costNote, m
   mode?: 'line' | 'check'; isAdminUser?: boolean;
 }) {
   const check = mode === 'check';
+  const router = useRouter();
   const [v, setV] = useState(initial);
   const [saved, setSaved] = useState(initial);
   const [s, action, pending] = useActionState<Result | null, FormData>(saveMarginProduct, null);
@@ -335,6 +337,8 @@ export function ProductForm({ initial, companies, settings, canEdit, costNote, m
             <button type="button" className={`${verdict.meets ? 'btn-success' : 'btn-accent'} ml-auto`} disabled={!isAdminUser || !anyPriced} onClick={startAdd}
               title={!isAdminUser ? 'Only an admin can create products' : !anyPriced ? 'Enter a selling price first' : 'Creates the product and saves this margin line'}>Create product in catalogue</button>
           )}
+          {/* MRG-30: leave the check without saving anything (nothing was saved; the product isn't created) */}
+          <button type="button" className="btn-danger" title="Nothing is saved and the product is not created" onClick={() => router.push('/margins')}>Cancel</button>
           {!isAdminUser && <span className="w-full text-right text-xs text-slate-500">Only an admin can create products in the catalogue.</span>}
           {addErr && <span className="text-sm text-red-600">{addErr}</span>}
           {s?.error && <span className="text-sm text-red-600">{s.error}</span>}

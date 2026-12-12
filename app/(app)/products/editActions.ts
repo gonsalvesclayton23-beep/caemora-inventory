@@ -3,6 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { friendlyError } from '@/lib/data';
 import { parseDetails, parseListing } from '@/lib/productEdit';
+import { canonicalParent } from './actions';
 
 /** PRD-19: the product page's edits. Who may do what is the database's rules (staff edit; admins remove or change another SKU);
  *  duplicate names, FNSKUs and ASINs are refused there too. */
@@ -12,6 +13,7 @@ const NO_ROW = 'You do not have permission to do that.';
 const done = (productId: number): EditState => {
   revalidatePath(`/products/${productId}`);
   revalidatePath('/products');
+  revalidatePath('/margins');
   return { ok: true };
 };
 
@@ -19,6 +21,7 @@ export async function updateProductDetails(_: EditState, f: FormData): Promise<E
   const id = Number(f.get('product_id'));
   const parsed = parseDetails({ name: f.get('name'), parent: f.get('parent'), notes: f.get('notes') });
   if ('error' in parsed) return { error: parsed.error };
+  parsed.row.parent_name = await canonicalParent(parsed.row.parent_name);   // PRD-21: an existing parent keeps one spelling
   const supabase = await createClient();
   const { data, error } = await supabase.from('products').update(parsed.row).eq('id', id).select('id');
   if (error) return { error: friendlyError(error) ?? 'Could not save.' };
