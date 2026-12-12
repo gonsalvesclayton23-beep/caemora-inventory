@@ -50,7 +50,8 @@ test('SAL-02 AC2: a month with companies missing shows the total so far, marked 
 });
 
 test('SAL-03 AC1: the period switch', () => {
-  assert.deepEqual(SALES_PERIODS.map((p) => p.label), ['Last month', 'Last 3 months', 'Last 6 months', 'Last 12 months', 'This year', 'Last year', 'All']);
+  // This month was added first by DSH-14 (12 Dec 2026)
+  assert.deepEqual(SALES_PERIODS.map((p) => p.label), ['This month', 'Last month', 'Last 3 months', 'Last 6 months', 'Last 12 months', 'This year', 'Last year', 'All']);
   const today = '2026-11-29';
   // complete months only, ending last month
   assert.deepEqual(salesPeriod('last_month', today), { months: ['2026-10-01'], prev: ['2026-09-01'], lastYear: ['2025-10-01'] });

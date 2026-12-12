@@ -194,6 +194,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | DSH-11 | Dashboard ticker: logos for Goenche, ARC UK G, Amazon, eBay and OnBuy; Goasales, Gentech and Al Store added | All | Built |
 | DSH-12 | The UK and India clocks on the dashboard show the UK and India flags | All | Built |
 | DSH-13 | The Wise rate on the dashboard shows the Wise logo | All | Built |
+| DSH-14 | "This month" on every chart's period switch: the Dashboard and Daily dispatch chart, Sales and Operating costs | All | Built |
 | SUP-01 | Box weight on every new box (optional since PUR-14; the assumed weight is used when it is blank); courier per box and per kg; usual per kg; chart | Admin, Super admin (weight: Admin, Data entry) | Built |
 | SUP-02 | Courier per unit by product and month: ups/downs, up and stayed up, extra paid; price alongside | Admin, Super admin | Built |
 | SUP-03 | Courier invoice uploaded per box(es); bill vs charged; "No courier invoice" case from 1 Jan 2027 | Admin, Data entry (compare: Admin) | Built |
@@ -493,6 +494,15 @@ This replaces PRD-18's type-ahead box with the list; choosing a parent still fil
 
 - **AC1** On the dashboard's exchange-rate card, this month's Wise rate has the Wise logo (Wise mark and name on Wise green) beside "<month> Wise rate".
 
+### DSH-14  "This month" on every chart  \[Built\]
+
+**As** the UK admin **I want** a "This month" choice wherever a chart has a period switch **so that** I can see how the month is going so far.
+
+- **AC1** The dispatch chart (Dashboard and Daily dispatch) offers **This month** first: the 1st of this month to today, a point per day, compared with the same days of last month (e.g. 1 to 12 December against 1 to 12 November; a shorter last month stops at its last day). The company choice (DSP-07) and Past dispatches follow it.
+- **AC2** Sales offers **This month** first: this month's figures so far, compared with last month and with the same month last year.
+- **AC3** Operating costs offers **This month**, the same as Sales.
+- **AC4** The other choices stay as they were, and so do the defaults (Last 30 days for dispatch, Last 12 months for Sales and Operating costs) and the remembered choice on each device.
+
 ### NFR-10  Dashboard in under a second  \[Built\]
 
 **As** the UK admin **I want** the dashboard to load in under a second **so that** I'm not waiting every time I open the app.
@@ -501,6 +511,17 @@ This replaces PRD-18's type-ahead box with the list; choosing a parent still fil
 - **AC2** The menu's to-do badge is read at the same time as the profile, not after it.
 - **AC3** The top of the dashboard (title, clocks, quote of the day, ticker) is drawn at once, with an outline where the figures go; the figures stream in underneath.
 - **AC4** All the dashboard's figures are read in one round, at the same time. The daily checks (run by the first page opened each day) finish after the page is sent, so they never hold it up.
+
+### NFR-11  Faster pages from India  \[Built\]
+
+**As** an India colleague **I want** pages to open without a wait **so that** working from India is as quick as from the UK.
+
+The server and the database are both in London, so what costs India is each trip from India to London and back (about 0.15 s).
+
+- **AC1** The sign-in check in front of every page (which Vercel can run near the visitor) reads the login cookie itself and lets the page through without asking Supabase while the login is good for more than a minute.
+- **AC2** A login that is about to run out, has run out, is missing or can't be read is checked and refreshed by Supabase as before. The London server still checks the login for every page, and the database still checks every read and write.
+- **AC3** A page opened in the last 30 seconds opens straight from the browser's memory, with no trip to London. Saving anything refreshes the pages it changes, so a save is never hidden.
+- **AC4** The server stays in London, next to the database.
 
 ### DSP-06  Dispatch entered per company  \[Built\]
 
@@ -514,7 +535,7 @@ This replaces PRD-18's type-ahead box with the list; choosing a parent still fil
 
 **As** the UK admin **I want** to choose a company for the dispatch chart **so that** I can see each company's trend.
 
-- **AC1** On Daily dispatch a **Show** list offers All companies (default) or one company. The chart, the orders/units/units-per-order figures with the comparison, and the past dispatches follow it, for every period (Last 30 days, Last month, Last 3, 6, 12 months, Custom).
+- **AC1** On Daily dispatch a **Show** list offers All companies (default) or one company. The chart, the orders/units/units-per-order figures with the comparison, and the past dispatches follow it, for every period (This month (DSH-14), Last 30 days, Last month, Last 3, 6, 12 months, Custom).
 - **AC2** The dashboard chart stays all companies together.
 
 ## Purchases (PUR)
@@ -1065,6 +1086,7 @@ These apply to every screen and are checked on each release.
 | NFR-08 | No passwords or secret keys in the spreadsheet, repo or chat | Review before each import |
 | NFR-09 | Responsive: anything taking over half a second shows a loading sign, the screen never freezes, and long lists (e.g. all 1,245 purchase lines for Jan–Nov 2026) open and scroll smoothly | Tested with the full imported data on a laptop before each release |
 | NFR-10 | Dashboard in under 1 second: the top (title, clocks, quote, ticker) at once, the figures in one round of reading straight after; the login checked without an extra trip where possible; the daily checks don't hold the page up | Tests check the reading rounds; timed on the live site after release |
+| NFR-11 | Faster pages from India: the sign-in check in front of each page no longer asks Supabase while the login is good; a page opened in the last 30 seconds opens from memory | Tests check the sign-in check and the setting; timed from India on the live site after release |
 
 ## Backlog: future requirements
 
@@ -1128,6 +1150,8 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 15 Dec 2026 | SHP-15 AC2 changed: the tracking job runs once a day (06:10 UTC) instead of every 4 hours, because Vercel's Hobby plan refuses to deploy a job that runs more often (the deploys of #68 and #69 failed); opening Shipments or a box refreshes boxes not checked for 4 hours |
 | 15 Dec 2026 | MRG-29 catalogue products without a margin line listed at the bottom of Product margins; MRG-30 red Cancel on Check a margin; PRD-21 Parent chosen from a list or + New parent, checked against the existing parents (changes PRD-18) |
 | 16 Dec 2026 | PRD-22 product variants (packs) kept under the single product; PUR-12..18 Purchases shows FNSKU/ASIN/SKU and supplier (changeable), destination FBA/FBM, date sent and weight optional, tracking optional but a to-do, products only from the catalogue with cost locked, + Add another product, stays on Purchases after saving; PAY-09 paise and pence never rounded off |
+| 17 Dec 2026 | DSH-14 "This month" added to every chart's period switch (Dashboard and Daily dispatch chart, Sales, Operating costs) |
+| 17 Dec 2026 | NFR-11 pages faster from India: no Supabase trip in the sign-in check while the login is good; pages opened in the last 30 seconds open from memory |
 | 11 Dec 2026 | PUR-11 / SHP-14 Supplier named on each box on Purchases, and a Supplier card with the details on the box |
 | 11 Dec 2026 | MRG-27 Check a margin as coloured buttons; Create product in catalogue always on the check (asks to confirm below the ROI target) |
 | 11 Dec 2026 | MRG-26 Check a margin: a new product's margin is checked without saving; it is added to the catalogue (with its margin line) only once a platform reaches the ROI target |

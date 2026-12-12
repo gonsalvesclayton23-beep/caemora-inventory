@@ -23,9 +23,10 @@ export interface DispatchRow { day: string; orders: number; units?: number | nul
 /** One point on the chart: a day, or a week (Monday to Sunday) for 6 and 12 months. null = nothing entered (a gap). */
 export interface DispatchDay { day: string; orders: number | null; units: number | null; note: string | null }
 
-export type DispatchPeriod = '30d' | 'last_month' | '3m' | '6m' | '12m' | 'custom';
+export type DispatchPeriod = 'this_month' | '30d' | 'last_month' | '3m' | '6m' | '12m' | 'custom';
 export interface CustomPeriod { from: string; to: string }
 export const DISPATCH_PERIODS: { key: DispatchPeriod; label: string }[] = [
+  { key: 'this_month', label: 'This month' },   // DSH-14
   { key: '30d', label: 'Last 30 days' }, { key: 'last_month', label: 'Last month' },
   { key: '3m', label: 'Last 3 months' }, { key: '6m', label: 'Last 6 months' }, { key: '12m', label: 'Last 12 months' },
   { key: 'custom', label: 'Custom' },   // DSP-05
@@ -61,6 +62,11 @@ export function periodRange(period: DispatchPeriod, today: string, custom?: Cust
     const from = addMonths(monthStartOf(today), -1);
     const prevFrom = addMonths(from, -1);
     return { from, to: addDays(monthStartOf(today), -1), bucket: 'day' as const, prevFrom, prevTo: addDays(from, -1) };
+  }
+  // DSH-14 AC1: the 1st of this month to today, compared with the same days of last month
+  if (period === 'this_month') {
+    const from = monthStartOf(today);
+    return { from, to: today, bucket: 'day' as const, prevFrom: addMonths(from, -1), prevTo: addMonths(today, -1) };
   }
   if (period === '30d') return { from: addDays(today, -29), to: today, bucket: 'day' as const, prevFrom: addDays(today, -59), prevTo: addDays(today, -30) };
   const n = period === '3m' ? 3 : period === '6m' ? 6 : 12;

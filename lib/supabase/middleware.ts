@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { freshSession } from '@/lib/sessionCookie';
 
 /**
  * Refreshes the auth cookie on every request and sends signed-out visitors to /login.
@@ -9,6 +10,10 @@ import { NextResponse, type NextRequest } from 'next/server';
 export async function updateSession(request: NextRequest) {
   const headers = new Headers(request.headers);
   headers.set('x-pathname', request.nextUrl.pathname);
+  // NFR-11: while the login is good for more than a minute, let the page through without asking Supabase (a trip to
+  // London from India). The London server still checks the login for every page, and the database checks every read.
+  if (freshSession(request.cookies.getAll()) && !request.nextUrl.pathname.startsWith('/login'))
+    return NextResponse.next({ request: { headers } });
   let response = NextResponse.next({ request: { headers } });
   const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     cookies: {

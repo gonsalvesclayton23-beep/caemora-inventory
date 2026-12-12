@@ -30,8 +30,9 @@ export const GROUP_NAME = 'Caemora Group';
 export const GROUP_COMPANIES = ['CMR', 'ARC', 'YD', 'GOE', 'GOA', 'GEN', 'ALS'] as const;
 export type GroupCompany = (typeof GROUP_COMPANIES)[number];
 
-export type SalesPeriod = 'last_month' | '3m' | '6m' | '12m' | 'this_year' | 'last_year' | 'all';
+export type SalesPeriod = 'this_month' | 'last_month' | '3m' | '6m' | '12m' | 'this_year' | 'last_year' | 'all';
 export const SALES_PERIODS: { key: SalesPeriod; label: string }[] = [
+  { key: 'this_month', label: 'This month' },   // DSH-14
   { key: 'last_month', label: 'Last month' }, { key: '3m', label: 'Last 3 months' }, { key: '6m', label: 'Last 6 months' },
   { key: '12m', label: 'Last 12 months' }, { key: 'this_year', label: 'This year' }, { key: 'last_year', label: 'Last year' }, { key: 'all', label: 'All' },
 ];
@@ -52,6 +53,8 @@ export function salesPeriod(period: SalesPeriod, today: string, earliest?: strin
   const back = (ms: string[]) => ms.map((m) => addMonth(m, -12));
   if (period === 'this_year') { const months = span(`${year}-01-01`, thisMonth); return { months, prev: null, lastYear: back(months) }; }
   if (period === 'last_year') { const months = span(`${year - 1}-01-01`, `${year - 1}-12-01`); return { months, prev: null, lastYear: back(months) }; }
+  // DSH-14 AC2: this month so far, against last month and the same month last year
+  if (period === 'this_month') return { months: [thisMonth], prev: [addMonth(thisMonth, -1)], lastYear: back([thisMonth]) };
   if (period === 'all') return { months: span(earliest && earliest < thisMonth ? earliest : thisMonth, thisMonth), prev: null, lastYear: null };
   const n = period === 'last_month' ? 1 : period === '3m' ? 3 : period === '6m' ? 6 : 12;
   const months = span(addMonth(thisMonth, -n), addMonth(thisMonth, -1));
