@@ -9,6 +9,7 @@ import { CourierInvoiceForm } from './CourierInvoiceForm';
 import { DeleteBox } from './DeleteBox';
 import { fmtCur } from '@/lib/supplier';
 import { boxBreakdown } from '@/lib/boxflow';
+import { TrackingCard } from '@/components/Tracking';
 import { kindLabel, SUPPLIER_COUNTRIES } from '@/lib/suppliers';
 
 export const dynamic = 'force-dynamic';
@@ -33,6 +34,8 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
     ? await supabase.from('purchase_lines').select('id, remarks, vendor_id').in('id', lineIds)
     : { data: [] };
   // SHP-14: who the box's products were bought from, with their details from the supplier catalogue
+  // SHP-15: the carrier's live status for the box's tracking number
+  const { data: tracking } = s.tracking_no ? await supabase.from('shipment_tracking').select('*').eq('shipment_id', s.id).maybeSingle() : { data: null };
   const vendorIds = [...new Set((remarks ?? []).map((r: any) => r.vendor_id).filter(Boolean))];
   const { data: suppliers } = vendorIds.length
     ? await supabase.from('vendors').select('id, code, name, kind, contact_name, phone, email, city, country, lead_time_days, payment_terms').in('id', vendorIds).order('name')
@@ -107,6 +110,10 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
           ))}</div>
         )}
       </header>
+      {s.tracking_no && (
+        <TrackingCard shipmentId={s.id} trackingNo={s.tracking_no} t={(tracking as any) ?? null} boxStatus={s.status}
+          enabled={!!process.env.TRACK17_API_KEY} canRefresh={!!me && isStaff(me)} />
+      )}
       {/* SHP-14: the supplier(s) of this box */}
       {!!suppliers?.length && (
         <section className="card">

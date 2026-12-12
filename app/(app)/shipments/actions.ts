@@ -1,5 +1,8 @@
 'use server';
 import { revalidatePath } from 'next/cache';
+import { after } from 'next/server';
+import { getProfile, isStaff } from '@/lib/auth';
+import { adminClient, syncTracking } from '@/lib/tracking-sync';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { friendlyError, type Result } from '@/lib/data';
@@ -66,6 +69,8 @@ export async function saveShipment(_: unknown, form: FormData): Promise<Result> 
   if (destination === 'amazon' || destination === 'home') patch.destination = destination;
   const { error } = await supabase.from('shipments').update(patch).eq('id', id);
   if (error) return { error: friendlyError(error) };
+  // SHP-15 AC1: a box with a tracking number starts (or keeps) being tracked
+  if (patch.tracking_no) after(() => syncTracking(adminClient(), [id]).then(() => undefined));
 
   revalidatePath('/shipments');
   revalidatePath(`/shipments/${id}`);
@@ -127,6 +132,8 @@ export async function createShipment(_: unknown, form: FormData): Promise<Result
     created_on: s('created_on'), notes: s('notes'), status: 'in_transit', weight_kg: weight.kg,
   }).select('id').single();
   if (error) return { error: friendlyError(error) };
+  // SHP-15 AC1: tracking starts as soon as a box is created with a tracking number
+  if (s('tracking_no')) after(() => syncTracking(adminClient(), [data.id]).then(() => undefined));
   revalidatePath('/shipments');
   redirect(`/shipments/${data.id}?created=1`);
 }
@@ -191,4 +198,14 @@ export async function cancelBoxDeletion(requestId: number, shipmentId: number): 
   revalidatePath(`/shipments/${shipmentId}`);
   revalidatePath('/issues');
   return { ok: true, status: 'Request withdrawn.' };
+}
+
+/** SHP-15 AC2: the Refresh button on a box: ask the carrier now. */
+export async function refreshTracking(shipmentId: number): Promise<Result> {
+  const me = await getProfile();
+  if (!me || !isStaff(me)) return { error: 'Only admins and the India team can refresh tracking.' };
+  const r = await syncTracking(adminClient(), [shipmentId]);
+  revalidatePath(`/shipments/${shipmentId}`);
+  revalidatePath('/shipments');
+  return r.error ? { error: `Couldn't get tracking: ${r.error}` } : { ok: true, status: 'Updated.' };
 }

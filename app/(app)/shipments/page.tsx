@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { TrackingChip } from '@/components/Tracking';
 import { Filters } from '@/components/Filters';
 import { referenceData } from '@/lib/data';
 import { getProfile, isSuperAdmin } from '@/lib/auth';
@@ -28,7 +29,7 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
   const supabase = await createClient();
 
   let q = supabase.from('shipments')
-    .select('id, period_month, company_code, channel, box_no, amazon_shipment_id, tracking_no, created_on, created_at, status, received_on, weight_kg, purchase_lines:shipment_items(qty, short_qty, defective_qty), bills:courier_invoice_boxes(courier_invoices(invoice_no))')
+    .select('id, period_month, company_code, channel, box_no, amazon_shipment_id, tracking_no, created_on, created_at, status, received_on, weight_kg, tracking:shipment_tracking(status, carrier), purchase_lines:shipment_items(qty, short_qty, defective_qty), bills:courier_invoice_boxes(courier_invoices(invoice_no))')
     .order('created_on', { ascending: false, nullsFirst: false }).order('id', { ascending: false }).limit(300);
   if (status !== 'all') q = q.eq('status', status);
   if (sp.month) q = q.eq('period_month', sp.month);
@@ -87,6 +88,8 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
                 </div>
                 <span className="flex shrink-0 flex-col items-end gap-1">
                   <span className={`rounded px-2 py-0.5 text-xs ${STATUS_STYLE[s.status]}`}>{STATUS_LABEL[s.status]}</span>
+                  {/* SHP-15 AC3: the carrier's live status */}
+                  <TrackingChip t={(Array.isArray(s.tracking) ? s.tracking[0] : s.tracking) ?? null} boxStatus={s.status} />
                   {waiting.has(s.id) && <span className="rounded bg-red-100 px-2 py-0.5 text-xs text-red-800 dark:bg-red-950 dark:text-red-200">Deletion requested</span>}
                 </span>
               </div>
