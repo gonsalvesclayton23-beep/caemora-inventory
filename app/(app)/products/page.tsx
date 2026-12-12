@@ -66,7 +66,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                   <td className="whitespace-nowrap tabular-nums text-xs text-slate-500">{p.cae_code}</td>
                   <td className="text-sm text-slate-600">{p.parent_name ?? '—'}</td>
                   <td>
-                    <span>{p.name}</span>
+                    {/* PRD-19: opens the product's page, where it is edited */}
+                    <Link href={`/products/${p.id}`} className="font-medium text-indigo-700 hover:underline dark:text-indigo-300">{p.name}</Link>
                     {p.category === 'consumable' && <span className="ml-2 text-xs text-slate-500">consumable</span>}
                     {p.notes && <div className="max-w-md truncate text-xs text-slate-400" title={p.notes}>{p.notes}</div>}
                   </td>

@@ -167,10 +167,12 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | PRD-16 | Every product has an agreed product cost and courier per unit, with currency (₹, £, $, ¥), required when it is created anywhere; shown and edited in the Products catalogue's right-hand column; a purchase above it is flagged | All (edit: Admin; change approved by Super admin) | Built |
 | PRD-17 | Other platforms' SKUs on a product (eBay, Etsy, Shopify, OnBuy, TikTok Shop, other), optional when it is created | Admin, Data entry | Built |
 | PRD-18 | Parent field on a new product lists the parents already in the catalogue as you type (e.g. "b" → Bread); choosing one fills it in | Admin, Data entry | Built |
+| PRD-19 | Click a product on Products catalogue to open its page and edit its name, parent, notes, listings (company, channel, FNSKU, ASIN, SKU), other SKUs and agreed cost | All (edit: Admin, Data entry; remove: Admin; cost: Admin) | Built |
 | MRG-24 | Product margins: each platform cell shows the profit per unit in £ as well as the price and ROI | Admin, Viewer | Built |
 | MRG-25 | New margin line: choose the product as you type; the line opens filled from the product (a product not in the catalogue goes to Check a margin, MRG-26) | Admin | Built |
 | MRG-26 | Check a margin: work out a product's margin on every platform without saving it or adding it to the catalogue; an admin can then add it to the catalogue and save the line in one step | All (add: Admin) | Built |
 | MRG-27 | Check a margin stands out (coloured buttons on Product margins and New line); the check always shows a Create product in catalogue button | All (create: Admin) | Built |
+| MRG-28 | Fix: editing an existing margin line saves its name, ASIN and FNSKU (they were silently dropped) | Admin | Built |
 | RET-06 | Amazon removal orders: products, parcels, Return/Disposal/Liquidation, two checks, claim window | All (edit: Admin, Data entry) | Built |
 | RET-07 | Customer returns: refund type, date, return postage; returnless = loss; SAFE-T claim / eBay case | All (edit: Admin, Data entry) | Built |
 | DSH-08 | Dashboard sales tiles: Line / Bars switch | All | Built |
@@ -373,6 +375,23 @@ This replaces the "Agreed courier / unit … from month" column (the rate card).
 
 - **AC1** Given parents Bread (3 products), Bakery Co and Tiger Balm exist. When I type "b" in Parent on a new product. Then Bakery Co, Bread and Tiger Balm are listed (those starting with "b" first), once each with how many products they have.
 - **AC2** Choosing one fills in Parent. This is the same on + New product (Products catalogue) and when a product is created from Product margins' New line or the product picker. A new parent can still be typed.
+
+### PRD-19  Open a product and edit it  \[Built\]
+
+**As** the UK admin **I want** to click a product on Products catalogue and edit its details **so that** I can add or correct its ASIN, FNSKU and SKUs after it was created.
+
+- **AC1** Each product name on Products catalogue is a link that opens the product's page (CAE ID, name, last bought, links to its stock and its margin line).
+- **AC2** Staff (admins and data entry) edit the name, parent and notes. A blank name is refused; a name already used by another product is refused ("Already created: …").
+- **AC3** Listings: each company's channel, FNSKU, ASIN and SKU can be changed and a new listing added. An ASIN must be 10 letters and numbers ("An ASIN is 10 letters and numbers, e.g. B0DFZJVQJN"); a listing needs an FNSKU, ASIN or SKU; an FNSKU or ASIN already on another product is refused.
+- **AC4** Other platforms' SKUs (PRD-17) can be added by staff; changing or removing a saved SKU, or removing a listing, is for admins (removing asks to confirm).
+- **AC5** The agreed cost and courier per unit are edited on the page too (admins; a change to an existing figure waits for the super admin, PRD-12).
+- **AC6** Viewers see the page read only.
+
+### MRG-28  Edited margin line keeps its ASIN and FNSKU (fix)  \[Built\]
+
+**As** the UK admin **I want** a change to a margin line's name, ASIN or FNSKU to be saved **so that** what I type is kept.
+
+- **AC1** Given an existing margin line. When I change its name, ASIN or FNSKU (or clear them) and save. Then the new values are kept, and the line stays linked to its catalogue product. (A comment in the database function had swallowed these three fields since 4 Dec 2026; costs, owner and notes were saved.)
 
 ### INV-09  CAE ID in Inventory  \[Built\]
 
@@ -1019,6 +1038,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 9 Dec 2026 | SUP-14 Supplier checks as a tab inside Suppliers; DSH-10 quote of the day (fixed list in the app) |
 | 11 Dec 2026 | UI-07 Boxes on Purchases: shaded header and coloured edge, alternating indigo/teal |
 | 12 Dec 2026 | SHP-15 Live tracking of a box's UK tracking number through 17TRACK (all common UK carriers), every 4 hours until delivered |
+| 15 Dec 2026 | PRD-19 each catalogue product opens its own page to edit details, listings, other SKUs and agreed cost; MRG-28 fix: an edited margin line keeps its ASIN, FNSKU and name |
 | 11 Dec 2026 | PUR-11 / SHP-14 Supplier named on each box on Purchases, and a Supplier card with the details on the box |
 | 11 Dec 2026 | MRG-27 Check a margin as coloured buttons; Create product in catalogue always on the check (asks to confirm below the ROI target) |
 | 11 Dec 2026 | MRG-26 Check a margin: a new product's margin is checked without saving; it is added to the catalogue (with its margin line) only once a platform reaches the ROI target |
