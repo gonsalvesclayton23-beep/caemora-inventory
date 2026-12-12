@@ -84,6 +84,7 @@ export async function updateUnitCosts(_: unknown, f: FormData): Promise<{ ok?: b
   const supabase = await createClient();
   const { error } = await supabase.from('products').update(parsed.costs).eq('id', id);
   if (error) return { error: friendlyError(error) ?? "Could not save." };
+  revalidatePath(`/products/${id}`);
   const { data: held } = await supabase.from('price_change_requests').select('id').eq('kind', 'rate_card').eq('entity_id', id)
     .eq('status', 'pending').gte('requested_at', new Date(Date.now() - 60_000).toISOString()).limit(1);
   revalidatePath('/products');

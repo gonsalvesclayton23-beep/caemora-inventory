@@ -16,8 +16,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   const me = await getProfile();
   const supabase = await createClient();
   let query = supabase.from('products')
-    .select(`id, cae_code, parent_name, name, category, agreed_unit_price, agreed_price_currency, agreed_courier_per_unit, agreed_courier_currency, agreed_courier_from, notes, product_skus(platform, sku), ${company ? 'listings!inner' : 'listings'}(company_code, channel, fnsku, asin, sku)`)
-    .eq('active', true).order('cae_code').limit(400);
+    .select(`id, cae_code, parent_name, name, category, agreed_unit_price, agreed_price_currency, agreed_courier_per_unit, agreed_courier_currency, agreed_courier_from, notes${company ? ', listings!inner(company_code)' : ''}`)
+    .eq('active', true).order('cae_code').limit(400);   // PRD-20: listings and other SKUs are on each product's page, not here
   // PRD-10: search by name or CAE ID (PRD-14: or parent name)
   if (q) { const s = q.replace(/[%,()]/g, ' ').trim(); query = query.or(`name.ilike.%${s}%,parent_name.ilike.%${s}%,cae_code.ilike.%${s}%`); }
   if (company) query = query.eq('listings.company_code', company.toUpperCase());
@@ -57,7 +57,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
       {error && <p className="text-red-600">{error.message}</p>}
       <div className="card overflow-x-auto">
         <table className="table">
-          <thead><tr><th>CAE ID</th><th>Parent</th><th>Product</th><th>Listings</th><th>Last bought</th><th className="num">Agreed cost / unit</th></tr></thead>
+          <thead><tr><th>CAE ID</th><th>Parent</th><th>Product</th><th>Last bought</th><th className="num">Agreed cost / unit</th></tr></thead>
           <tbody>
             {(products ?? []).map((p: any) => {
               const l = last.get(p.id);
@@ -66,13 +66,10 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                   <td className="whitespace-nowrap tabular-nums text-xs text-slate-500">{p.cae_code}</td>
                   <td className="text-sm text-slate-600">{p.parent_name ?? '—'}</td>
                   <td>
-                    <span>{p.name}</span>
+                    {/* PRD-19: opens the product's page, where it is edited */}
+                    <Link href={`/products/${p.id}`} className="font-medium text-indigo-700 hover:underline dark:text-indigo-300">{p.name}</Link>
                     {p.category === 'consumable' && <span className="ml-2 text-xs text-slate-500">consumable</span>}
                     {p.notes && <div className="max-w-md truncate text-xs text-slate-400" title={p.notes}>{p.notes}</div>}
-                  </td>
-                  <td className="text-xs text-slate-500">
-                    {p.listings.map((x: any) => <div key={`${x.company_code}${x.fnsku ?? x.asin ?? x.channel}`}>{x.company_code} · {x.channel}{x.fnsku ? ` · ${x.fnsku}` : ''}{x.asin ? ` · ${x.asin}` : ''}{x.sku ? ` · ${x.sku}` : ''}</div>)}
-                    {(p.product_skus ?? []).map((x: any) => <div key={x.platform}>{x.platform} · {x.sku}</div>)}
                   </td>
                   <td className="whitespace-nowrap text-xs">{l ? <>{money(l.unit_price, l.currency)} + {money(l.courier_per_unit, l.currency)}<div className="text-slate-500">{monthLabel(l.period_month)}</div></> : '—'}</td>
                   <td className="num">
