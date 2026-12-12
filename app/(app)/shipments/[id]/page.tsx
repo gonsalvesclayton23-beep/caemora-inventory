@@ -1,3 +1,5 @@
+import { after } from 'next/server';
+import { adminClient, syncTracking } from '@/lib/tracking-sync';
 import Link from 'next/link';
 import { payTone } from '@/lib/payTone';
 import { notFound } from 'next/navigation';
@@ -17,6 +19,8 @@ export const dynamic = 'force-dynamic';
 export default async function ShipmentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ created?: string; saved?: string }> }) {
   const { id } = await params;
   const { created, saved } = await searchParams;
+  // SHP-15: boxes on their way not checked for 4 hours are refreshed in the background (the scheduled job only runs daily)
+  after(() => syncTracking(adminClient(), 'due').then(() => undefined));
   const me = await getProfile();
   const supabase = await createClient();
   const [{ data: s }, { data: lines }] = await Promise.all([

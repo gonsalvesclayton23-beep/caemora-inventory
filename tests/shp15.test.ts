@@ -85,14 +85,18 @@ test('SHP-15 AC4: a link to the carrier\'s own tracking page, or to 17TRACK for 
   assert.equal(trackingLink(null, 'A B/1'), 'https://t.17track.net/en#nums=A%20B%2F1');
 });
 
-test('SHP-15 AC1/AC2/AC5: saving a tracking number starts tracking; a 4-hourly job and a Refresh button update it; the key stays on the server', () => {
+test('SHP-15 AC1/AC2/AC5: saving a tracking number starts tracking; a daily job, opening Shipments or a box, and a Refresh button update it; the key stays on the server', () => {
   const actions = read('app/(app)/shipments/actions.ts');
   assert.match(actions, /after\(\(\) => syncTracking\(/, 'tracking starts when a box with a tracking number is saved');
   assert.match(actions, /export async function refreshTracking\(/);
   const cron = read('app/api/cron/tracking/route.ts');
   assert.match(cron, /req\.headers\.get\('authorization'\) !== `Bearer \$\{secret\}`/);
   assert.match(cron, /syncTracking\(admin, 'due'\)/);
-  assert.match(read('vercel.json'), /"path": "\/api\/cron\/tracking", "schedule": "0 \*\/4 \* \* \*"/);
+  // changed 15 Dec 2026: Vercel's Hobby plan refuses to deploy a job that runs more than once a day (the 4-hourly job broke the
+  // deploys of #68 and #69), so the job runs daily and opening Shipments or a box refreshes boxes not checked for 4 hours
+  assert.match(read('vercel.json'), /"path": "\/api\/cron\/tracking", "schedule": "\d+ \d+ \* \* \*"/);
+  for (const f of ['app/(app)/shipments/page.tsx', 'app/(app)/shipments/[id]/page.tsx'])
+    assert.match(read(f), /after\(\(\) => syncTracking\(adminClient\(\), 'due'\)/, f);
   const sync = read('lib/tracking-sync.ts');
   assert.match(sync, /process\.env\.TRACK17_API_KEY/);
   assert.doesNotMatch(sync + read('lib/tracking.ts'), /NEXT_PUBLIC_TRACK/, 'the key is never sent to the browser');
@@ -106,4 +110,13 @@ test('SHP-15 AC1/AC2/AC5: saving a tracking number starts tracking; a 4-hourly j
 test('SHP-15: guide and requirements', () => {
   const g = read('docs/how-it-works.md'), r = read('docs/requirements.md');
   assert.match(r, /\| SHP-15 \|/); assert.match(r, /### SHP-15/); assert.match(g, /SHP-15/); assert.match(g, /TRACK17_API_KEY/);
+});
+
+test('Deploys: every scheduled job runs at most once a day (Vercel Hobby refuses to deploy anything more frequent)', () => {
+  const crons = JSON.parse(read('vercel.json')).crons as { path: string; schedule: string }[];
+  for (const c of crons) {
+    const [min, hour] = c.schedule.split(' ');
+    assert.match(min, /^\d+$/, `${c.path}: one minute of the hour`);
+    assert.match(hour, /^\d+$/, `${c.path}: one hour of the day`);
+  }
 });

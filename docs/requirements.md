@@ -194,7 +194,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | SHP-12 | Shipments opens on All boxes; every status can be chosen | All | Built |
 | SHP-13 | A box shows its cost product by product: units, product cost and courier per unit and in total, line total, paid and left to pay, with totals | Admin, viewer | Built |
 | SHP-14 | A box shows its supplier(s): name (linked to the supplier's page), supplier ID, type, place, contact, phone, email, lead time and payment terms | All | Built |
-| SHP-15 | Live tracking: a box's UK tracking number shows the carrier (worked out from the number) and its latest status from the carrier, refreshed every 4 hours until delivered, with a Refresh button; "Delivered, not received yet" stands out | All (refresh: staff) | Built |
+| SHP-15 | Live tracking: a box's UK tracking number shows the carrier (worked out from the number) and its latest status from the carrier, refreshed daily and whenever Shipments or a box is opened more than 4 hours after the last check, until delivered, with a Refresh button; "Delivered, not received yet" stands out | All (refresh: staff) | Built |
 | SUP-04 | A reason is required when courier or price is above the supplier's last line; box ₹/kg shown on the box | Admin, Data entry | Built |
 | LOS-05 | Refunds & losses: one register; reason (admin list), source linked to its record, value at landed cost (£ and ₹), "Value needed"; shortage case outcomes create losses | All (edit: Admin, Data entry) | Built |
 | LOS-06 | Reimbursements against a loss (£ or ₹, units); gross − reimbursed = net; units still open | All (edit: Admin, Data entry) | Built |
@@ -800,7 +800,7 @@ This replaces PAY-02 (opening / closing payments).
 **As** the UK admin **I want** a box's UK tracking number to show the carrier's own status **so that** I know where each box is without checking Royal Mail, Evri, DPD, DX or UPS one by one.
 
 - **AC1** Given a box is saved with a UK tracking number (from the label the supplier sends). Then CIMS asks the tracking service (17TRACK), which works out the carrier from the number (Royal Mail, Parcelforce, Evri, DPD, DX, UPS, Yodel, InPost, DHL, FedEx …), and the box shows a **Tracking** card: carrier, status (e.g. In transit, Out for delivery, Delivered 12 Dec 10:41, Problem: check with the carrier), the latest update with its place and time, and all updates on request.
-- **AC2** Boxes on their way are checked again every 4 hours until the carrier says delivered (or 60 days pass); received, closed and cancelled boxes are not. Admins and the India team can press **Refresh** to check now. A new tracking number starts again.
+- **AC2** Boxes on their way are checked again once a day, and whenever Shipments or a box is opened more than 4 hours after their last check (changed 15 Dec 2026: was every 4 hours by a scheduled job, which Vercel's plan refuses), until the carrier says delivered (or 60 days pass); received, closed and cancelled boxes are not. Admins and the India team can press **Refresh** to check now. A new tracking number starts again.
 - **AC3** The Shipments list shows each box's tracking status; a box the carrier has delivered but that isn't received in CIMS shows **Delivered, not received yet** (amber), and its page says to count it and mark it received.
 - **AC4** The tracking number opens the carrier's own tracking page (Royal Mail, Parcelforce, Evri, DPD, UPS, Yodel) or 17TRACK's page for any other. Until the 17TRACK key is added, the card says live tracking isn't switched on yet and the link still works.
 - **AC5** The 17TRACK key is kept in Vercel and never reaches the browser; only the server stores tracking results; everyone who can see a box can read them.
@@ -1047,6 +1047,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 12 Dec 2026 | SHP-15 Live tracking of a box's UK tracking number through 17TRACK (all common UK carriers), every 4 hours until delivered |
 | 15 Dec 2026 | PRD-19 each catalogue product opens its own page to edit details, listings, other SKUs and agreed cost; MRG-28 fix: an edited margin line keeps its ASIN, FNSKU and name |
 | 15 Dec 2026 | PRD-20 the Listings column taken off Products catalogue (Clayton doesn't need it there); listings and other SKUs are seen and edited on the product's page; the Company filter still works |
+| 15 Dec 2026 | SHP-15 AC2 changed: the tracking job runs once a day (06:10 UTC) instead of every 4 hours, because Vercel's Hobby plan refuses to deploy a job that runs more often (the deploys of #68 and #69 failed); opening Shipments or a box refreshes boxes not checked for 4 hours |
 | 11 Dec 2026 | PUR-11 / SHP-14 Supplier named on each box on Purchases, and a Supplier card with the details on the box |
 | 11 Dec 2026 | MRG-27 Check a margin as coloured buttons; Create product in catalogue always on the check (asks to confirm below the ROI target) |
 | 11 Dec 2026 | MRG-26 Check a margin: a new product's margin is checked without saving; it is added to the catalogue (with its margin line) only once a platform reaches the ROI target |
