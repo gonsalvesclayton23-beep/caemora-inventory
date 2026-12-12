@@ -29,7 +29,8 @@ for (const id of ['PRD-09', 'MRG-20']) {
 }
 test('PRD-09 / MRG-20: both screens show the list under "Already created" from the first letter', () => {
   const purchase = readFileSync('app/(app)/purchases/new/PurchaseForm.tsx', 'utf8'), margins = readFileSync('app/(app)/margins/ProductForm.tsx', 'utf8');
-  assert.match(purchase, /Already created/);
+  // changed by PUR-16 (16 Dec 2026): New purchase no longer creates products; they are added in the Products catalogue first: the catalogue's products are still listed from the first letter
+  assert.match(purchase, /sorted\.map\(\(p\) =>/);
   assert.match(margins, /Already created/);
   assert.doesNotMatch(readFileSync('app/(app)/purchases/actions.ts', 'utf8'), /if \(term\.length < 2\) return \[\]/);
 });

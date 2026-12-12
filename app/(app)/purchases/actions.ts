@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { friendlyError, type Result } from '@/lib/data';
 import { duplicateMessage, findDuplicates } from '@/lib/duplicates';
 import { validateWeight } from '@/lib/supplier';
+import { boxDestination, catalogueCost } from '@/lib/purchaseEntry';
 
 export interface ProductHit {
   id: number;
@@ -13,8 +14,10 @@ export interface ProductHit {
   parent_name?: string | null;
   cae_code?: string;
   agreed_courier_per_unit: number | null;
-  agreed_courier_currency: 'INR' | 'GBP';
-  listings: { id: number; company_code: string; channel: string; fnsku: string | null; asin: string | null }[];
+  agreed_courier_currency: string;
+  agreed_unit_price: number | null;       // PUR-16: the catalogue's figures, used (locked) on a purchase
+  agreed_price_currency: string;
+  listings: { id: number; company_code: string; channel: string; fnsku: string | null; asin: string | null; sku: string | null }[];
   last: { unit_price: number | null; courier_per_unit: number; currency: 'INR' | 'GBP'; period_month: string } | null;
   /** SUP-04: each supplier's last stock line for the product (vendor id → line) */
   lastByVendor?: Record<number, { unit_price: number | null; courier_per_unit: number; currency: 'INR' | 'GBP'; period_month: string; invoice_no: string | null }>;
@@ -25,7 +28,7 @@ export async function searchProducts(q: string): Promise<ProductHit[]> {
   const term = q.trim();
   if (term.length < 1) return [];   // PRD-09: from the first letter
   const supabase = await createClient();
-  const select = 'id, name, parent_name, cae_code, agreed_courier_per_unit, agreed_courier_currency, listings(id, company_code, channel, fnsku, asin)';
+  const select = 'id, name, parent_name, cae_code, agreed_unit_price, agreed_price_currency, agreed_courier_per_unit, agreed_courier_currency, listings(id, company_code, channel, fnsku, asin, sku)';
   const safe = term.replace(/[%,()"\\]/g, ' ');
 
   const [byName, byCode] = await Promise.all([
@@ -101,7 +104,7 @@ export interface PurchaseInput {
   invoiceNo: string;
   invoiceDate: string;
   shipment: { mode: 'none' } | { mode: 'existing'; id: number } |
-    { mode: 'new'; boxNo: string; amazonShipmentId: string; trackingNo: string; courier: string; createdOn: string; weightKg: string };
+    { mode: 'new'; boxNo: string; amazonShipmentId: string; trackingNo: string; courier: string; createdOn: string; weightKg: string; destination: string; address?: string };
   lines: { productId: number; listingId: number | null; description: string; qty: number; unitPrice: number | null; courierPerUnit: number; remarks: string; increaseReason?: string }[];
   invoiceFile?: { path: string; name: string; type: string; size: number } | null;
 }
@@ -112,19 +115,32 @@ export async function savePurchase(input: PurchaseInput) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.invoiceDate)) return { error: 'Enter the invoice date.' };
   input.month = `${input.invoiceDate.slice(0, 7)}-01`; // INV-01: filed in the invoice's month
   if (input.lines.some((l) => !(l.qty > 0))) return { error: 'Every line needs a quantity.' };
+  // PUR-16 AC2: price and courier per unit are taken from the Products catalogue here, whatever the browser sent
+  const { data: cat } = await supabase.from('products').select('id, name, agreed_unit_price, agreed_price_currency, agreed_courier_per_unit, agreed_courier_currency')
+    .in('id', [...new Set(input.lines.map((l) => l.productId))]);
+  const byId = new Map((cat ?? []).map((p: any) => [p.id, p]));
+  for (const l of input.lines) {
+    const p = byId.get(l.productId);
+    if (!p) return { error: `${l.description}: not in the Products catalogue.` };
+    const c = catalogueCost(p, input.currency);
+    if ('error' in c) return { error: `${p.name}: ${c.error}` };
+    l.unitPrice = c.unitPrice; l.courierPerUnit = c.courierPerUnit;
+  }
 
   let shipmentId: number | null = null;
   if (input.shipment.mode === 'existing') shipmentId = input.shipment.id;
   if (input.shipment.mode === 'new') {
     const s = input.shipment;
-    const w = validateWeight(s.weightKg);   // SUP-01 AC1: a new box needs its weight
+    const w = validateWeight(s.weightKg, { optional: true });   // PUR-14: weight optional (checked when given)
     if ('error' in w) return { error: w.error };
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(s.createdOn)) return { error: 'Enter the date the box was sent.' };   // PUR-09 AC2
+    const sent = /^\d{4}-\d{2}-\d{2}$/.test(s.createdOn) ? s.createdOn : null;   // PUR-14: date sent optional
+    const d = boxDestination({ destination: s.destination, amazonShipmentId: s.amazonShipmentId });   // PUR-13: FBA (needs the ID) or FBM (home)
+    if ('error' in d) return { error: d.error };
     const { data, error } = await supabase.from('shipments').insert({
       period_month: input.month, company_code: input.company, box_no: s.boxNo || null,
-      amazon_shipment_id: s.amazonShipmentId.trim().toUpperCase() || null, tracking_no: s.trackingNo.trim() || null,
-      courier: s.courier || null, created_on: s.createdOn || null, weight_kg: w.kg,
-      channel: s.amazonShipmentId ? 'FBA' : 'FBM', status: 'in_transit',
+      amazon_shipment_id: d.amazonShipmentId, tracking_no: s.trackingNo.trim() || null,
+      courier: s.courier || null, created_on: sent, weight_kg: w.kg,
+      channel: d.channel, destination: d.destination, status: 'in_transit',
     }).select('id').single();
     if (error) return { error: friendlyError(error) };
     shipmentId = data.id;
@@ -150,13 +166,14 @@ export async function savePurchase(input: PurchaseInput) {
     });
   }
   revalidatePath('/purchases');
+  revalidatePath('/shipments');
   revalidatePath('/');
-  // PUR-09 AC3: a boxed purchase opens its box (what it cost, paid, left to pay)
-  if (shipmentId) redirect(`/shipments/${shipmentId}?saved=${input.lines.length}`);
+  // PUR-18 AC1: back on Purchases, the new purchase at the top (its box opens from there; was PUR-09 AC3: open the box)
   redirect(`/purchases?month=${input.month}&saved=${input.lines.length}`);
 }
 
-const LINE_FIELDS = ['qty', 'unit_price', 'courier_per_unit', 'currency', 'invoice_no', 'invoice_date', 'defective_qty', 'short_qty',
+// PUR-16 AC2: price, courier per unit and currency come from the catalogue and are not edited on a line
+const LINE_FIELDS = ['qty', 'invoice_no', 'invoice_date', 'defective_qty', 'short_qty',
   'checked_by', 'remarks', 'remarks_2', 'company_code', 'vendor_id', 'amazon_case_id', 'reimbursement_id', 'reimbursed_gbp', 'increase_reason'] as const;
 
 export async function updateLine(_: unknown, form: FormData): Promise<Result> {
@@ -188,4 +205,19 @@ export async function deleteLine(_: unknown, form: FormData): Promise<Result> {
   if (error) return { error: friendlyError(error) };
   revalidatePath('/purchases');
   redirect('/purchases');
+}
+
+/** PUR-12 AC2: change the supplier of a box's products after the purchase was saved (each line can also be changed on its own page). */
+export async function changeBoxSupplier(_: unknown, form: FormData): Promise<Result> {
+  const vendorId = Number(form.get('vendor_id'));
+  const ids = String(form.get('line_ids') ?? '').split(',').map(Number).filter((x) => x > 0);
+  if (!vendorId) return { error: 'Choose the supplier.' };
+  if (!ids.length) return { error: 'Nothing to change.' };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from('purchase_lines').update({ vendor_id: vendorId }).in('id', ids).select('id');
+  if (error) return { error: friendlyError(error) };
+  if (!data?.length) return { error: 'You do not have permission to do that.' };
+  revalidatePath('/purchases');
+  revalidatePath('/shipments');
+  return { ok: true, status: `Supplier changed on ${data.length} line${data.length === 1 ? '' : 's'}.` };
 }

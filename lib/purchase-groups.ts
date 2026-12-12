@@ -90,8 +90,9 @@ export function groupByShipment<L extends GroupLine>(lines: L[], items: GroupIte
     const s = known.get(sid) ?? { id: sid, box_no: null, amazon_shipment_id: null, tracking_no: null, company_code: null, company_name: null, status: '', destination: null, created_on: null };
     return summarise(s, shipmentTitle(s), rows);
   });
-  // newest shipment first
-  groups.sort((a, b) => String(b.shipment!.created_on ?? '').localeCompare(String(a.shipment!.created_on ?? '')) || b.shipment!.id - a.shipment!.id);
+  // PUR-18: the box entered last first (its newest line), so a purchase just saved is at the top; then the newest box
+  const latest = (g: Group<L>) => Math.max(...g.rows.map((r) => r.line.id));
+  groups.sort((a, b) => latest(b) - latest(a) || b.shipment!.id - a.shipment!.id);
   if (loose.length) groups.push(summarise(null, 'Not in a shipment yet', loose));
   return groups;
 }

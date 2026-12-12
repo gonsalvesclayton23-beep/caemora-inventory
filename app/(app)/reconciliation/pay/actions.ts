@@ -1,4 +1,5 @@
 'use server';
+import { parseAmount } from '@/lib/format';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { friendlyError, type Result } from '@/lib/data';
@@ -12,9 +13,9 @@ export interface PayInput {
 
 /** PAY-05: record a payment from the UK and link it to the ticked boxes (oldest first); PAY-03 AC3: keep what was shown. */
 export async function recordPayment(p: PayInput): Promise<Result> {
-  const amount = Number(p.amount);
+  const amount = parseAmount(p.amount) ?? NaN;   // PAY-09: commas allowed, decimals kept
   if (!(amount > 0)) return { error: 'Enter the amount paid.' };
-  if (p.amountGbp && !(Number(p.amountGbp) > 0)) return { error: 'Enter the £ that left the account, or leave it blank.' };
+  if (p.amountGbp && !((parseAmount(p.amountGbp) ?? 0) > 0)) return { error: 'Enter the £ that left the account, or leave it blank.' };
   if (!p.paidOn) return { error: 'Enter the date paid.' };
   if (!p.items.length) return { error: 'Tick the boxes this payment is for.' };
   if (!p.method) return { error: 'Choose how it was paid.' };
@@ -23,7 +24,7 @@ export async function recordPayment(p: PayInput): Promise<Result> {
   const { error } = await supabase.rpc('record_payment', { p: {
     vendor_id: p.vendorId, company_code: p.company, currency: p.currency, period_month: `${p.paidOn.slice(0, 7)}-01`, kind: 'other',   // PAY-07 AC2: filed in the month it was paid
     amount,
-    amount_gbp: p.amountGbp ? Number(p.amountGbp) : null, paid_on: p.paidOn, method: p.method.trim() || null, reference: p.reference.trim() || null,
+    amount_gbp: p.amountGbp ? parseAmount(p.amountGbp) : null, paid_on: p.paidOn, method: p.method.trim() || null, reference: p.reference.trim() || null,
     paid_from_company: other ? null : p.paidFromCompany || p.company, paid_from: other ? 'Personal / other' : p.paidFromCompany || p.company,
     notes: p.notes.trim() || null, items: p.items, warnings_seen: p.warnings.filter((w) => w.items.length),
   } });

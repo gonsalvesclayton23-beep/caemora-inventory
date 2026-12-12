@@ -7,6 +7,7 @@ import { CatalogueSearch } from './CatalogueSearch';
 import { UnitCostForm } from './UnitCostForm';
 import { NewProductForm } from './NewProductForm';
 import { PriceChanges } from './PriceChanges';
+import { groupVariants } from '@/lib/variants';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Products catalogue' };
@@ -16,7 +17,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   const me = await getProfile();
   const supabase = await createClient();
   let query = supabase.from('products')
-    .select(`id, cae_code, parent_name, name, category, agreed_unit_price, agreed_price_currency, agreed_courier_per_unit, agreed_courier_currency, agreed_courier_from, notes${company ? ', listings!inner(company_code)' : ''}`)
+    .select(`id, cae_code, parent_name, name, category, agreed_unit_price, agreed_price_currency, agreed_courier_per_unit, agreed_courier_currency, agreed_courier_from, notes, variant_of, pack_size${company ? ', listings!inner(company_code)' : ''}`)
     .eq('active', true).order('cae_code').limit(400);   // PRD-20: listings and other SKUs are on each product's page, not here
   // PRD-10: search by name or CAE ID (PRD-14: or parent name)
   if (q) { const s = q.replace(/[%,()]/g, ' ').trim(); query = query.or(`name.ilike.%${s}%,parent_name.ilike.%${s}%,cae_code.ilike.%${s}%`); }
@@ -59,7 +60,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         <table className="table">
           <thead><tr><th>CAE ID</th><th>Parent</th><th>Product</th><th>Last bought</th><th className="num">Agreed cost / unit</th></tr></thead>
           <tbody>
-            {(products ?? []).map((p: any) => {
+            {groupVariants((products ?? []) as any[]).map((p: any) => {
               const l = last.get(p.id);
               return (
                 <tr key={p.id}>
@@ -67,6 +68,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                   <td className="text-sm text-slate-600">{p.parent_name ?? '—'}</td>
                   <td>
                     {/* PRD-19: opens the product's page, where it is edited */}
+                    {/* PRD-22: a pack sits under its single product */}
+                    {p.pack_size && <span className="mr-2 rounded bg-indigo-50 px-1.5 py-0.5 text-xs font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">↳ Pack of {p.pack_size}</span>}
                     <Link href={`/products/${p.id}`} className="font-medium text-indigo-700 hover:underline dark:text-indigo-300">{p.name}</Link>
                     {p.category === 'consumable' && <span className="ml-2 text-xs text-slate-500">consumable</span>}
                     {p.notes && <div className="max-w-md truncate text-xs text-slate-400" title={p.notes}>{p.notes}</div>}

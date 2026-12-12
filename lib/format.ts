@@ -4,9 +4,17 @@ const SYMBOL: Record<Currency, string> = { INR: '₹', GBP: '£', USD: '$', CNY:
 export function money(amount: number | string | null | undefined, currency: Currency = 'INR', dp?: number) {
   if (amount == null || amount === '') return '—';
   const n = Number(amount);
-  const digits = dp ?? (currency === 'INR' && Math.abs(n) >= 100 ? 0 : 2);
+  // PAY-09: paise and pence are always shown when there are any (only whole rupees of ₹100+ drop the .00)
+  const hasFraction = Math.round(Math.abs(n) * 100) % 100 !== 0;
+  const digits = dp ?? (currency === 'INR' && Math.abs(n) >= 100 && !hasFraction ? 0 : 2);
   const locale = currency === 'INR' ? 'en-IN' : 'en-GB';
   return `${n < 0 ? '−' : ''}${SYMBOL[currency]}${Math.abs(n).toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+}
+
+/** PAY-09 AC2: an amount as typed ("1,234.56", "₹12,00,000.75"): commas and signs dropped, decimals kept. Blank → null. */
+export function parseAmount(raw: string | null | undefined): number | null {
+  const s = String(raw ?? '').replace(/[₹£$,\s]/g, '');
+  return s === '' ? null : Number(s);
 }
 
 export const monthLabel = (iso: string) =>
@@ -31,6 +39,7 @@ export const RULE_LABELS: Record<string, string> = {
   receipt_discrepancy: 'Short/defective, no remark',
   long_in_transit: 'In transit too long',
   duplicate_tracking: 'Duplicate tracking no.',
+  missing_tracking: 'No tracking number',
   unconfirmed_payment: 'Unconfirmed payment',
   payment_missing_reference: 'Payment without reference',
   settled_month_edit: 'Edit to settled month',

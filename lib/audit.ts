@@ -76,7 +76,7 @@ const RULE: Record<string, string> = {
   price_change: 'Price changed', courier_change: 'Courier changed', courier_above_price: 'Courier > product price',
   courier_above_rate_card: 'Courier above rate card', price_above_agreed: 'Price above agreed cost', missing_invoice_no: 'Missing invoice no.', missing_invoice_date: 'Missing invoice date',
   blank_price: 'Blank price', suspect_currency: 'Looks like £ entered as ₹', receipt_discrepancy: 'Short/defective, no remark',
-  long_in_transit: 'In transit too long', duplicate_tracking: 'Duplicate tracking no.', unconfirmed_payment: 'Unconfirmed payment',
+  long_in_transit: 'In transit too long', duplicate_tracking: 'Duplicate tracking no.', missing_tracking: 'No tracking number', unconfirmed_payment: 'Unconfirmed payment',
   payment_missing_reference: 'Payment without reference', settled_month_edit: 'Edit to settled month',
 };
 

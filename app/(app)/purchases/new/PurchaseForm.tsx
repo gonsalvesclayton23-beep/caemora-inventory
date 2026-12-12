@@ -1,9 +1,8 @@
 'use client';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
-import { checkProductDuplicate, createProduct, savePurchase, searchProducts, type ProductHit, type PurchaseInput } from '../actions';
-import { nextCaeCode } from '../../products/actions';
-import { createNotice } from '@/lib/catalogue';
-import { COST_CURRENCIES, CURRENCY_LABEL } from '@/lib/productCost';
+import Link from 'next/link';
+import { savePurchase, searchProducts, type ProductHit, type PurchaseInput } from '../actions';
+import { catalogueCost, FBM_ADDRESSES, listingCodes } from '@/lib/purchaseEntry';
 import { money, monthLabel } from '@/lib/format';
 import { uploadInvoiceFile, type UploadedFile } from '@/lib/invoiceUpload';
 import { increaseNotice } from '@/lib/supplier';
@@ -80,9 +79,16 @@ export default function PurchaseForm(props: Props) {
   const [pending, start] = useTransition();
   const keyRef = useRef(1);
 
+  // PUR-16 AC2: price and courier per unit are the product's agreed figures in the Products catalogue, locked
+  const costOf = (p: ProductHit) => catalogueCost(p, currency);
+  const priced = (l: Line): Line => { const c = costOf(l.product); return 'error' in c ? { ...l, unitPrice: '', courierPerUnit: '' } : { ...l, unitPrice: String(c.unitPrice), courierPerUnit: String(c.courierPerUnit) }; };
+  const shown = lines.map(priced);
   const settled = months.find((m) => m.month === month)?.status === 'settled';
-  const total = lines.reduce((s, l) => s + ((n(l.unitPrice) ?? 0) + (n(l.courierPerUnit) ?? 0)) * (n(l.qty) ?? 0), 0);
+  const total = shown.reduce((s, l) => s + ((n(l.unitPrice) ?? 0) + (n(l.courierPerUnit) ?? 0)) * (n(l.qty) ?? 0), 0);
   const units = lines.reduce((s, l) => s + (n(l.qty) ?? 0), 0);
+  // PUR-13: where the new box goes
+  const [dest, setDest] = useState<'' | 'FBA' | 'FBM'>('');
+  const [fbmAddress, setFbmAddress] = useState<string>(FBM_ADDRESSES[0]);
 
   function onVendor(id: number) {
     setVendorId(id);
@@ -90,17 +96,14 @@ export default function PurchaseForm(props: Props) {
     if (v) setCurrency(v.default_currency);
   }
 
+
   function addProduct(p: ProductHit) {
     const listing = p.listings.find((l) => l.company_code === company) ?? null;
-    const sameCur = p.last && p.last.currency === currency ? p.last : null;
-    const agreed = p.agreed_courier_per_unit != null && p.agreed_courier_currency === currency ? p.agreed_courier_per_unit : null;
-    setLines((ls) => [...ls, {
-      key: keyRef.current++, product: p, listingId: listing?.id ?? null, qty: '',
-      unitPrice: sameCur?.unit_price != null ? String(Number(sameCur.unit_price)) : '',
-      courierPerUnit: agreed != null ? String(Number(agreed)) : sameCur ? String(Number(sameCur.courier_per_unit)) : '',
-      remarks: '', increaseReason: '',
-    }]);
+    setLines((ls) => [...ls, { key: keyRef.current++, product: p, listingId: listing?.id ?? null, qty: '', unitPrice: '', courierPerUnit: '', remarks: '', increaseReason: '' }]);
+    setSearching(false);
   }
+  // PUR-17 AC1: the search closes once a product is added; "+ Add another product to this box" opens it again
+  const [searching, setSearching] = useState(true);
 
   const update = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
@@ -108,14 +111,17 @@ export default function PurchaseForm(props: Props) {
     setError(null);
     if (!invoiceDate) { setError('Enter the invoice date.'); return; }
     // SUP-04: every increase needs its reason before saving
-    const missing = lines.find((l) => !l.increaseReason.trim() && increaseNotice({ courier: n(l.courierPerUnit) ?? 0, price: n(l.unitPrice) }, l.product.lastByVendor?.[vendorId] ?? null, currency));
+    const noCost = lines.map((l) => ({ l, c: costOf(l.product) })).find((x) => 'error' in x.c);
+    if (noCost) { setError(`${noCost.l.product.name}: ${(noCost.c as { error: string }).error}`); return; }
+    const missing = shown.find((l) => !l.increaseReason.trim() && increaseNotice({ courier: n(l.courierPerUnit) ?? 0, price: n(l.unitPrice) }, l.product.lastByVendor?.[vendorId] ?? null, currency));
     if (missing) { setError(`${missing.product.name}: give a reason for the increase.`); return; }
-    if (shipMode === 'new' && !ship.createdOn) { setError('Enter the date the box was sent.'); return; }
-    if (shipMode === 'new' && !ship.weightKg.trim()) { setError('Enter the box weight (kg), from the courier\'s waybill.'); return; }
+    // PUR-13 AC1: FBA needs its Amazon shipment ID; PUR-14: date sent and weight are optional
+    if (shipMode === 'new' && !dest) { setError('Choose the destination: FBA (Amazon warehouse) or FBM (home).'); return; }
+    if (shipMode === 'new' && dest === 'FBA' && !ship.amazonShipmentId.trim()) { setError('An FBA box goes to an Amazon warehouse: enter its Amazon shipment ID (FBA…).'); return; }
     const input: PurchaseInput = {
       month, company, vendorId, currency, invoiceNo, invoiceDate,
-      shipment: shipMode === 'new' ? { mode: 'new', ...ship, boxNo } : shipMode === 'existing' && shipId ? { mode: 'existing', id: Number(shipId) } : { mode: 'none' },
-      lines: lines.map((l) => ({
+      shipment: shipMode === 'new' ? { mode: 'new', ...ship, boxNo, destination: dest, address: dest === 'FBM' ? fbmAddress : '' } : shipMode === 'existing' && shipId ? { mode: 'existing', id: Number(shipId) } : { mode: 'none' },
+      lines: shown.map((l) => ({
         productId: l.product.id, listingId: l.product.listings.find((x) => x.company_code === company)?.id ?? null,
         description: l.product.name, qty: n(l.qty) ?? 0, unitPrice: n(l.unitPrice), courierPerUnit: n(l.courierPerUnit) ?? 0, remarks: l.remarks,
         increaseReason: l.increaseReason,
@@ -195,17 +201,32 @@ export default function PurchaseForm(props: Props) {
           <>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <Field label="Box no."><input className="input" value={boxNo} onChange={(e) => { setBoxNoTyped(true); setShip({ ...ship, boxNo: e.target.value }); }} /></Field>
-              <Field label="Date sent *"><input className="input" type="date" required value={ship.createdOn} onChange={(e) => setShip({ ...ship, createdOn: e.target.value })} /></Field>
-              <Field label="Box weight (kg) *"><input className="input" inputMode="decimal" placeholder="e.g. 23" value={ship.weightKg} onChange={(e) => setShip({ ...ship, weightKg: e.target.value })} /></Field>
+              {/* PUR-14: date sent and weight are optional */}
+              <Field label="Date sent (optional)"><input className="input" type="date" value={ship.createdOn} onChange={(e) => setShip({ ...ship, createdOn: e.target.value })} /></Field>
+              <Field label="Box weight (kg, optional)"><input className="input" inputMode="decimal" placeholder="e.g. 23" value={ship.weightKg} onChange={(e) => setShip({ ...ship, weightKg: e.target.value })} /></Field>
             </div>
-            <details className="text-sm">
-              <summary className="cursor-pointer text-slate-500">More details (Amazon shipment ID, tracking no., courier): optional</summary>
-              <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <Field label="Amazon shipment ID"><input className="input uppercase" value={ship.amazonShipmentId} onChange={(e) => setShip({ ...ship, amazonShipmentId: e.target.value })} placeholder="FBA15…" /></Field>
-                <Field label="Tracking no."><input className="input" inputMode="numeric" value={ship.trackingNo} onChange={(e) => setShip({ ...ship, trackingNo: e.target.value })} /></Field>
-                <Field label="Courier"><input className="input" value={ship.courier} onChange={(e) => setShip({ ...ship, courier: e.target.value })} /></Field>
-              </div>
-            </details>
+            {/* PUR-13: FBA = Amazon warehouse (needs the Amazon shipment ID); FBM = home */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <Field label="Destination *">
+                <select className="input" value={dest} onChange={(e) => setDest(e.target.value as '' | 'FBA' | 'FBM')}>
+                  <option value="">Choose…</option>
+                  <option value="FBA">FBA: Amazon warehouse</option>
+                  <option value="FBM">FBM: home</option>
+                </select>
+              </Field>
+              {dest === 'FBA' && <Field label="Amazon shipment ID *"><input className="input uppercase" value={ship.amazonShipmentId} onChange={(e) => setShip({ ...ship, amazonShipmentId: e.target.value })} placeholder="FBA15…" /></Field>}
+              {dest === 'FBM' && <Field label="Address">
+                <select className="input" value={fbmAddress} onChange={(e) => setFbmAddress(e.target.value)}>{FBM_ADDRESSES.map((a) => <option key={a}>{a}</option>)}</select>
+              </Field>}
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <Field label="Tracking no. (optional)">
+                <input className="input" value={ship.trackingNo} onChange={(e) => setShip({ ...ship, trackingNo: e.target.value })} />
+                {/* PUR-15: a box with no tracking number is a to-do until it is added */}
+                {!ship.trackingNo.trim() && <p className="mt-1 text-xs text-amber-600">No tracking number: this box will be flagged as a to-do until it is added.</p>}
+              </Field>
+              <Field label="Courier (optional)"><input className="input" value={ship.courier} onChange={(e) => setShip({ ...ship, courier: e.target.value })} /></Field>
+            </div>
           </>
         )}
         {shipMode === 'existing' && (
@@ -219,30 +240,42 @@ export default function PurchaseForm(props: Props) {
 
       <section className="card space-y-3">
         <h2 className="font-medium">Products</h2>
-        <ProductSearch company={company} onPick={addProduct} />
-        {lines.length === 0 && <p className="text-sm text-slate-500">Search above to add products.</p>}
+        {/* PUR-16 AC1: products come from the Products catalogue only; PUR-17: several products in one box */}
+        {(searching || !lines.length) && <ProductSearch company={company} onPick={addProduct} />}
+        {lines.length === 0 && <p className="text-sm text-slate-500">Search above to add products from the Products catalogue.</p>}
         <ul className="space-y-3">
-          {lines.map((l) => {
+          {shown.map((l) => {
             const w = warningsFor(l, currency, thresholds);
             const listing = l.product.listings.find((x) => x.company_code === company);
+            const codes = listingCodes(listing);
+            const cost = costOf(l.product);
             const lineTotal = ((n(l.unitPrice) ?? 0) + (n(l.courierPerUnit) ?? 0)) * (n(l.qty) ?? 0);
             return (
               <li key={l.key} className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="font-medium">{l.product.name}</div>
-                    <div className="text-xs text-slate-500">
-                      {listing ? `${listing.channel}${listing.fnsku ? ` · ${listing.fnsku}` : ''}` : `No ${company} listing yet`}
-                      {l.product.agreed_courier_per_unit != null && ` · agreed courier ${money(l.product.agreed_courier_per_unit, l.product.agreed_courier_currency)}`}
+                    {/* PUR-17 AC1: its FNSKU, ASIN and SKU for this company; missing ones stand out */}
+                    <div className="mt-0.5 flex flex-wrap gap-1 text-xs">
+                      {l.product.cae_code && <span className="tabular-nums text-slate-500">{l.product.cae_code}</span>}
+                      {listing && <span className="text-slate-500">{company} · {listing.channel}</span>}
+                      {([['FNSKU', codes.fnsku], ['ASIN', codes.asin], ['SKU', codes.sku]] as const).map(([c, v]) => v
+                        ? <span key={c} className="rounded bg-slate-100 px-1 dark:bg-slate-800">{c} {v}</span>
+                        : <span key={c} className="rounded bg-amber-100 px-1 font-medium text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">No {c}</span>)}
                     </div>
+                    {codes.missing.length > 0 && <div className="text-xs text-amber-700 dark:text-amber-400">Add the missing codes on the product&apos;s page in the Products catalogue.</div>}
                   </div>
                   <button type="button" className="btn-ghost" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} aria-label="Remove">✕</button>
                 </div>
                 <div className="mt-2 grid grid-cols-3 gap-2">
                   <Field label="Qty"><input className="input" inputMode="numeric" value={l.qty} onChange={(e) => update(l.key, { qty: e.target.value })} /></Field>
-                  <Field label={`Price/unit ${currency === 'INR' ? '₹' : '£'}`}><input className="input" inputMode="decimal" value={l.unitPrice} onChange={(e) => update(l.key, { unitPrice: e.target.value })} /></Field>
-                  <Field label="Courier/unit"><input className="input" inputMode="decimal" value={l.courierPerUnit} onChange={(e) => update(l.key, { courierPerUnit: e.target.value })} /></Field>
+                  {/* PUR-16 AC2: from the catalogue, can't be typed over */}
+                  <Field label={`Price/unit ${currency === 'INR' ? '₹' : '£'}`}><input className="input bg-slate-50 dark:bg-slate-800" readOnly tabIndex={-1} value={l.unitPrice} /></Field>
+                  <Field label="Courier/unit"><input className="input bg-slate-50 dark:bg-slate-800" readOnly tabIndex={-1} value={l.courierPerUnit} /></Field>
                 </div>
+                {'error' in cost
+                  ? <p className="mt-1 text-sm text-red-600">{cost.error} <Link href={`/products/${l.product.id}`} className="underline">Open the product</Link></p>
+                  : <p className="mt-1 text-xs text-slate-500">Price and courier per unit from the catalogue (locked). A different figure is changed on the product, with the super admin&apos;s approval.</p>}
                 <input className="input mt-2" placeholder="Remarks (optional)" value={l.remarks} onChange={(e) => update(l.key, { remarks: e.target.value })} />
                 {/* SUP-04: a courier or price above this supplier's last line needs a reason, kept on the line */}
                 {(() => {
@@ -264,6 +297,9 @@ export default function PurchaseForm(props: Props) {
             );
           })}
         </ul>
+        {lines.length > 0 && !searching && (
+          <button type="button" className="btn-ghost border border-dashed border-indigo-300 text-indigo-700 dark:border-indigo-700 dark:text-indigo-300" onClick={() => setSearching(true)}>+ Add another product to this box</button>
+        )}
       </section>
 
       <div className="sticky bottom-16 z-10 flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-lg md:bottom-4 dark:border-slate-800 dark:bg-slate-900">
@@ -287,21 +323,11 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 function ProductSearch({ company, onPick }: { company: string; onPick: (p: ProductHit) => void }) {
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<ProductHit[]>([]);
-  const [creating, setCreating] = useState(false);
-  const blankDraft = { fnsku: '', asin: '', channel: 'FBA', productCost: '', productCurrency: 'INR', courierCost: '', courierCurrency: 'INR' };
-  const [draft, setDraft] = useState(blankDraft);
-  const [err, setErr] = useState<string | null>(null);
+  const [searched, setSearched] = useState('');
   const [, start] = useTransition();
-  // PRD-08: is the new product already created? (name ignoring capitals/spaces/punctuation, or its FNSKU/ASIN)
-  const [dup, setDup] = useState<Awaited<ReturnType<typeof checkProductDuplicate>> | null>(null);
-  useEffect(() => {
-    if (!creating) { setDup(null); return; }
-    const t = setTimeout(async () => setDup(await checkProductDuplicate({ name: q, fnsku: draft.fnsku, asin: draft.asin })), 300);
-    return () => clearTimeout(t);
-  }, [creating, q, draft.fnsku, draft.asin]);
 
   useEffect(() => {
-    const t = setTimeout(() => start(async () => setHits(await searchProducts(q))), 250);
+    const t = setTimeout(() => start(async () => { setHits(await searchProducts(q)); setSearched(q); }), 250);
     return () => clearTimeout(t);
   }, [q]);
 
@@ -315,20 +341,9 @@ function ProductSearch({ company, onPick }: { company: string; onPick: (p: Produ
 
   function pick(p: ProductHit) { onPick(p); setQ(''); setHits([]); }
 
-  async function create() {
-    setErr(null);
-    if (dup?.message) { setErr(dup.message); return; }
-    // PRD-10: say first that this creates a catalogue product, with its CAE ID
-    if (!confirm(createNotice(q, await nextCaeCode()))) return;
-    const res = await createProduct({ name: q, company, ...draft });
-    if (res.error) setErr(res.error);
-    else if (res.product) { pick(res.product); setCreating(false); setDraft(blankDraft); }
-  }
-
   return (
     <div className="space-y-2">
-      <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Start typing: product name, parent, CAE ID, FNSKU or ASIN…" />
-      {sorted.length > 0 && <p className="text-xs font-medium text-slate-600 dark:text-slate-300">Already created: pick one, or add a new product below if yours isn&apos;t here</p>}
+      <input className="input" value={q} onChange={(e) => setQ(e.target.value)} autoFocus placeholder="Start typing: product name, parent, CAE ID, FNSKU or ASIN…" />
       {sorted.length > 0 && (
         <ul className="max-h-72 divide-y divide-slate-100 overflow-auto rounded-lg border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
           {sorted.map((p) => {
@@ -338,8 +353,8 @@ function ProductSearch({ company, onPick }: { company: string; onPick: (p: Produ
                 <button type="button" onClick={() => pick(p)} className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800">
                   <div className="text-sm">{p.cae_code && <span className="mr-1 tabular-nums text-xs text-slate-500">{p.cae_code}</span>}{p.parent_name && <span className="text-xs text-slate-500">{p.parent_name} · </span>}{p.name}</div>
                   <div className="text-xs text-slate-500">
-                    {l ? `${company} · ${l.fnsku ?? l.channel}` : `not yet listed for ${company}`}
-                    {p.last && ` · last ${money(p.last.unit_price, p.last.currency)} + ${money(p.last.courier_per_unit, p.last.currency)} courier`}
+                    {l ? `${company} · ${[l.fnsku, l.asin, l.sku].filter(Boolean).join(' · ') || l.channel}` : `not yet listed for ${company}`}
+                    {p.agreed_unit_price != null && ` · ${money(p.agreed_unit_price, p.agreed_price_currency as any)} + ${money(p.agreed_courier_per_unit, p.agreed_courier_currency as any)} courier`}
                   </div>
                 </button>
               </li>
@@ -347,37 +362,12 @@ function ProductSearch({ company, onPick }: { company: string; onPick: (p: Produ
           })}
         </ul>
       )}
-      {q.trim().length >= 3 && !creating && (
-        <button type="button" className="btn-ghost text-indigo-600" onClick={() => setCreating(true)}>+ Create “{q.trim()}” as a new catalogue product</button>
-      )}
-      {creating && (
-        <div className="grid grid-cols-1 gap-2 rounded-lg border border-dashed border-slate-300 p-3 sm:grid-cols-4 dark:border-slate-700">
-          {/* PRD-16: cost and courier per unit are required to create a product */}
-          <label className="sm:col-span-2"><span className="label text-xs">Product cost per unit *</span>
-            <div className="flex gap-1"><input className="input text-right" inputMode="decimal" value={draft.productCost} onChange={(e) => setDraft({ ...draft, productCost: e.target.value })} aria-label="Product cost per unit" />
-              <select className="input w-28" value={draft.productCurrency} onChange={(e) => setDraft({ ...draft, productCurrency: e.target.value })} aria-label="Product cost currency">
-                {COST_CURRENCIES.map((x) => <option key={x} value={x}>{CURRENCY_LABEL[x]}</option>)}</select></div></label>
-          <label className="sm:col-span-2"><span className="label text-xs">Courier per unit *</span>
-            <div className="flex gap-1"><input className="input text-right" inputMode="decimal" value={draft.courierCost} onChange={(e) => setDraft({ ...draft, courierCost: e.target.value })} aria-label="Courier per unit" />
-              <select className="input w-28" value={draft.courierCurrency} onChange={(e) => setDraft({ ...draft, courierCurrency: e.target.value })} aria-label="Courier currency">
-                {COST_CURRENCIES.map((x) => <option key={x} value={x}>{CURRENCY_LABEL[x]}</option>)}</select></div></label>
-          <input className="input" placeholder="FNSKU (optional)" value={draft.fnsku} onChange={(e) => setDraft({ ...draft, fnsku: e.target.value })} />
-          <input className="input" placeholder="ASIN (optional)" value={draft.asin} onChange={(e) => setDraft({ ...draft, asin: e.target.value })} />
-          <select className="input" value={draft.channel} onChange={(e) => setDraft({ ...draft, channel: e.target.value })}>
-            {['FBA', 'FBM', 'EBAY', 'ONBUY', 'SHOPIFY'].map((c) => <option key={c}>{c}</option>)}
-          </select>
-          <div className="flex gap-2"><button type="button" className="btn" onClick={create} disabled={!!dup?.exact}>Add</button><button type="button" className="btn-ghost" onClick={() => setCreating(false)}>Cancel</button></div>
-          {dup?.message && (
-            <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 p-2 text-sm text-amber-900 sm:col-span-4 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-              <span>{dup.message}</span>
-              {dup.product && <button type="button" className="btn-ghost border border-amber-400" onClick={() => { pick(dup.product!); setCreating(false); }}>Use this one</button>}
-            </div>
-          )}
-          {!dup?.exact && (dup?.similar.length ?? 0) > 0 && (
-            <p className="text-xs text-slate-600 sm:col-span-4 dark:text-slate-300">Similar products already created: {dup!.similar.map((x) => x.name).join(' · ')}. Add only if this is a different product.</p>
-          )}
-          {err && err !== dup?.message && <p className="text-sm text-red-600 sm:col-span-4">{err}</p>}
-        </div>
+      {/* PUR-16 AC1: a product that isn't in the catalogue is added there first, not here */}
+      {q.trim().length >= 2 && searched === q && !sorted.length && (
+        <p className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+          &ldquo;{q.trim()}&rdquo; is not in the Products catalogue: add it in the Products catalogue first (with its cost and courier per unit), then choose it here.{' '}
+          <Link href="/products" target="_blank" className="font-medium underline">Open Products catalogue</Link>
+        </p>
       )}
     </div>
   );

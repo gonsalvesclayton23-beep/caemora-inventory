@@ -3,6 +3,8 @@ import { useActionState, useState } from 'react';
 import { deleteLine, updateLine } from '../actions';
 
 const MONEY = ['qty', 'unit_price', 'courier_per_unit', 'currency', 'invoice_no', 'invoice_date', 'company_code', 'vendor_id'];
+// PUR-16 AC2: from the Products catalogue, never typed over on a line
+const LOCKED = ['unit_price', 'courier_per_unit', 'currency'];
 
 export default function EditLineForm({ line, companies, vendors, settled, admin, canEdit, splitAcross = 0 }: {
   line: any; companies: { code: string; name: string }[]; vendors: { id: number; name: string }[];
@@ -14,7 +16,7 @@ export default function EditLineForm({ line, companies, vendors, settled, admin,
   // settled month: data entry may only record receipt details; admins may change anything with a reason
   const moneyLocked = !canEdit || (settled && !admin);
   // PUR-06: a line split across boxes records its shortages on each box
-  const ro = (f: string) => !canEdit || (MONEY.includes(f) && moneyLocked) || (splitAcross > 1 && ['defective_qty', 'short_qty'].includes(f));
+  const ro = (f: string) => LOCKED.includes(f) || !canEdit || (MONEY.includes(f) && moneyLocked) || (splitAcross > 1 && ['defective_qty', 'short_qty'].includes(f));
 
   return (
     <div className="space-y-4">
@@ -28,8 +30,8 @@ export default function EditLineForm({ line, companies, vendors, settled, admin,
         )}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <Field line={line} disabled={ro("qty")} name="qty" label="Qty" mode="numeric" />
-          <Field line={line} disabled={ro("unit_price")} name="unit_price" label="Price / unit" mode="decimal" />
-          <Field line={line} disabled={ro("courier_per_unit")} name="courier_per_unit" label="Courier / unit" mode="decimal" />
+          <Field line={line} disabled={ro("unit_price")} name="unit_price" label="Price / unit (catalogue, locked)" mode="decimal" />
+          <Field line={line} disabled={ro("courier_per_unit")} name="courier_per_unit" label="Courier / unit (catalogue, locked)" mode="decimal" />
           <label className="block"><span className="label">Currency</span>
             <select className="input" name="currency" defaultValue={line.currency} disabled={ro('currency')}><option>INR</option><option>GBP</option></select>
           </label>

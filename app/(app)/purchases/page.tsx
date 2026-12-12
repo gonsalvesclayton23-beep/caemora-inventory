@@ -8,7 +8,9 @@ import { createClient } from '@/lib/supabase/server';
 import { money, monthLabel } from '@/lib/format';
 import { boxTone, groupByShipment, type GroupItem, type GroupShipment } from '@/lib/purchase-groups';
 import { DESTINATIONS } from '@/lib/cases';
-import { canViewMoney, getProfile } from '@/lib/auth';
+import { canViewMoney, getProfile, isStaff } from '@/lib/auth';
+import { listingCodes } from '@/lib/purchaseEntry';
+import { ChangeSupplier } from './ChangeSupplier';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Purchases' };
@@ -17,7 +19,7 @@ type SP = Record<string, string | undefined>;
 
 export default async function PurchasesPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
-  const { companies, periods } = await referenceData();
+  const { companies, periods, vendors } = await referenceData();
   const month = sp.month ?? (sp.q || sp.missing ? undefined : periods[0]?.month);
   // NFR-09: "All months" opens every line, not just the first few hundred
   const limit = month ? PURCHASES_ONE_MONTH_LIMIT : PURCHASES_ALL_MONTHS_LIMIT;
@@ -32,6 +34,15 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
     const { data } = await supabase.from('v_line_boxes').select('purchase_line_id, summary, box_count, boxed_qty').in('purchase_line_id', ids.slice(i, i + 300));
     for (const b of data ?? []) boxSummary.set(b.purchase_line_id, b);
   }
+
+  // PUR-12 AC1: each line's SKU (the view has its FNSKU and ASIN)
+  const skuOf = new Map<number, string | null>();
+  const listingIds = [...new Set((lines ?? []).map((l: any) => l.listing_id).filter(Boolean))] as number[];
+  for (let i = 0; i < listingIds.length; i += 300) {
+    const { data } = await supabase.from('listings').select('id, sku').in('id', listingIds.slice(i, i + 300));
+    for (const x of data ?? []) skuOf.set(x.id, x.sku);
+  }
+  const codesOf = (l: any) => listingCodes(l.listing_id ? { fnsku: l.fnsku, asin: l.asin, sku: skuOf.get(l.listing_id) ?? null } : null);
 
   // PUR-07: group by shipment (unless the plain list is asked for)
   const grouped = sp.view !== 'list';
@@ -92,6 +103,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
 
   // PAY-01 AC1: Paid / Part paid / Unpaid on each invoice, for those who see money (v_supplier_invoices shows them nothing otherwise)
   const me = await getProfile();
+  const suppliers = vendors.filter((v) => v.kind !== 'courier');
   const pay = new Map<string, string>();
   const payKey = (l: any) => `${l.vendor_id}|${l.company_code}|${l.currency}|${l.invoice_no?.trim() || `month:${l.period_month}`}`;
   if (canViewMoney(me) && lines?.length) {
@@ -159,7 +171,11 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
               <div className="border-t border-slate-100 px-4 pb-3 dark:border-slate-800">
                 <div className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs text-slate-500">
                   <span>{g.otherMonths ?? ''}</span>
-                  {g.shipment && <Link href={`/shipments/${g.shipment.id}`} className="text-indigo-600 hover:underline dark:text-indigo-400">Open shipment →</Link>}
+                  <span className="flex flex-wrap items-center gap-3">
+                    {/* PUR-12 AC2: the supplier can be changed after saving */}
+                    {isStaff(me) && <ChangeSupplier lineIds={[...new Set(g.rows.map((r) => r.line.id))]} vendors={suppliers} current={g.rows[0]?.line.vendor_id ?? null} />}
+                    {g.shipment && <Link href={`/shipments/${g.shipment.id}`} className="text-indigo-600 hover:underline dark:text-indigo-400">Open shipment →</Link>}
+                  </span>
                 </div>
                 {/* phone: one card per product */}
                 <ul className="space-y-2 md:hidden">
@@ -168,12 +184,14 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
                       <div className="flex justify-between gap-2 text-sm"><span className="font-medium">{r.line.product_name}</span><span className="tabular-nums">{money(r.value, r.line.currency)}</span></div>
                       <div className="mt-1 text-xs text-slate-500">{r.line.company_code} · {r.units}{r.units < r.partOf ? ` of ${r.partOf}` : ''} × {money(r.line.unit_price, r.line.currency)} + {money(r.line.courier_per_unit, r.line.currency)} · {r.line.invoice_no ?? 'no invoice'} · {monthLabel(r.line.period_month)}</div>
                       <div className="text-xs tabular-nums text-slate-500">Goods {money(r.units * Number(r.line.unit_price ?? 0), r.line.currency)} · Courier {money(r.units * Number(r.line.courier_per_unit ?? 0), r.line.currency)}</div>
+                      <div className="mt-1 text-xs"><Codes c={codesOf(r.line)} inline /> · {r.line.vendor_name ?? 'no supplier'}</div>
                     </Link></li>
                   ))}
                 </ul>
-                <table className="table hidden md:table">
+                <div className="hidden overflow-x-auto md:block">
+                <table className="table">
                   <thead><tr>
-                    <th>Month</th><th>Co.</th><th>Product</th><th className="num">Qty</th><th className="num">Price</th><th className="num">Courier</th>
+                    <th>Month</th><th>Co.</th><th>Product</th><th>FNSKU</th><th>ASIN</th><th>SKU</th><th>Supplier</th><th className="num">Qty</th><th className="num">Price</th><th className="num">Courier</th>
                     <th className="num">Goods</th><th className="num">Courier total</th><th className="num">Total</th><th>Invoice</th><th className="num">Rcvd</th>
                   </tr></thead>
                   <tbody>
@@ -181,7 +199,9 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
                       <tr key={r.line.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                         <td className="whitespace-nowrap">{monthLabel(r.line.period_month)}</td>
                         <td>{r.line.company_code}</td>
-                        <td><Link href={`/purchases/${r.line.id}`} className="hover:underline">{r.line.product_name}</Link><div className="text-xs text-slate-500">{r.line.fnsku}</div></td>
+                        <td><Link href={`/purchases/${r.line.id}`} className="hover:underline">{r.line.product_name}</Link></td>
+                        <Codes c={codesOf(r.line)} />
+                        <td className="whitespace-nowrap text-xs">{r.line.vendor_name ?? '—'}</td>
                         <td className="num">{r.units}{r.units < r.partOf && <div className="text-xs text-slate-500">of {r.partOf}</div>}</td>
                         <td className="num">{money(r.line.unit_price, r.line.currency)}</td>
                         <td className="num">{money(r.line.courier_per_unit, r.line.currency)}</td>
@@ -198,7 +218,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
                   <tfoot>
                     {g.footer.map((f, i) => (
                       <tr key={f.currency} className="font-medium">
-                        <td colSpan={3}>{i === 0 ? `Total (${g.products} product${g.products === 1 ? '' : 's'})` : ''}</td>
+                        <td colSpan={7}>{i === 0 ? `Total (${g.products} product${g.products === 1 ? '' : 's'})` : ''}</td>
                         <td className="num">{i === 0 ? g.units.toLocaleString('en-GB') : ''}</td>
                         <td colSpan={2}></td>
                         <td className="num" title="Goods: price × units">{money(f.goods, f.currency as 'INR')}{i === 0 && <div className="text-xs font-normal text-slate-500">goods</div>}</td>
@@ -209,6 +229,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
                     ))}
                   </tfoot>
                 </table>
+                </div>
                 {/* phone: the same totals */}
                 <div className="mt-2 rounded-lg bg-slate-50 p-3 text-sm md:hidden dark:bg-slate-800/50">
                   <div className="font-medium">Total: {g.units.toLocaleString('en-GB')} units</div>
@@ -230,6 +251,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
           <li key={l.id}><Link href={`/purchases/${l.id}`} className="card block">
             <div className="flex justify-between gap-2 text-sm"><span className="font-medium">{l.product_name}</span><span className="tabular-nums">{money(l.line_total, l.currency)}</span></div>
             <div className="mt-1 text-xs text-slate-500">{l.company_code} · {l.qty} × {money(l.unit_price, l.currency)} + {money(l.courier_per_unit, l.currency)} · {l.invoice_no ?? 'no invoice'} · {monthLabel(l.period_month)}</div>
+            <div className="mt-1 text-xs"><Codes c={codesOf(l)} inline /> · {l.vendor_name ?? 'no supplier'}</div>
           </Link></li>
         ))}
       </ul>
@@ -238,7 +260,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
       <div className="card hidden overflow-x-auto md:block">
         <table className="table">
           <thead><tr>
-            <th>Month</th><th>Co.</th><th>Product</th><th className="num">Qty</th><th className="num">Price</th><th className="num">Courier</th>
+            <th>Month</th><th>Co.</th><th>Product</th><th>FNSKU</th><th>ASIN</th><th>SKU</th><th>Supplier</th><th className="num">Qty</th><th className="num">Price</th><th className="num">Courier</th>
             <th className="num">Total</th><th>Invoice</th><th>Shipment</th><th className="num">Rcvd</th>
           </tr></thead>
           <tbody>
@@ -246,7 +268,9 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
               <tr key={l.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                 <td className="whitespace-nowrap">{monthLabel(l.period_month)}</td>
                 <td>{l.company_code}</td>
-                <td><Link href={`/purchases/${l.id}`} className="hover:underline">{l.product_name}</Link><div className="text-xs text-slate-500">{l.fnsku}</div></td>
+                <td><Link href={`/purchases/${l.id}`} className="hover:underline">{l.product_name}</Link></td>
+                <Codes c={codesOf(l)} />
+                <td className="whitespace-nowrap text-xs">{l.vendor_name ?? '—'}</td>
                 <td className="num">{l.qty}</td>
                 <td className="num">{money(l.unit_price, l.currency)}</td>
                 <td className="num">{money(l.courier_per_unit, l.currency)}</td>
@@ -296,4 +320,17 @@ function BoxPayChip({ p }: { p: { status: string; paid: number; left: number; cu
       </>}
     </span>
   );
+}
+
+/** PUR-12 AC1: a product's FNSKU, ASIN and SKU for the line's company; a missing one is highlighted. */
+function Codes({ c, inline }: { c: ReturnType<typeof listingCodes>; inline?: boolean }) {
+  const cell = (label: string, v: string | null) => v
+    ? <span className="tabular-nums">{v}</span>
+    : <span className="rounded bg-amber-100 px-1 font-medium text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">No {label}</span>;
+  if (inline) return <span className="inline-flex flex-wrap gap-1">{cell('FNSKU', c.fnsku)}{cell('ASIN', c.asin)}{cell('SKU', c.sku)}</span>;
+  return <>
+    <td className="whitespace-nowrap text-xs">{cell('FNSKU', c.fnsku)}</td>
+    <td className="whitespace-nowrap text-xs">{cell('ASIN', c.asin)}</td>
+    <td className="whitespace-nowrap text-xs">{cell('SKU', c.sku)}</td>
+  </>;
 }

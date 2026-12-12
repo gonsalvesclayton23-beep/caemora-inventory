@@ -4,13 +4,20 @@
 
 export type Cur = 'INR' | 'GBP';
 export const curSign = (c: string) => (c === 'GBP' ? '£' : '₹');
-export const fmtCur = (n: number | null | undefined, c: string, dp = 0) =>
-  n == null ? '—' : `${n < 0 ? '−' : ''}${curSign(c)}${Math.abs(n).toLocaleString(c === 'GBP' ? 'en-GB' : 'en-IN', { minimumFractionDigits: dp, maximumFractionDigits: dp })}`;
+// PAY-09: with no dp given, paise/pence are shown whenever there are any (never rounded off)
+export const fmtCur = (n: number | null | undefined, c: string, dp?: number) => {
+  if (n == null) return '—';
+  const d = dp ?? (Math.round(Math.abs(n) * 100) % 100 !== 0 ? 2 : 0);
+  return `${n < 0 ? '−' : ''}${curSign(c)}${Math.abs(n).toLocaleString(c === 'GBP' ? 'en-GB' : 'en-IN', { minimumFractionDigits: d, maximumFractionDigits: d })}`;
+};
 
-/** SUP-01 AC1: a box's weight: required where a box is created; above 0 and at most 100 kg. */
-export function validateWeight(raw: string | null | undefined): { kg: number } | { error: string } {
+/** SUP-01 AC1: a box's weight: above 0 and at most 100 kg. PUR-14: optional where a box is made (blank → no weight; the
+ *  supplier checks then use the assumed weight). */
+export function validateWeight(raw: string | null | undefined): { kg: number } | { error: string };
+export function validateWeight(raw: string | null | undefined, o: { optional: true }): { kg: number | null } | { error: string };
+export function validateWeight(raw: string | null | undefined, o?: { optional?: boolean }): { kg: number | null } | { error: string } {
   const s = String(raw ?? '').trim();
-  if (!s) return { error: 'Enter the box weight (kg), from the courier\'s waybill.' };
+  if (!s) return o?.optional ? { kg: null } : { error: 'Enter the box weight (kg), from the courier\'s waybill.' };
   const kg = Number(s);
   if (!Number.isFinite(kg) || kg <= 0 || kg > 100) return { error: 'The box weight must be a number of kg, above 0 and at most 100.' };
   return { kg: Math.round(kg * 100) / 100 };

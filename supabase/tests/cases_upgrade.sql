@@ -3,7 +3,7 @@ do $$
 begin
   assert (select count(*) from flags where status = 'open' and rule = 'missing_invoice_no') >= 1, 'a flag existed before the upgrade';
   assert (select count(*) from cases) = 0, 'no cases for flags raised before the upgrade';
-  assert (select count(*) from case_rules where creates_case) = 16, 'case rules added (incl. reorder needed, no invoice attached, the 6 returns cases, no courier invoice and price above agreed cost)';
+  assert (select count(*) from case_rules where creates_case) = 17, 'case rules added (incl. reorder needed, no invoice attached, the 6 returns cases, no courier invoice, price above agreed cost and, from 16 Dec 2026, no tracking number)';
 end $$;
 -- SHP-08 on upgrade: a box that was already short gets its flag and its destination, but no case
 do $$
