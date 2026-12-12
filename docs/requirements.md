@@ -191,6 +191,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | SHP-12 | Shipments opens on All boxes; every status can be chosen | All | Built |
 | SHP-13 | A box shows its cost product by product: units, product cost and courier per unit and in total, line total, paid and left to pay, with totals | Admin, viewer | Built |
 | SHP-14 | A box shows its supplier(s): name (linked to the supplier's page), supplier ID, type, place, contact, phone, email, lead time and payment terms | All | Built |
+| SHP-15 | Live tracking: a box's UK tracking number shows the carrier (worked out from the number) and its latest status from the carrier, refreshed every 4 hours until delivered, with a Refresh button; "Delivered, not received yet" stands out | All (refresh: staff) | Built |
 | SUP-04 | A reason is required when courier or price is above the supplier's last line; box ₹/kg shown on the box | Admin, Data entry | Built |
 | LOS-05 | Refunds & losses: one register; reason (admin list), source linked to its record, value at landed cost (£ and ₹), "Value needed"; shortage case outcomes create losses | All (edit: Admin, Data entry) | Built |
 | LOS-06 | Reimbursements against a loss (£ or ₹, units); gross − reimbursed = net; units still open | All (edit: Admin, Data entry) | Built |
@@ -768,6 +769,16 @@ This replaces PAY-02 (opening / closing payments).
 
 - **AC1** Given Box 3 holds products bought from Peace Enterprises. When I open Purchases (By shipment). Then Box 3's header shows "Supplier: **Peace Enterprises**" under the company, destination and status. A box with products from two suppliers shows "Suppliers: Folkbella, Peace Enterprises"; lines with no supplier add nothing.
 
+### SHP-15  Live tracking of a box  \[Built\]
+
+**As** the UK admin **I want** a box's UK tracking number to show the carrier's own status **so that** I know where each box is without checking Royal Mail, Evri, DPD, DX or UPS one by one.
+
+- **AC1** Given a box is saved with a UK tracking number (from the label the supplier sends). Then CIMS asks the tracking service (17TRACK), which works out the carrier from the number (Royal Mail, Parcelforce, Evri, DPD, DX, UPS, Yodel, InPost, DHL, FedEx …), and the box shows a **Tracking** card: carrier, status (e.g. In transit, Out for delivery, Delivered 12 Dec 10:41, Problem: check with the carrier), the latest update with its place and time, and all updates on request.
+- **AC2** Boxes on their way are checked again every 4 hours until the carrier says delivered (or 60 days pass); received, closed and cancelled boxes are not. Admins and the India team can press **Refresh** to check now. A new tracking number starts again.
+- **AC3** The Shipments list shows each box's tracking status; a box the carrier has delivered but that isn't received in CIMS shows **Delivered, not received yet** (amber), and its page says to count it and mark it received.
+- **AC4** The tracking number opens the carrier's own tracking page (Royal Mail, Parcelforce, Evri, DPD, UPS, Yodel) or 17TRACK's page for any other. Until the 17TRACK key is added, the card says live tracking isn't switched on yet and the link still works.
+- **AC5** The 17TRACK key is kept in Vercel and never reaches the browser; only the server stores tracking results; everyone who can see a box can read them.
+
 ### SHP-14  Supplier details on the box  \[Built\]
 
 **As** the UK admin **I want** a box to show its supplier's details **so that** I can contact them about the box straight away.
@@ -1007,6 +1018,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 8 Dec 2026 | PRD-11/12 Products catalogue and price-change approval; PAY-01..04 payments linked to invoices (opening/closing for Peace), checks before paying (inform only); FX-01/02 rate-drop alert at 2% |
 | 9 Dec 2026 | SUP-14 Supplier checks as a tab inside Suppliers; DSH-10 quote of the day (fixed list in the app) |
 | 11 Dec 2026 | UI-07 Boxes on Purchases: shaded header and coloured edge, alternating indigo/teal |
+| 12 Dec 2026 | SHP-15 Live tracking of a box's UK tracking number through 17TRACK (all common UK carriers), every 4 hours until delivered |
 | 11 Dec 2026 | PUR-11 / SHP-14 Supplier named on each box on Purchases, and a Supplier card with the details on the box |
 | 11 Dec 2026 | MRG-27 Check a margin as coloured buttons; Create product in catalogue always on the check (asks to confirm below the ROI target) |
 | 11 Dec 2026 | MRG-26 Check a margin: a new product's margin is checked without saving; it is added to the catalogue (with its margin line) only once a platform reaches the ROI target |
