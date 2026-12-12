@@ -1,7 +1,7 @@
 'use server';
 import { createClient } from '@/lib/supabase/server';
 import { friendlyError } from '@/lib/data';
-import { rankHits, rankParents, type CatalogueHit } from '@/lib/catalogue';
+import { listParents, parentMatches, rankHits, rankParents, type CatalogueHit } from '@/lib/catalogue';
 import { cleanSkus, parseUnitCosts } from '@/lib/productCost';
 import { revalidatePath } from 'next/cache';
 import { checkProductDuplicate } from '../purchases/actions';
@@ -36,6 +36,20 @@ export async function searchParents(q: string): Promise<{ parent: string; produc
   return rankParents((data ?? []).map((r: any) => r.parent_name as string), term);
 }
 
+/** PRD-21 AC1: every parent in the catalogue, A–Z, with its number of products (for the Parent list). */
+export async function allParents(): Promise<{ parent: string; products: number }[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.from('products').select('parent_name').eq('active', true).not('parent_name', 'is', null).limit(10000);
+  return listParents((data ?? []).map((r: any) => r.parent_name as string));
+}
+
+/** PRD-21 AC3: a parent as it will be saved: one that matches an existing parent (capitals, spaces, punctuation, plural) takes its spelling. */
+export async function canonicalParent(raw: string | null | undefined): Promise<string | null> {
+  const typed = String(raw ?? '').trim().replace(/\s+/g, ' ');
+  if (!typed) return null;
+  return parentMatches(await allParents(), typed).exact?.parent ?? typed;
+}
+
 /** The next CAE ID, for the notice (a preview: the ID is given when the product is saved). */
 export async function nextCaeCode(): Promise<string> {
   const supabase = await createClient();
@@ -58,7 +72,7 @@ export async function createCatalogueProduct(input: NewProductInput): Promise<{ 
   const dup = await checkProductDuplicate({ name, fnsku: input.fnsku, asin: input.asin });
   if (dup.message) return { error: dup.message };
   const supabase = await createClient();
-  const { data: p, error } = await supabase.from('products').insert({ name, parent_name: input.parent?.trim() || null, ...parsed.costs })
+  const { data: p, error } = await supabase.from('products').insert({ name, parent_name: await canonicalParent(input.parent), ...parsed.costs })
     .select('id, name, parent_name, cae_code').single();
   if (error) return { error: friendlyError(error) ?? 'Could not create the product.' };
   const fnsku = input.fnsku?.trim().toUpperCase() || null, asin = input.asin?.trim().toUpperCase() || null, sku = input.sku?.trim() || null;
@@ -72,6 +86,7 @@ export async function createCatalogueProduct(input: NewProductInput): Promise<{ 
     if (e3) return { error: friendlyError(e3) ?? 'Created, but its other SKUs could not be saved.' };
   }
   revalidatePath('/products');
+  revalidatePath('/margins');   // MRG-29: it shows on Product margins straight away
   return { product: { id: p.id, name: p.name, parent_name: p.parent_name, cae_code: p.cae_code, fnsku, asin } };
 }
 

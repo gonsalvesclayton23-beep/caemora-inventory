@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/server';
 import { marginSettings, todaysRate } from './data';
 import { fxDrop } from '@/lib/payments';
 import { loadProducts } from './load';
+import { withoutMarginLine } from '@/lib/catalogue';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Product margins' };
@@ -23,9 +24,11 @@ export default async function MarginsPage({ searchParams }: { searchParams: Prom
   const dir = sp.dir === 'desc' ? 'desc' : 'asc';
   const me = await getProfile();
   const supabase = await createClient();
-  const [{ companies }, { settings }, { products, error }, { data: dismissed }, fx, { data: alertPct }] = await Promise.all([
+  const [{ companies }, { settings }, { products, error }, { data: dismissed }, fx, { data: alertPct }, { data: catalogue }] = await Promise.all([
     referenceData(), marginSettings(), loadProducts(), supabase.from('margin_match_dismissed').select('a_id, b_id'),
     todaysRate(), supabase.from('settings').select('value').eq('key', 'fx_drop_alert_pct').maybeSingle(),
+    // MRG-29: the catalogue's products, so those with no margin line yet are listed too (a new product shows at once)
+    supabase.from('products').select('id, cae_code, name, parent_name').eq('active', true).order('cae_code').limit(5000),
   ]);
   // FX-02 AC1: products whose margin was worked out at a rate well above today's: landed cost and lowest profit, then and now
   const dropPct = Number(alertPct?.value ?? 2);
@@ -52,6 +55,9 @@ export default async function MarginsPage({ searchParams }: { searchParams: Prom
   if (platform) rows = rows.filter((r) => r.c.rows.some((x) => x.channel === platform && x.state === 'priced'));
   if (sp.q) { const q = sp.q.toLowerCase(); rows = rows.filter((r) => [r.name, r.asin, r.fnsku, r.cae_code].some((x: string | null) => x?.toLowerCase().includes(q))); }
   rows = sortLines(rows, 'sortValue', dir);
+  // MRG-29 AC1: catalogue products with no margin line yet (not when filtering by company or platform: they have no prices)
+  let noLine = company || platform ? [] : withoutMarginLine((catalogue ?? []) as { id: number; cae_code: string | null; name: string; parent_name: string | null }[], products.map((p: any) => p.product_id));
+  if (sp.q) { const q = sp.q.toLowerCase(); noLine = noLine.filter((p) => [p.name, p.cae_code, p.parent_name].some((x) => x?.toLowerCase().includes(q))); }
   const below = rows.reduce((n, r) => n + r.priced.filter((x) => x.status.tone === 'red').length, 0);
 
   const skip = new Set((dismissed ?? []).map((d: any) => `${d.a_id}-${d.b_id}`));
@@ -118,7 +124,7 @@ export default async function MarginsPage({ searchParams }: { searchParams: Prom
       </form>
 
       <p className="text-sm text-slate-500">
-        {rows.length} product{rows.length === 1 ? '' : 's'} · ROI target {settings.roiTargetPct}%{below ? <> · <span className="text-red-600 dark:text-red-400">{below} platform price{below === 1 ? '' : 's'} below target</span></> : null}.
+        {rows.length} product{rows.length === 1 ? '' : 's'} with a margin line{noLine.length ? <> · {noLine.length} in the catalogue with no margin line yet (at the bottom)</> : null} · ROI target {settings.roiTargetPct}%{below ? <> · <span className="text-red-600 dark:text-red-400">{below} platform price{below === 1 ? '' : 's'} below target</span></> : null}.
         {' '}One line per product; each platform cell shows the price, the profit per unit in £ and the ROI. ★ = best return. They do not change purchases, shipments or payments.
       </p>
       {error && <p className="text-red-600">{error.message}</p>}
@@ -167,7 +173,22 @@ export default async function MarginsPage({ searchParams }: { searchParams: Prom
                 <td className="num font-medium">{pct(r.best_roi)}</td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={8} className="py-6 text-center text-slate-500">No lines yet.{isAdmin(me) ? ' Use “New line” to add one.' : ''}</td></tr>}
+            {noLine.length > 0 && (
+              <tr><td colSpan={PLATFORMS.length + 3} className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:bg-slate-900">In the catalogue, no margin line yet</td></tr>
+            )}
+            {noLine.map((p) => (
+              <tr key={`p${p.id}`} className="text-slate-500">
+                <td>
+                  <span className="mr-1.5 text-xs font-semibold tabular-nums">{p.cae_code}</span><Link href={`/products/${p.id}`} className="hover:underline">{p.name}</Link>
+                  {p.parent_name && <div className="text-xs">{p.parent_name}</div>}
+                </td>
+                <td colSpan={PLATFORMS.length + 2} className="text-sm">
+                  No margin line yet.{' '}
+                  {isAdmin(me) && <Link href={`/margins/new?product=${p.id}`} className="font-medium text-indigo-600 hover:underline dark:text-indigo-400">Add margin line</Link>}
+                </td>
+              </tr>
+            ))}
+            {!rows.length && !noLine.length && <tr><td colSpan={8} className="py-6 text-center text-slate-500">No lines yet.{isAdmin(me) ? ' Use “New line” to add one.' : ''}</td></tr>}
           </tbody>
         </table>
       </div>

@@ -1,5 +1,6 @@
 'use client';
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
+import { ParentField } from '@/components/ParentField';
 import { LISTING_CHANNELS } from '@/lib/productEdit';
 import { SKU_PLATFORMS } from '@/lib/productCost';
 import { deleteListing, deleteProductSku, saveListing, saveProductSku, updateProductDetails, type EditState } from '../editActions';
@@ -11,13 +12,14 @@ const ghost = 'btn-ghost border border-slate-300 py-1 dark:border-slate-700';
 
 export function DetailsForm({ p, edit }: { p: { id: number; name: string; parent_name: string | null; notes: string | null }; edit: boolean }) {
   const [s, action, pending] = useActionState(updateProductDetails, null);
+  const [parent, setParent] = useState(p.parent_name ?? '');
   return (
     <form action={action} className="grid gap-3 sm:grid-cols-2">
       <input type="hidden" name="product_id" value={p.id} />
       <label className="sm:col-span-2"><span className="label">Product name</span>
         <input name="name" defaultValue={p.name} required disabled={!edit} className="input w-full" /></label>
-      <label><span className="label">Parent</span>
-        <input name="parent" defaultValue={p.parent_name ?? ''} disabled={!edit} className="input w-full" placeholder="e.g. Cello Pen" /></label>
+      {/* PRD-21: the parents already there, or + New parent… */}
+      <ParentField name="parent" label="Parent" value={parent} onChange={setParent} disabled={!edit} />
       <label className="sm:col-span-2"><span className="label">Notes</span>
         <textarea name="notes" defaultValue={p.notes ?? ''} disabled={!edit} rows={2} className="input w-full" /></label>
       {edit && <div className="flex items-center gap-3 sm:col-span-2"><button className="btn" disabled={pending}>Save details</button><Msg s={s} /></div>}

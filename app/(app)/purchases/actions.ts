@@ -89,6 +89,7 @@ export async function createProduct(input: { name: string; company: string; fnsk
     product_id: product.id, company_code: input.company, channel: input.channel, fnsku, asin: input.asin?.trim().toUpperCase() || null,
   }).select('id, company_code, channel, fnsku, asin').single();
   if (e2) return { error: friendlyError(e2) };
+  revalidatePath('/margins');   // MRG-29: a new product shows on Product margins straight away
   return { product: { ...product, agreed_courier_per_unit: parsed.costs.agreed_courier_per_unit, agreed_courier_currency: parsed.costs.agreed_courier_currency, listings: [listing], last: null } as ProductHit };
 }
 
