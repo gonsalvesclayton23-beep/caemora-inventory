@@ -1,3 +1,5 @@
+import { after } from 'next/server';
+import { adminClient, syncTracking } from '@/lib/tracking-sync';
 import Link from 'next/link';
 import { TrackingChip } from '@/components/Tracking';
 import { Filters } from '@/components/Filters';
@@ -24,6 +26,8 @@ const STATUS_STYLE: Record<string, string> = {
 export default async function ShipmentsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const me = await getProfile();
+  // SHP-15: boxes on their way not checked for 4 hours are refreshed in the background (the scheduled job only runs daily)
+  after(() => syncTracking(adminClient(), 'due').then(() => undefined));
   const { companies, periods } = await referenceData();
   const status = sp.status ?? 'all';   // SHP-12: every box to begin with
   const supabase = await createClient();
