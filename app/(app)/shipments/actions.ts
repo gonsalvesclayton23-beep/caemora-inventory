@@ -88,8 +88,8 @@ export async function putInBox(input: {
   const lines = input.lines.filter((l) => l.qty > 0);
   if (!lines.length) return { error: 'Tick at least one line and give it a quantity.' };
   if (!input.shipmentId && !input.newBox?.company_code) return { error: 'Choose the company for the new box.' };
-  // SUP-01 AC1: a new box needs its weight
-  if (!input.shipmentId) { const w = validateWeight(input.newBox?.weight_kg); if ('error' in w) return { error: w.error }; input.newBox!.weight_kg = String(w.kg); }
+  // SUP-01 AC1 / PUR-14: a new box's weight is optional, but checked when given
+  if (!input.shipmentId) { const w = validateWeight(input.newBox?.weight_kg, { optional: true }); if ('error' in w) return { error: w.error }; input.newBox!.weight_kg = w.kg == null ? '' : String(w.kg); }
   const { data, error } = await supabase.rpc('put_in_box', {
     p_lines: lines.map((l) => ({ line_id: l.lineId, qty: l.qty })),
     p_shipment: input.shipmentId,
@@ -112,8 +112,8 @@ export async function createShipment(_: unknown, form: FormData): Promise<Result
   const amazonId = s('amazon_shipment_id')?.toUpperCase() ?? null;
   const boxNo = s('box_no');
   if (!amazonId && !boxNo && !s('tracking_no')) return { error: 'Enter at least a box no., Amazon shipment ID or tracking no.' };
-  // SUP-01 AC1: the box's weight, from the courier's waybill
-  const weight = validateWeight(s('weight_kg'));
+  // SUP-01 AC1 / PUR-14: the box's weight, from the courier's waybill (optional)
+  const weight = validateWeight(s('weight_kg'), { optional: true });
   if ('error' in weight) return { error: weight.error };
 
   // AC3: the same Amazon shipment and box must not be created twice

@@ -18,15 +18,18 @@ test('PUR-09 AC1 (changed by SHP-10): New purchase starts as a new box, numbered
   assert.match(f, /props\.nextBoxNos\[month\]/);
 });
 
-test('PUR-09 AC2: date sent is required (today to start with); Amazon ID, tracking and courier are under "More details"', () => {
+test('PUR-09 AC2: date sent starts as today; Amazon ID, tracking and courier are entered on the box', () => {
+  // changed by PUR-13/14/15 (16 Dec 2026): date sent is optional, the Amazon shipment ID comes with the FBA destination
+  // (required there), and tracking no. and courier are shown (optional) instead of being under "More details"
   const f = form();
-  assert.match(f, /Date sent \*/);
-  assert.match(f, /<details[\s\S]*More details/);
-  assert.match(read('app/(app)/purchases/actions.ts'), /Enter the date the box was sent/);
+  assert.match(f, /Date sent \(optional\)/);
+  assert.match(f, /createdOn: props\.today/);
+  assert.match(f, /Tracking no\. \(optional\)/);
 });
 
-test('PUR-09 AC3: saving opens the box, which shows Total, Paid, Left to pay and "Pay this box" for admins', () => {
-  assert.match(read('app/(app)/purchases/actions.ts'), /redirect\(`\/shipments\/\$\{shipmentId\}\?saved=/);
+test('PUR-09 AC3: the box shows Total, Paid, Left to pay and "Pay this box" for admins', () => {
+  // changed by PUR-18 (16 Dec 2026): saving stays on Purchases (new purchase on top) instead of opening the box
+  assert.match(read('app/(app)/purchases/actions.ts'), /redirect\(`\/purchases\?month=/);
   const box = read('app/(app)/shipments/[id]/page.tsx');
   assert.match(box, /Pay this box/);
   assert.match(box, /box=\$\{s\.id\}/);

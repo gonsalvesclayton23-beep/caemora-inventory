@@ -3,7 +3,7 @@ import { useActionState, useState } from 'react';
 import { ParentField } from '@/components/ParentField';
 import { LISTING_CHANNELS } from '@/lib/productEdit';
 import { SKU_PLATFORMS } from '@/lib/productCost';
-import { deleteListing, deleteProductSku, saveListing, saveProductSku, updateProductDetails, type EditState } from '../editActions';
+import { createVariant, deleteListing, deleteProductSku, saveListing, saveProductSku, updateProductDetails, type EditState } from '../editActions';
 
 /** PRD-19: the forms on a product's page. Each row saves on its own. */
 const Msg = ({ s }: { s: EditState }) =>
@@ -90,5 +90,21 @@ export function SkuForm({ productId, x, edit, admin }: { productId: number; x?: 
       )}
       <Msg s={d?.error ? d : s} />
     </div>
+  );
+}
+
+/** PRD-22: add a pack of this product (Pack of 2, 3 …). */
+export function AddVariantForm({ productId, taken }: { productId: number; taken: number[] }) {
+  const [s, action, pending] = useActionState(createVariant, null);
+  const next = [2, 3, 4, 5, 6].find((n) => !taken.includes(n)) ?? '';
+  return (
+    <form action={action} key={taken.join(',')} className="flex flex-wrap items-end gap-2 pt-2">
+      <input type="hidden" name="product_id" value={productId} />
+      <label><span className="label text-xs">Pack of</span>
+        <input name="pack_size" defaultValue={next} inputMode="numeric" className="input w-20 py-1 text-right" aria-label="Pack size" /></label>
+      <button className={ghost} disabled={pending}>+ Add pack</button>
+      <span className="text-xs text-slate-500">Creates its own product (with a CAE ID) at that many times the cost and courier; add its ASIN/FNSKU on its page.</span>
+      <Msg s={s} />
+    </form>
   );
 }

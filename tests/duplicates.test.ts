@@ -36,6 +36,7 @@ for (const [id, where] of [['PRD-08', 'a new product in a purchase'], ['MRG-19',
 }
 
 test('PRD-08 / MRG-19: the screens offer "Use this one" (purchase) and "Open it" (margins)', () => {
-  assert.match(readFileSync('app/(app)/purchases/new/PurchaseForm.tsx', 'utf8'), /Use this one/);
+  // changed by PUR-16 (16 Dec 2026): New purchase no longer creates products; they are added in the Products catalogue first: a product that isn't there sends you to the catalogue instead
+  assert.match(readFileSync('app/(app)/purchases/new/PurchaseForm.tsx', 'utf8'), /is not in the Products catalogue/);
   assert.match(readFileSync('app/(app)/margins/ProductForm.tsx', 'utf8'), /Open it/);
 });

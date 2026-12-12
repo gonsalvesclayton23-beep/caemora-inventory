@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { friendlyError } from '@/lib/data';
 import { parseDetails, parseListing } from '@/lib/productEdit';
 import { canonicalParent } from './actions';
+import { parsePackSize, variantCosts, variantName } from '@/lib/variants';
 
 /** PRD-19: the product page's edits. Who may do what is the database's rules (staff edit; admins remove or change another SKU);
  *  duplicate names, FNSKUs and ASINs are refused there too. */
@@ -71,5 +72,25 @@ export async function deleteProductSku(_: EditState, f: FormData): Promise<EditS
   const { data, error } = await supabase.from('product_skus').delete().eq('id', id).eq('product_id', productId).select('id');
   if (error) return { error: friendlyError(error) ?? 'Could not remove it.' };
   if (!data?.length) return { error: 'Only an admin can remove a SKU.' };
+  return done(productId);
+}
+
+/** PRD-22: add a pack (Pack of N) of a single product: its own catalogue product, same parent, N × the cost and courier. */
+export async function createVariant(_: EditState, f: FormData): Promise<EditState> {
+  const productId = Number(f.get('product_id'));
+  const size = parsePackSize(String(f.get('pack_size') ?? ''));
+  if ('error' in size) return { error: size.error };
+  const n = size.n;
+  const supabase = await createClient();
+  const { data: base } = await supabase.from('products')
+    .select('id, name, parent_name, category, variant_of, agreed_unit_price, agreed_price_currency, agreed_courier_per_unit, agreed_courier_currency')
+    .eq('id', productId).maybeSingle();
+  if (!base) return { error: 'Product not found.' };
+  if (base.variant_of != null) return { error: 'This is already a pack: add packs on its single product.' };
+  const { error } = await supabase.from('products').insert({
+    name: variantName(base.name, n), parent_name: base.parent_name, category: base.category,
+    variant_of: base.id, pack_size: n, ...variantCosts(base, n),
+  });
+  if (error) return { error: friendlyError(error) ?? 'Could not add the pack.' };
   return done(productId);
 }

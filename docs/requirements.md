@@ -97,6 +97,13 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | PUR-09 | New purchase is a box: box no. filled in (next number), date sent required (today to start with), Amazon ID / tracking / courier under More details; saving opens the box with Total, Paid, Left to pay and Pay this box | Data entry, Admin | Built |
 | PUR-10 | Fresh start: every purchase, box, payment, credit note and courier bill (and the to-dos raised from them) deleted once, with backup copies, so they can be entered again keyed by CAE ID | Super admin (SQL editor) | Built |
 | PUR-11 | Each box on Purchases names the supplier(s) its products were bought from | All | Built |
+| PUR-12 | Purchases shows each product's FNSKU, ASIN and SKU (missing ones highlighted) and its supplier; the supplier can be changed after saving, for a whole box at once | All (change: Admin, Data entry) | Built |
+| PUR-13 | A new box's Destination is FBA (Amazon warehouse: Amazon shipment ID required) or FBM (Home – Collingtree, Northampton) | Admin, Data entry | Built |
+| PUR-14 | Date sent and box weight are optional when a box is made | Admin, Data entry | Built |
+| PUR-15 | Tracking no. is optional, but a box on its way without one is flagged as a to-do | Admin, Data entry | Built |
+| PUR-16 | New purchase only uses products already in the Products catalogue; price and courier per unit come from the catalogue and are locked | Admin, Data entry | Built |
+| PUR-17 | New purchase: "+ Add another product to this box"; each product shows its FNSKU, ASIN and SKU, missing ones highlighted | Admin, Data entry | Built |
+| PUR-18 | Saving a purchase stays on Purchases, with the newest purchase on top | Admin, Data entry | Built |
 | SHP-01 | Record a shipment or box with its IDs | Data entry | Built |
 | SHP-02 | Record what was received, short or defective | Data entry | Built |
 | SHP-03 | Allow receipts after a month is settled | Data entry | Built |
@@ -130,6 +137,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | PAY-06 | "Paid with" chosen from a list of payment methods (Wise, international bank transfer, credit/debit card, Trustly, bank transfer, other); admins add new ones | Admin | Built |
 | PAY-07 | One way to pay: Pay supplier lists every unpaid box for the supplier and company (no payment type or month to choose); "Pay this box" arrives with the box ticked; the payment is filed in the month it was paid | Admin | Built |
 | PAY-08 | Part payments are clear: the amount paid shows in green and the amount left to pay in red on the box, Purchases, Pay supplier and Reconciliation | Admin, Viewer | Built |
+| PAY-09 | Payments and amounts on Purchases, boxes, Pay supplier and Reconciliation keep their paise/pence (never rounded off); amounts can be typed with commas | All | Built |
 | FLG-01 | Automatic flags on purchases, shipments, payments | All | Built |
 | FLG-02 | Flags inbox; acknowledge, resolve, clear old ones | Admin | Built |
 | ACC-01 | Logins, roles and activation | Super admin (ROLE-01) | Changed |
@@ -170,6 +178,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | PRD-19 | Click a product on Products catalogue to open its page and edit its name, parent, notes, listings (company, channel, FNSKU, ASIN, SKU), other SKUs and agreed cost | All (edit: Admin, Data entry; remove: Admin; cost: Admin) | Built |
 | PRD-20 | Products catalogue has no Listings column (the companies' FNSKU/ASIN/SKUs and other SKUs are on each product's page) | All | Built |
 | PRD-21 | Parent is a dropdown of the parents already in the catalogue (e.g. Dental, Electronics, Toys) with "+ New parent…"; a new parent is checked against the existing ones as it is typed, and one that matches is saved with the existing spelling | Admin, Data entry | Built |
+| PRD-22 | Variants: a product sold as Pack of 2, 3 … keeps each pack as its own product (CAE ID, ASIN/FNSKU, margin line) linked under the single product | Admin, Data entry | Built |
 | MRG-24 | Product margins: each platform cell shows the profit per unit in £ as well as the price and ROI | Admin, Viewer | Built |
 | MRG-25 | New margin line: choose the product as you type; the line opens filled from the product (a product not in the catalogue goes to Check a margin, MRG-26) | Admin | Built |
 | MRG-26 | Check a margin: work out a product's margin on every platform without saving it or adding it to the catalogue; an admin can then add it to the catalogue and save the line in one step | All (add: Admin) | Built |
@@ -185,7 +194,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | DSH-11 | Dashboard ticker: logos for Goenche, ARC UK G, Amazon, eBay and OnBuy; Goasales, Gentech and Al Store added | All | Built |
 | DSH-12 | The UK and India clocks on the dashboard show the UK and India flags | All | Built |
 | DSH-13 | The Wise rate on the dashboard shows the Wise logo | All | Built |
-| SUP-01 | Box weight on every new box; courier per box and per kg; usual per kg; chart | Admin, Super admin (weight: Admin, Data entry) | Built |
+| SUP-01 | Box weight on every new box (optional since PUR-14; the assumed weight is used when it is blank); courier per box and per kg; usual per kg; chart | Admin, Super admin (weight: Admin, Data entry) | Built |
 | SUP-02 | Courier per unit by product and month: ups/downs, up and stayed up, extra paid; price alongside | Admin, Super admin | Built |
 | SUP-03 | Courier invoice uploaded per box(es); bill vs charged; "No courier invoice" case from 1 Jan 2027 | Admin, Data entry (compare: Admin) | Built |
 | SUP-12 | Suppliers in the app: add (admins, India team; also from New purchase), edit and switch off (admins); no near-duplicates | Admin, Data entry | Built |
@@ -425,6 +434,14 @@ This replaces the "Agreed courier / unit … from month" column (the rate card).
 - **AC3** A new parent that matches an existing one (ignoring capitals, spaces, punctuation and a plural "s") is saved with the existing spelling, so no duplicate parent is made.
 
 This replaces PRD-18's type-ahead box with the list; choosing a parent still fills it in.
+
+### PRD-22  Variants: packs of one product  \[Built\]
+
+**As** the UK admin **I want** Product A, and Product A as Pack of 2, 3, 4, 5, 6, kept together **so that** I can see every pack of a product in one place.
+
+- **AC1** Given "Colgate dental floss 50m" (₹155 + ₹15.50 courier). When I add a Pack of 3 on its page. Then a product "Colgate dental floss 50m - Pack of 3" is created with its own CAE ID, the same parent, and ₹465 + ₹46.50 courier to start with (changed on its page like any product). Each pack has its own listings (ASIN, FNSKU, SKU), margin line and stock, because Amazon lists each pack separately. The same pack size twice, a pack of a pack, or a pack of 1 is refused.
+- **AC2** The single product's page lists its packs (Pack of 2, Pack of 3 …) with **+ Add pack**; a pack's page says "Pack of 3 of …" with a link back.
+- **AC3** On Products catalogue each pack sits straight under its single product, smallest first, marked "↳ Pack of N".
 
 ### INV-09  CAE ID in Inventory  \[Built\]
 
@@ -783,8 +800,38 @@ This changes REC-11 AC2/AC3: payments are no longer added on Reconciliation.
 **As** the India team **I want** to enter a purchase as a box with as few fields as possible **so that** each box is ready to be paid for.
 
 - **AC1** Given Caemora's boxes are numbered 1 and 3. When I open New purchase for Caemora. Then "New box" is chosen and the box no. is 4 (I can type over it).
-- **AC2** Given a new box. Then Date sent (today to start with), and box weight are required; Amazon shipment ID, tracking no. and courier are under "More details" (optional). Saving without a date sent says "Enter the date the box was sent."
-- **AC3** Given I save the box with 2 products. Then the box's page opens with "Purchase saved: 2 products in this box" and Total (goods + courier), Paid, Left to pay and Unpaid; an admin sees **Pay this box**.
+- **AC2** Given a new box. Then Date sent (today to start with), and box weight are required; Amazon shipment ID, tracking no. and courier are under "More details" (optional). Saving without a date sent says "Enter the date the box was sent." (Changed by PUR-13/14/15: date sent and weight are optional, the Amazon shipment ID comes with the FBA destination, and tracking no. and courier are shown, optional.)
+- **AC3** (Changed by PUR-18: saving now stays on Purchases with the new purchase on top; the box opens from there.) Given I save the box with 2 products. Then the box's page opens with "Purchase saved: 2 products in this box" and Total (goods + courier), Paid, Left to pay and Unpaid; an admin sees **Pay this box**.
+
+### PUR-12  Codes and supplier on Purchases  \[Built\]
+
+- **AC1** Each product on Purchases (by shipment and the plain list, and on the phone) shows its FNSKU, ASIN and SKU for the line's company, and its supplier. A missing code shows "No FNSKU" / "No ASIN" / "No SKU" highlighted.
+- **AC2** **Change supplier** on a box changes the supplier of all its products at once (each line can still be changed on its own page).
+
+### PUR-13  Destination: FBA or FBM  \[Built\]
+
+- **AC1** A new box has **Destination \***: **FBA: Amazon warehouse** (then **Amazon shipment ID \*** is required: "An FBA box goes to an Amazon warehouse: enter its Amazon shipment ID (FBA…).") or **FBM: home** (Address: Home – Collingtree, Northampton, the only one for now).
+
+### PUR-14  Date sent and weight optional  \[Built\]
+
+- **AC1** Date sent (today to start with) and box weight can be left blank when a box is made (New purchase, New shipment, Put in a box). A weight that is entered must still be above 0 and at most 100 kg. Supplier checks use the assumed weight (23 kg) for a box without one, as before.
+
+### PUR-15  Tracking number optional, flagged  \[Built\]
+
+- **AC1** Tracking no. is optional; left blank, the form says "No tracking number: this box will be flagged as a to-do until it is added." A box in transit with no tracking number (or NA/TBA) raises the **No tracking number** flag, a to-do for whoever entered it, which clears when the number is added or the box is received. Boxes already in transit when this arrived get the flag but no to-do.
+
+### PUR-16  Products only from the catalogue; cost locked  \[Built\]
+
+- **AC1** New purchase no longer creates products. A product that isn't found says it is not in the Products catalogue and to add it there first (with a link).
+- **AC2** Each product's price and courier per unit are its agreed figures in the Products catalogue, shown locked; the server takes them from the catalogue whatever is sent. A product without agreed figures, or whose figures are in another currency than the purchase (e.g. $ for a ₹ purchase), can't be saved until that is put right. They can't be changed on a saved line either; a different figure is changed on the product (a change waits for the super admin, PRD-12).
+
+### PUR-17  More products in one box; codes on New purchase  \[Built\]
+
+- **AC1** After a product is added the search closes and **+ Add another product to this box** opens it again, for as many products as the box holds. Each product shows its CAE ID and its FNSKU, ASIN and SKU for the company; missing ones are highlighted ("No ASIN"), with a note to add them on the product's page.
+
+### PUR-18  Stay on Purchases after saving  \[Built\]
+
+- **AC1** Saving a purchase returns to Purchases (the invoice's month) with "Saved N lines" and the new purchase at the top: boxes are listed by when their products were last entered, newest first.
 
 ### PAY-07  One simple way to pay
 
@@ -844,6 +891,11 @@ This replaces PAY-02 (opening / closing payments).
 - **AC1** Given Box 1 holds 10 × Colgate Gentle Enamel Expert at ₹20 + ₹49.50 courier per unit and 10 × uni-ball pens at ₹0 + ₹49.50. When I open the box. Then **Cost breakdown** lists each product with units, product cost per unit, product cost (₹200 and ₹0), courier per unit, courier (₹495 each), total, paid and left to pay, and a Total row: product cost ₹200, courier ₹990, total ₹1,190, the same as at the top of the box.
 - **AC2** Products in ₹ and £ are shown in separate tables, each with its own total.
 - **AC3** Only those who can see money (admins and viewers) see it, like Total / Paid / Left to pay.
+
+### PAY-09  Paise and pence never rounded off  \[Built\]
+
+- **AC1** Given a box of ₹12,345.67. Then Purchases, the box, Pay supplier and Reconciliation show ₹12,345.67 (not ₹12,346); whole rupees still show without .00 (₹12,345).
+- **AC2** An amount typed on Pay supplier as "1,234.56" or "₹12,00,000.75" is saved with its decimals.
 
 ### PAY-08  Paid in green, left to pay in red  \[Built\]
 
@@ -1075,6 +1127,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 15 Dec 2026 | PRD-20 the Listings column taken off Products catalogue (Clayton doesn't need it there); listings and other SKUs are seen and edited on the product's page; the Company filter still works |
 | 15 Dec 2026 | SHP-15 AC2 changed: the tracking job runs once a day (06:10 UTC) instead of every 4 hours, because Vercel's Hobby plan refuses to deploy a job that runs more often (the deploys of #68 and #69 failed); opening Shipments or a box refreshes boxes not checked for 4 hours |
 | 15 Dec 2026 | MRG-29 catalogue products without a margin line listed at the bottom of Product margins; MRG-30 red Cancel on Check a margin; PRD-21 Parent chosen from a list or + New parent, checked against the existing parents (changes PRD-18) |
+| 16 Dec 2026 | PRD-22 product variants (packs) kept under the single product; PUR-12..18 Purchases shows FNSKU/ASIN/SKU and supplier (changeable), destination FBA/FBM, date sent and weight optional, tracking optional but a to-do, products only from the catalogue with cost locked, + Add another product, stays on Purchases after saving; PAY-09 paise and pence never rounded off |
 | 11 Dec 2026 | PUR-11 / SHP-14 Supplier named on each box on Purchases, and a Supplier card with the details on the box |
 | 11 Dec 2026 | MRG-27 Check a margin as coloured buttons; Create product in catalogue always on the check (asks to confirm below the ROI target) |
 | 11 Dec 2026 | MRG-26 Check a margin: a new product's margin is checked without saving; it is added to the catalogue (with its margin line) only once a platform reaches the ROI target |

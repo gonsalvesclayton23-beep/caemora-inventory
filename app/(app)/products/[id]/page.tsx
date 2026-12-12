@@ -5,7 +5,7 @@ import { referenceData } from '@/lib/data';
 import { createClient } from '@/lib/supabase/server';
 import { money, monthLabel } from '@/lib/format';
 import { UnitCostForm } from '../UnitCostForm';
-import { DetailsForm, ListingForm, SkuForm } from './forms';
+import { AddVariantForm, DetailsForm, ListingForm, SkuForm } from './forms';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Product' };
@@ -18,7 +18,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   const supabase = await createClient();
   const [{ data: p }, { companies }, { data: margins }, { data: recent }] = await Promise.all([
     supabase.from('products')
-      .select('id, cae_code, parent_name, name, category, notes, active, agreed_unit_price, agreed_price_currency, agreed_courier_per_unit, agreed_courier_currency, listings(id, company_code, channel, fnsku, asin, sku), product_skus(id, platform, sku)')
+      .select('id, cae_code, parent_name, name, category, notes, active, variant_of, pack_size, agreed_unit_price, agreed_price_currency, agreed_courier_per_unit, agreed_courier_currency, listings(id, company_code, channel, fnsku, asin, sku), product_skus(id, platform, sku)')
       .eq('id', id).maybeSingle(),
     referenceData(),
     supabase.from('margin_products').select('id, name').eq('product_id', id).order('id'),
@@ -26,6 +26,11 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
       .order('period_month', { ascending: false }).order('id', { ascending: false }).limit(1),
   ]);
   if (!p) notFound();
+  // PRD-22: its packs, or the single product it is a pack of
+  const [{ data: packs }, { data: base }] = await Promise.all([
+    supabase.from('products').select('id, cae_code, name, pack_size, active').eq('variant_of', id).order('pack_size'),
+    p.variant_of ? supabase.from('products').select('id, cae_code, name').eq('id', p.variant_of).maybeSingle() : Promise.resolve({ data: null }),
+  ]);
   const edit = isStaff(me);
   const listings = [...((p as any).listings ?? [])].sort((a: any, b: any) => a.id - b.id);
   const skus = [...((p as any).product_skus ?? [])].sort((a: any, b: any) => a.id - b.id);
@@ -48,6 +53,23 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
       <section className="card space-y-2 p-4">
         <h2 className="font-semibold">Details</h2>
         <DetailsForm p={p as any} edit={edit} />
+      </section>
+
+      {/* PRD-22: packs of this product (each its own product), or the single product this pack is made from */}
+      <section className="card p-4">
+        <h2 className="font-semibold">Variants (packs)</h2>
+        {base ? (
+          <p className="text-sm">Pack of {p.pack_size} of <Link href={`/products/${base.id}`} className="text-indigo-600 hover:underline dark:text-indigo-400"><span className="tabular-nums text-xs text-slate-500">{base.cae_code}</span> {base.name}</Link>. Add more packs on that product.</p>
+        ) : <>
+          <p className="text-xs text-slate-500">The same product sold as Pack of 2, 3 … Each pack is its own product (CAE ID, ASIN/FNSKU, margin line, stock), kept under this one.</p>
+          {(packs ?? []).length ? (
+            <ul className="mt-1 text-sm">{(packs ?? []).map((v: any) => (
+              <li key={v.id}><span className="mr-2 inline-block w-20 text-xs font-semibold text-indigo-700 dark:text-indigo-300">Pack of {v.pack_size}</span>
+                <Link href={`/products/${v.id}`} className="hover:underline"><span className="tabular-nums text-xs text-slate-500">{v.cae_code}</span> {v.name}</Link>{!v.active && <span className="ml-1 text-xs text-amber-700">(switched off)</span>}</li>
+            ))}</ul>
+          ) : <p className="mt-1 text-sm text-slate-500">No packs yet.</p>}
+          {edit && <AddVariantForm productId={p.id} taken={(packs ?? []).map((v: any) => v.pack_size)} />}
+        </>}
       </section>
 
       <section className="card p-4">

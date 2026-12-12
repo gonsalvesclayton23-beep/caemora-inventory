@@ -30,7 +30,8 @@ test('PRD-10 AC4: creating a product (New purchase, Product margins) first says 
   assert.equal(createNotice('Rat traps (pack of 6)', 'CAE0281'), 'This will create "Rat traps (pack of 6)" in the product catalogue with ID CAE0281. Continue?');
   assert.match(read('components/ProductPicker.tsx'), /createNotice\(/);
   assert.match(read('components/ProductPicker.tsx'), /confirm\(/);
-  assert.match(read('app/(app)/purchases/new/PurchaseForm.tsx'), /createNotice\(/);
+  // changed by PUR-16 (16 Dec 2026): New purchase no longer creates products; they are added in the Products catalogue first
+  assert.doesNotMatch(read('app/(app)/purchases/new/PurchaseForm.tsx'), /createNotice\(/);
   assert.match(read('app/(app)/margins/ProductForm.tsx'), /<ProductPicker[^>]*allowCreate/);
 });
 

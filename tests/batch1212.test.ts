@@ -50,7 +50,8 @@ test('PRD-16 AC2: a product can\'t be created without its cost and courier per u
   const f = read('components/NewProductFields.tsx');
   assert.match(f, /Product cost per unit/); assert.match(f, /Courier per unit/);
   assert.match(read('components/ProductPicker.tsx'), /<NewProductFields/);
-  assert.match(read('app/(app)/purchases/new/PurchaseForm.tsx'), /Product cost per unit \*/);
+  // changed by PUR-16 (16 Dec 2026): New purchase no longer creates products; they are added in the Products catalogue first
+  assert.doesNotMatch(read('app/(app)/purchases/new/PurchaseForm.tsx'), /createProduct\(/);
 });
 
 test('PRD-16 AC3: the right-hand column of Products catalogue is the agreed product cost and courier per unit (no "from" month)', () => {
