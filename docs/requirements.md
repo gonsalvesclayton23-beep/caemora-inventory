@@ -512,6 +512,17 @@ This replaces PRD-18's type-ahead box with the list; choosing a parent still fil
 - **AC3** The top of the dashboard (title, clocks, quote of the day, ticker) is drawn at once, with an outline where the figures go; the figures stream in underneath.
 - **AC4** All the dashboard's figures are read in one round, at the same time. The daily checks (run by the first page opened each day) finish after the page is sent, so they never hold it up.
 
+### NFR-11  Faster pages from India  \[Built\]
+
+**As** an India colleague **I want** pages to open without a wait **so that** working from India is as quick as from the UK.
+
+The server and the database are both in London, so what costs India is each trip from India to London and back (about 0.15 s).
+
+- **AC1** The sign-in check in front of every page (which Vercel can run near the visitor) reads the login cookie itself and lets the page through without asking Supabase while the login is good for more than a minute.
+- **AC2** A login that is about to run out, has run out, is missing or can't be read is checked and refreshed by Supabase as before. The London server still checks the login for every page, and the database still checks every read and write.
+- **AC3** A page opened in the last 30 seconds opens straight from the browser's memory, with no trip to London. Saving anything refreshes the pages it changes, so a save is never hidden.
+- **AC4** The server stays in London, next to the database.
+
 ### DSP-06  Dispatch entered per company  \[Built\]
 
 **As** the UK admin **I want** each company's merchant fulfilled orders and units entered every day **so that** I can see which company is dispatching what.
@@ -1075,6 +1086,7 @@ These apply to every screen and are checked on each release.
 | NFR-08 | No passwords or secret keys in the spreadsheet, repo or chat | Review before each import |
 | NFR-09 | Responsive: anything taking over half a second shows a loading sign, the screen never freezes, and long lists (e.g. all 1,245 purchase lines for Jan–Nov 2026) open and scroll smoothly | Tested with the full imported data on a laptop before each release |
 | NFR-10 | Dashboard in under 1 second: the top (title, clocks, quote, ticker) at once, the figures in one round of reading straight after; the login checked without an extra trip where possible; the daily checks don't hold the page up | Tests check the reading rounds; timed on the live site after release |
+| NFR-11 | Faster pages from India: the sign-in check in front of each page no longer asks Supabase while the login is good; a page opened in the last 30 seconds opens from memory | Tests check the sign-in check and the setting; timed from India on the live site after release |
 
 ## Backlog: future requirements
 
@@ -1139,6 +1151,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 15 Dec 2026 | MRG-29 catalogue products without a margin line listed at the bottom of Product margins; MRG-30 red Cancel on Check a margin; PRD-21 Parent chosen from a list or + New parent, checked against the existing parents (changes PRD-18) |
 | 16 Dec 2026 | PRD-22 product variants (packs) kept under the single product; PUR-12..18 Purchases shows FNSKU/ASIN/SKU and supplier (changeable), destination FBA/FBM, date sent and weight optional, tracking optional but a to-do, products only from the catalogue with cost locked, + Add another product, stays on Purchases after saving; PAY-09 paise and pence never rounded off |
 | 17 Dec 2026 | DSH-14 "This month" added to every chart's period switch (Dashboard and Daily dispatch chart, Sales, Operating costs) |
+| 17 Dec 2026 | NFR-11 pages faster from India: no Supabase trip in the sign-in check while the login is good; pages opened in the last 30 seconds open from memory |
 | 11 Dec 2026 | PUR-11 / SHP-14 Supplier named on each box on Purchases, and a Supplier card with the details on the box |
 | 11 Dec 2026 | MRG-27 Check a margin as coloured buttons; Create product in catalogue always on the check (asks to confirm below the ROI target) |
 | 11 Dec 2026 | MRG-26 Check a margin: a new product's margin is checked without saving; it is added to the catalogue (with its margin line) only once a platform reaches the ROI target |
