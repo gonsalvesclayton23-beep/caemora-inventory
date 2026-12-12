@@ -35,8 +35,8 @@ test('DSP-04 AC4: two lines in two colours with a key, and a table of the figure
 });
 
 test('DSP-04 AC5: the period switch', () => {
-  // Custom was added by DSP-05
-  assert.deepEqual(DISPATCH_PERIODS.map((p) => p.label), ['Last 30 days', 'Last month', 'Last 3 months', 'Last 6 months', 'Last 12 months', 'Custom']);
+  // Custom was added by DSP-05; This month was added first by DSH-14 (12 Dec 2026)
+  assert.deepEqual(DISPATCH_PERIODS.map((p) => p.label), ['This month', 'Last 30 days', 'Last month', 'Last 3 months', 'Last 6 months', 'Last 12 months', 'Custom']);
   const today = '2026-11-29';
   assert.deepEqual(periodRange('30d', today), { from: '2026-10-31', to: '2026-11-29', bucket: 'day', prevFrom: '2026-10-01', prevTo: '2026-10-30' });
   // the previous calendar month
