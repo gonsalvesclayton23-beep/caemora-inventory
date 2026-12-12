@@ -70,12 +70,13 @@ test('PRD-16 AC4: a purchase above the agreed cost raises "Price above agreed co
 });
 
 // ---------------------------------------------------------------- PRD-17: other SKUs
-test('PRD-17 AC1: other platforms\' SKUs (eBay, Etsy, Shopify…) are optional when creating a product and show on the catalogue', () => {
+test('PRD-17 AC1: other platforms\' SKUs (eBay, Etsy, Shopify…) are optional when creating a product and show on the product\'s page', () => {
   assert.deepEqual(cleanSkus([{ platform: 'eBay', sku: ' EB-1 ' }, { platform: 'Etsy', sku: '' }, { platform: 'ebay', sku: 'EB-2' }, { platform: 'Shopify', sku: 'SH-1' }]),
     [{ platform: 'eBay', sku: 'EB-1' }, { platform: 'Shopify', sku: 'SH-1' }]);
   assert.match(read('components/NewProductFields.tsx'), /\+ Add a SKU \(eBay, Etsy, Shopify…\)/);
   assert.match(read('app/(app)/products/actions.ts'), /from\('product_skus'\)\.insert/);
-  assert.match(read('app/(app)/products/page.tsx'), /product_skus\(platform, sku\)/);
+  // changed by PRD-20 (15 Dec 2026): the catalogue's Listings column was removed, so other SKUs show on the product's page (PRD-19)
+  assert.match(read('app/(app)/products/[id]/page.tsx'), /product_skus\(id, platform, sku\)/);
 });
 
 // ---------------------------------------------------------------- MRG-24 / MRG-25

@@ -68,5 +68,17 @@ test('MRG-28 AC1: editing a margin line saves its name, ASIN and FNSKU (a commen
 
 test('PRD-19 / MRG-28: guide and requirements', () => {
   const g = read('docs/how-it-works.md'), r = read('docs/requirements.md');
-  for (const id of ['PRD-19', 'MRG-28']) { assert.match(r, new RegExp(`\\| ${id} \\|`), id); assert.match(r, new RegExp(`### ${id}`), id); assert.match(g, new RegExp(id), id); }
+  for (const id of ['PRD-19', 'MRG-28', 'PRD-20']) { assert.match(r, new RegExp(`\\| ${id} \\|`), id); assert.match(r, new RegExp(`### ${id}`), id); assert.match(g, new RegExp(id), id); }
+});
+
+// ---------------------------------------------------------------- PRD-20: no Listings column on the catalogue
+test('PRD-20 AC1: Products catalogue has no Listings column; listings and other SKUs are on the product\'s page', () => {
+  const p = read('app/(app)/products/page.tsx');
+  assert.match(p, /<th>CAE ID<\/th><th>Parent<\/th><th>Product<\/th><th>Last bought<\/th><th className="num">Agreed cost \/ unit<\/th>/);
+  assert.doesNotMatch(p, /<th>Listings<\/th>/);
+  assert.doesNotMatch(p, /p\.listings\.map|product_skus/);
+  // the company filter still finds products listed for that company
+  assert.match(p, /listings!inner\(company_code\)/);
+  assert.match(page(), /<ListingForm/);
+  assert.match(page(), /<SkuForm/);
 });
