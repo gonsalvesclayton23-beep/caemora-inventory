@@ -24,7 +24,9 @@ test('INV-10 AC1: an admin presses Set reorder levels on Inventory and sets each
 
 test('INV-10 AC2: the Inventory list only shows the reorder level (no boxes), for everyone', () => {
   const page = read('app/(app)/inventory/page.tsx');
-  assert.match(page, /<td className="num">\{r\.reorder_level \?\? <span className="text-slate-400">—<\/span>\}<\/td>/);
+  // INV-13 (20 Dec 2026): the level now reads "Reorder at 50 · order 300" (reorderAtText); still text, no boxes
+  assert.match(page, /\{reorderAtText\(r\)\}/);
+  assert.doesNotMatch(page, /<input[^>]*reorder/i);
   assert.doesNotMatch(page, /ReorderCell/);
 });
 

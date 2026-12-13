@@ -85,3 +85,46 @@ export function reorderAction(r: InventoryRow): { text: string; tone: 'red' | 'a
   if (st === 'on_order') return { text: `Ordered${r.on_order_by_name ? ` by ${r.on_order_by_name}` : ''}${r.on_order_date ? `, ${longDate(r.on_order_date)}` : ''}${r.on_order_ref ? ` (ref ${r.on_order_ref})` : ''}`, tone: 'grey' };
   return { text: '', tone: 'grey' };
 }
+
+// ---------------------------------------------------------------- INV-13: an Inventory page that is easy to read
+
+type SummaryRow = InventoryRow & { counted_at?: string | null; counted_by_name?: string | null };
+
+/** INV-13 AC1/AC2: the tiles at the top, and the latest count overall (date, time, who). */
+export function inventorySummary(rows: SummaryRow[]) {
+  let units = 0, reorder = 0, onOrder = 0, notCounted = 0;
+  let last: { on: string; at: string | null; by: string | null } | null = null;
+  for (const r of rows) {
+    if (r.stock != null) units += r.stock;
+    const k = statusOf(r).key;
+    if (k === 'reorder') reorder++; else if (k === 'on_order') onOrder++; else if (k === 'not_counted') notCounted++;
+    if (r.counted_on && (!last || `${r.counted_on}|${r.counted_at ?? ''}` > `${last.on}|${last.at ?? ''}`))
+      last = { on: r.counted_on.slice(0, 10), at: r.counted_at ?? null, by: r.counted_by_name ?? null };
+  }
+  return { units, products: rows.length, reorder, onOrder, notCounted, last };
+}
+
+/** INV-13 AC2: the time a count was saved, UK time ("14:05"). */
+export const countTime = (at: string | null | undefined) =>
+  at ? new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }) : null;
+
+/** INV-13 AC2: how long ago the last count was: green up to a week, amber up to a month, red after (or never). */
+export function countAge(countedOn: string | null, today: string): { label: string; tone: 'green' | 'amber' | 'red' } {
+  if (!countedOn) return { label: 'never counted', tone: 'red' };
+  const d = Math.round((Date.parse(today) - Date.parse(countedOn.slice(0, 10))) / 86400000);
+  const label = d <= 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`;
+  return { label, tone: d <= 7 ? 'green' : d <= 31 ? 'amber' : 'red' };
+}
+
+/** INV-13 AC3: the stock as one number, and how it is made up. */
+export function stockParts(r: InventoryRow): { main: number | null; detail: string | null } {
+  if (r.stock == null) return { main: null, detail: 'Not counted yet' };
+  const rs = r.received_since;
+  if (r.counted == null) return { main: r.stock, detail: `${rs} received, not counted yet` };
+  if (!rs) return { main: r.stock, detail: null };
+  return { main: r.stock, detail: rs > 0 ? `${r.counted} counted + ${rs} received since` : `${r.counted} counted − ${Math.abs(rs)} corrected since` };
+}
+
+/** INV-13 AC4 */
+export const reorderAtText = (r: InventoryRow) =>
+  r.reorder_level == null ? 'No reorder level' : `Reorder at ${r.reorder_level}${r.reorder_qty != null ? ` · order ${r.reorder_qty}` : ''}`;

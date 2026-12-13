@@ -270,12 +270,13 @@ export default function PurchaseForm(props: Props) {
                 <div className="mt-2 grid grid-cols-3 gap-2">
                   <Field label="Qty"><input className="input" inputMode="numeric" value={l.qty} onChange={(e) => update(l.key, { qty: e.target.value })} /></Field>
                   {/* PUR-16 AC2: from the catalogue, can't be typed over */}
-                  <Field label={`Price/unit ${currency === 'INR' ? '₹' : '£'}`}><input className="input bg-slate-50 dark:bg-slate-800" readOnly tabIndex={-1} value={l.unitPrice} /></Field>
-                  <Field label="Courier/unit"><input className="input bg-slate-50 dark:bg-slate-800" readOnly tabIndex={-1} value={l.courierPerUnit} /></Field>
+                  {/* PUR-19 AC2: shown as fixed figures with a lock, not as boxes that look editable */}
+                  <LockedFigure label="Price/unit" value={l.unitPrice} currency={currency} />
+                  <LockedFigure label="Courier/unit" value={l.courierPerUnit} currency={currency} />
                 </div>
                 {'error' in cost
                   ? <p className="mt-1 text-sm text-red-600">{cost.error} <Link href={`/products/${l.product.id}`} className="underline">Open the product</Link></p>
-                  : <p className="mt-1 text-xs text-slate-500">Price and courier per unit from the catalogue (locked). A different figure is changed on the product, with the super admin&apos;s approval.</p>}
+                  : <p className="mt-1 text-xs text-slate-500">🔒 Price and courier per unit are fixed by the Products catalogue (locked) and can&apos;t be changed here. A different figure is changed on the product, with the super admin&apos;s approval.</p>}
                 <input className="input mt-2" placeholder="Remarks (optional)" value={l.remarks} onChange={(e) => update(l.key, { remarks: e.target.value })} />
                 {/* SUP-04: a courier or price above this supplier's last line needs a reason, kept on the line */}
                 {(() => {
@@ -311,6 +312,20 @@ export default function PurchaseForm(props: Props) {
           {error && <span className="text-sm text-red-600">{error}</span>}
           <button className="btn" onClick={submit} disabled={pending || !lines.length}>{pending ? 'Saving…' : 'Save purchase'}</button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** PUR-19 AC2: a catalogue figure on a purchase line: fixed, with a lock. */
+function LockedFigure({ label, value, currency }: { label: string; value: string; currency: string }) {
+  const v = value === '' ? null : Number(value);
+  return (
+    <div>
+      <span className="label">{label}</span>
+      <div className="flex h-[2.375rem] items-center gap-1.5 rounded-lg border border-dashed border-slate-300 bg-slate-100 px-3 text-sm font-medium tabular-nums text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+        title="From the Products catalogue: locked" aria-readonly>
+        <span aria-hidden>🔒</span>{v == null ? <span className="text-slate-400">—</span> : money(v, currency as any)}
       </div>
     </div>
   );
