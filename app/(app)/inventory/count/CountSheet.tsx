@@ -1,10 +1,11 @@
 'use client';
 import { useActionState, useState, useTransition } from 'react';
 import type { Result } from '@/lib/data';
-import { stockText, validateCount, type InventoryRow } from '@/lib/inventory';
+import { againstExpected, countTime, stockParts, validateCount, type InventoryRow } from '@/lib/inventory';
+import { dateLabel } from '@/lib/format';
 import { saveCount, saveOneCount } from '../actions';
 
-type Row = InventoryRow & { product_id: number };
+type Row = InventoryRow & { product_id: number; counted_at?: string | null; counted_by_name?: string | null };
 
 /** INV-02/INV-07: one box per product, each with its own Save; Save all at the top and the bottom for many at once.
  *  Everything saved from this sheet is one count. The date can change; "Counted by" is the person signed in and can't. */
@@ -53,7 +54,7 @@ export function CountSheet({ rows, today, me }: { rows: Row[]; today: string; me
       </div>
       <div className="card overflow-x-auto">
         <table className="table">
-          <thead><tr><th>CAE ID</th><th>Product</th><th className="num">Expected</th><th>Counted</th></tr></thead>
+          <thead><tr><th>CAE ID</th><th>Product</th><th className="num">Stock now</th><th>Last counted</th><th>Counted</th></tr></thead>
           <tbody>
             {rows.map((r) => {
               const id = r.product_id, v = vals[id] ?? '', err = bad(id) ?? rowErr[id];
@@ -63,7 +64,9 @@ export function CountSheet({ rows, today, me }: { rows: Row[]; today: string; me
                   {/* INV-09 */}
                   <td className="whitespace-nowrap tabular-nums text-xs text-slate-500">{r.cae_code ?? '—'}</td>
                   <td>{r.name}</td>
-                  <td className="num text-slate-500">{stockText(r)}</td>
+                  {/* INV-13 AC6: what we expect to find, and when it was last counted, by whom */}
+                  <td className="num">{(() => { const p = stockParts(r); return <><span className="font-semibold tabular-nums">{p.main ?? '—'}</span>{p.detail && <div className="whitespace-nowrap text-xs text-slate-500">{p.detail}</div>}</>; })()}</td>
+                  <td className="whitespace-nowrap text-xs text-slate-500">{r.counted_on ? <>{dateLabel(r.counted_on)}{countTime(r.counted_at) ? `, ${countTime(r.counted_at)}` : ''}<div>by {r.counted_by_name ?? '—'}</div></> : 'Never counted'}</td>
                   <td>
                     <div className="flex items-center gap-2">
                     <input name={`q:${id}`} value={v} inputMode="numeric" style={{ width: '6rem' }} className={`input text-right ${err ? 'border-red-500' : ''}`}
@@ -76,6 +79,8 @@ export function CountSheet({ rows, today, me }: { rows: Row[]; today: string; me
                     )}
                     </div>
                     {err && <div className="text-xs text-red-600">{err}</div>}
+                    {/* INV-13 AC6: the difference from stock now, as you type */}
+                    {!err && v.trim() !== '' && r.stock != null && (() => { const t = againstExpected(Number(v), r.stock); return t ? <div className={`text-xs ${t === 'as expected' ? 'text-emerald-600' : 'font-medium text-amber-700 dark:text-amber-400'}`}>{t}</div> : null; })()}
                   </td>
                 </tr>
               );

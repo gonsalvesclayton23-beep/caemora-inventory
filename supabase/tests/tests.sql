@@ -151,6 +151,9 @@ select expect((select count(*) from flags where status = 'open' and period_month
 select expect((select email from profiles where id = '00000000-0000-0000-0000-00000000000b') = 'india@example.test', 'email copied to profile');
 
 -- What the screens send -----------------------------------------------------------------
+-- PUR-19 (20 Dec 2026): a saved line's price and courier are now locked in the database. This older check of the edit form
+-- (which no longer sends them, PUR-16) and the flag checks after it still matter for lines entered before, so the lock is off here.
+reset role; alter table purchase_lines disable trigger b_price_lock; set role authenticated;
 -- edit form posts every field, as text/numbers/nulls, through edit_with_reason
 select edit_with_reason('purchase_lines', (select id from purchase_lines where period_month = '2026-11-01'),
   jsonb_build_object('qty', 20, 'unit_price', 280, 'courier_per_unit', 125, 'currency', 'INR', 'invoice_no', 'PE-2', 'invoice_date', '2026-11-10',
@@ -195,3 +198,4 @@ select test_as('00000000-0000-0000-0000-00000000000a');
 
 reset role;
 select test_as(null);
+alter table purchase_lines enable trigger b_price_lock;   -- PUR-19: back on

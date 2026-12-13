@@ -30,8 +30,8 @@ export default function EditLineForm({ line, companies, vendors, settled, admin,
         )}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <Field line={line} disabled={ro("qty")} name="qty" label="Qty" mode="numeric" />
-          <Field line={line} disabled={ro("unit_price")} name="unit_price" label="Price / unit (catalogue, locked)" mode="decimal" />
-          <Field line={line} disabled={ro("courier_per_unit")} name="courier_per_unit" label="Courier / unit (catalogue, locked)" mode="decimal" />
+          <Field line={line} disabled={ro("unit_price")} name="unit_price" label="🔒 Price / unit (catalogue, locked)" mode="decimal" />
+          <Field line={line} disabled={ro("courier_per_unit")} name="courier_per_unit" label="🔒 Courier / unit (catalogue, locked)" mode="decimal" />
           <label className="block"><span className="label">Currency</span>
             <select className="input" name="currency" defaultValue={line.currency} disabled={ro('currency')}><option>INR</option><option>GBP</option></select>
           </label>

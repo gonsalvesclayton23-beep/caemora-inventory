@@ -104,6 +104,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | PUR-16 | New purchase only uses products already in the Products catalogue; price and courier per unit come from the catalogue and are locked | Admin, Data entry | Built |
 | PUR-17 | New purchase: "+ Add another product to this box"; each product shows its FNSKU, ASIN and SKU, missing ones highlighted | Admin, Data entry | Built |
 | PUR-18 | Saving a purchase stays on Purchases, with the newest purchase on top | Admin, Data entry | Built |
+| PUR-19 | A purchase's price and courier per unit are locked to the catalogue: shown with a 🔒 on New purchase, and refused by the database if changed on a saved line | Admin, Data entry | Built |
 | SHP-01 | Record a shipment or box with its IDs | Data entry | Built |
 | SHP-02 | Record what was received, short or defective | Data entry | Built |
 | SHP-03 | Allow receipts after a month is settled | Data entry | Built |
@@ -168,6 +169,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | INV-10 | Set reorder levels button on Inventory (admins) opens a page to set every product's reorder level and order quantity; the Inventory list itself only shows them | Admin | Built |
 | INV-11 | Inventory lists the product counted longest ago first (never counted at the very top), so it gets recounted | All | Built |
 | INV-12 | Inventory lists products at Reorder (urgent) at the very top, then never counted, then the rest oldest count first | All | Built |
+| INV-13 | Inventory easy to read: tiles (units in stock, reorder now, on order, not counted, last count), one clear stock figure, last count with date, time and who, "Reorder at", plain-English key; count sheet shows stock now, last count and the difference as you type | All | Built |
 | AUD-05 | Audit log shows names, not emails | Admin | Built |
 | FLG-05 | Flags and Cases in one Issues tab (To do / All warnings); assign any warning as a to-do | All (assign: Admin) | Built |
 | FLG-06 | Issues → To do opens on your own to-dos; Person is Mine / Unassigned / a person (no "Everyone"); Status is Open, In progress or Resolved (no "Open or in progress"), Open first | All | Built |
@@ -482,6 +484,17 @@ This replaces PRD-18's type-ahead box with the list; choosing a parent still fil
 
 - **AC1** Given products at Reorder (counted 20 Nov and 8 Dec), one never counted, and others OK or On order. When I open Inventory. Then the Reorder ones come first (20 Nov before 8 Dec), then the never-counted one, then the rest oldest count first (On order and OK together).
 - **AC2** Searching or filtering by status keeps that order.
+
+### INV-13  Inventory easy to read  \[Built\]
+
+**As** the UK admin **I want** the Inventory page to stand out and be easy to understand **so that** anyone can see at a glance what stock we have, when it was last counted and by whom, and what needs reordering.
+
+- **AC1** Tiles at the top: **Units in stock** (all products), **Reorder now** (red when any), **On order**, **Not counted**; each opens that list. A **Last count** tile shows the latest count's date, time and who, and how long ago.
+- **AC2** Each product's **Last counted** shows the date and time (UK) it was saved, who counted it and how long ago: green up to a week, amber up to a month, red after or never counted.
+- **AC3** **Stock now** is one large number; how it is made up shows underneath only when needed ("100 counted + 30 received since").
+- **AC4** **Reorder at** reads "Reorder at 50 · order 300" (or "No reorder level"). Products to reorder have a red row and a red stock figure.
+- **AC5** A plain-English key above the list says what Stock now and Reorder at mean. On phones each product is a card with the same figures.
+- **AC6** The count sheet shows each product's **Stock now** and **Last counted** (date, time, who), and as you type a figure, the difference ("−5 against expected", or "as expected").
 
 ### DSH-11  New logos in the dashboard ticker  \[Built\]
 
@@ -929,6 +942,13 @@ This changes REC-11 AC2/AC3: payments are no longer added on Reconciliation.
 
 - **AC1** Saving a purchase returns to Purchases (the invoice's month) with "Saved N lines" and the new purchase at the top: boxes are listed by when their products were last entered, newest first.
 
+### PUR-19  Price and courier locked, also in the database  \[Built\]
+
+**As** the UK admin **I want** a product's price and courier per unit locked during a purchase **so that** only the figures set in the Products catalogue are used.
+
+- **AC1** The database refuses a change to a saved purchase line's price, courier per unit or currency, from any screen or by anyone (the super admin too): "Price and courier per unit come from the Products catalogue and can't be changed on a purchase". The rest of the line can still be corrected. (New lines take the catalogue figures, PUR-16 AC2.)
+- **AC2** On New purchase the price and courier per unit are shown as fixed figures with a 🔒, not as boxes that look editable, with "fixed by the Products catalogue (locked)"; the line edit form labels them 🔒 too.
+
 ### PAY-07  One simple way to pay
 
 **As** the UK admin **I want** to see every unpaid box and tick the ones I am paying **so that** paying needs no other choices.
@@ -1230,6 +1250,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 17 Dec 2026 | AGD-01..AGD-04 Agenda tab for the Caemora Group core meeting: everyone adds their topics with the time needed; next meeting one month after the last unless an admin changes the date |
 | 18 Dec 2026 | AGD-05..AGD-08 meeting notes and action items kept for each meeting; open actions on the Agenda tab; admins record an earlier meeting |
 | 19 Dec 2026 | AGD-09 "I can't make it" on the Agenda, with when it was marked; less than 24 hours before the start is late notice |
+| 20 Dec 2026 | PUR-19 price and courier per unit locked in the database too, shown with a lock on New purchase; INV-13 Inventory page made easy to read (tiles, clear stock, last count date/time/who, Reorder at) |
 | 11 Dec 2026 | PUR-11 / SHP-14 Supplier named on each box on Purchases, and a Supplier card with the details on the box |
 | 11 Dec 2026 | MRG-27 Check a margin as coloured buttons; Create product in catalogue always on the check (asks to confirm below the ROI target) |
 | 11 Dec 2026 | MRG-26 Check a margin: a new product's margin is checked without saving; it is added to the catalogue (with its margin line) only once a platform reaches the ROI target |
