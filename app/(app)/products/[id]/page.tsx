@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { money, monthLabel } from '@/lib/format';
 import { UnitCostForm } from '../UnitCostForm';
 import { CaeCode } from '@/components/CaeCode';
+import { TreeBranch, TreeStart } from '@/components/TreeLink';
 import { VARIANT_BADGE, VARIANT_ROW } from '@/lib/variants';
 import { AddVariantForm, DetailsForm, ListingForm, SkuForm } from './forms';
 
@@ -69,11 +70,16 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
         ) : <>
           <p className="text-xs text-slate-500">Pack sizes, quantities or other variations of this product. Each has this product&apos;s CAE ID with a letter (A, B, C … in the order added, never given again), its own name, barcode, listings, prices and stock. This product is the single unit that is bought.</p>
           {(packs ?? []).length ? (
-            <ul className="mt-1 text-sm">{(packs ?? []).map((v: any) => (
-              <li key={v.id} className={`my-1 rounded px-2 py-1 ${VARIANT_ROW}`}><CaeCode code={v.cae_code} className="mr-2" />
-                <span className={`mr-2 ${VARIANT_BADGE}`}>{v.variant_label}</span>
-                <Link href={`/products/${v.id}`} className="hover:underline">{v.name}</Link>{!v.active && <span className="ml-1 text-xs text-amber-700">(discontinued)</span>}</li>
-            ))}</ul>
+            // PRD-28: this product at the top, lines and arrows down to each variant
+            <div className="mt-2 text-sm">
+              <div className="relative py-1 pl-8"><TreeStart at={14} /><CaeCode code={p.cae_code} className="mr-2" /><span className="font-medium">{p.name}</span> <span className="text-xs text-slate-500">(parent, bought as the single unit)</span></div>
+              <ul>{(packs ?? []).map((v: any, i: number, all: any[]) => (
+                <li key={v.id} className="relative py-1 pl-12"><TreeBranch last={i === all.length - 1} at={14} />
+                  <span className={`inline-block rounded px-2 py-0.5 ${VARIANT_ROW}`}><CaeCode code={v.cae_code} className="mr-2" />
+                  <span className={`mr-2 ${VARIANT_BADGE}`}>{v.variant_label}</span>
+                  <Link href={`/products/${v.id}`} className="hover:underline">{v.name}</Link>{!v.active && <span className="ml-1 text-xs text-amber-700">(discontinued)</span>}</span></li>
+              ))}</ul>
+            </div>
           ) : <p className="mt-1 text-sm text-slate-500">No variants yet.</p>}
           {edit && <AddVariantForm productId={p.id} count={(packs ?? []).length} />}
         </>}

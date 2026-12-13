@@ -4,6 +4,7 @@ import { Fragment, useState } from 'react';
 import { money, monthLabel } from '@/lib/format';
 import { UnitCostForm } from './UnitCostForm';
 import { CaeCode } from '@/components/CaeCode';
+import { TreeBranch, TreeStart } from '@/components/TreeLink';
 import { VARIANT_BADGE, VARIANT_ROW } from '@/lib/variants';
 
 /** PRD-26: the catalogue as parent products with their variants under them. A parent's variants are folded away (▸ 3 variants)
@@ -34,7 +35,7 @@ export function CatalogueTable({ tree, admin, openAll }: { tree: { row: Catalogu
           {tree.map(({ row, variants }) => (
             <Fragment key={row.id}>
               <Row p={row} admin={admin} toggle={variants.length ? () => toggle(row.id) : undefined} open={open.has(row.id)} count={variants.length} />
-              {open.has(row.id) && variants.map((v) => <Row key={v.id} p={v} admin={admin} child />)}
+              {open.has(row.id) && variants.map((v, i) => <Row key={v.id} p={v} admin={admin} child last={i === variants.length - 1} />)}
             </Fragment>
           ))}
         </tbody>
@@ -43,12 +44,18 @@ export function CatalogueTable({ tree, admin, openAll }: { tree: { row: Catalogu
   );
 }
 
-function Row({ p, admin, child, toggle, open, count }: { p: CatalogueRow; admin: boolean; child?: boolean; toggle?: () => void; open?: boolean; count?: number }) {
+function Row({ p, admin, child, last, toggle, open, count }: { p: CatalogueRow; admin: boolean; child?: boolean; last?: boolean; toggle?: () => void; open?: boolean; count?: number }) {
   const l = p.last;
   return (
     // PRD-27: a variant's row is amber so it stands out
     <tr className={p.variant_of != null ? VARIANT_ROW : ''}>
-      <td className={`whitespace-nowrap ${child ? 'pl-6' : ''}`}><CaeCode code={p.cae_code} /></td>
+      {/* PRD-28: lines and arrows from the parent down to each of its variants, like a process map */}
+      {/* the room for the lines is set here: the table's own cell padding would win over a class */}
+      <td className="relative whitespace-nowrap" style={child ? { paddingLeft: 48 } : open && toggle ? { paddingLeft: 32 } : undefined}>
+        {!child && open && toggle && <TreeStart />}
+        {child && <TreeBranch last={Boolean(last)} />}
+        <CaeCode code={p.cae_code} />
+      </td>
       <td className="text-xs text-slate-600">{child ? '' : p.category_label ?? '—'}</td>
       <td className="text-sm text-slate-600">{child ? '' : p.parent_name ?? '—'}</td>
       <td>

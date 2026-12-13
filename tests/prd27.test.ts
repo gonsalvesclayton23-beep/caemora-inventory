@@ -30,7 +30,8 @@ test('PRD-27 AC2: on Products catalogue a variant\'s row, name badge and CAE ID 
 test('PRD-27 AC3: a variant\'s page says "Variant" in amber; a parent\'s page lists its variants in amber', () => {
   const p = read('app/(app)/products/[id]/page.tsx');
   assert.match(p, /Variant: \{p\.variant_label\}/);
-  assert.match(p, /className=\{`my-1 rounded px-2 py-1 \$\{VARIANT_ROW\}`\}/);
+  // Changed 21 Dec 2026 by PRD-28: each variant is an amber box at the end of a connector line from the parent
+  assert.match(p, /className=\{`inline-block rounded px-2 py-0\.5 \$\{VARIANT_ROW\}`\}/);
 });
 
 test('PRD-27 AC4: everywhere else a CAE ID is shown (Inventory, count sheet, reorder list, searches, product picker) a variant\'s is amber', () => {
