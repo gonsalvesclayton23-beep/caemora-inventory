@@ -158,6 +158,10 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | AGD-02 | Put a topic on the next meeting's agenda: name, topic, time needed (1–120 min), notes; total time and start times | All | Built |
 | AGD-03 | Change or remove your own topics (admins any) until the meeting; past agendas kept | All | Built |
 | AGD-04 | The next meeting is made one month after the last if no date is set; admins change the date and start time | All (date: Admin) | Built |
+| AGD-05 | Meeting notes kept for each meeting held, written by anyone signed in, with who saved them last | All | Built |
+| AGD-06 | Action items for each meeting: what, who, due date (optional); marked done by the owner, whoever added it or an admin | All | Built |
+| AGD-07 | Open actions from every meeting on the Agenda tab, soonest due first, overdue in red | All | Built |
+| AGD-08 | Admins record a meeting already held, to keep its notes and actions | Admin | Built |
 | INV-08 | Product owner per product; Action column "Contact for reorder: <name>" | All (set: Admin) | Built |
 | INV-09 | Inventory, the count sheet, the reorder list and a product's page show the CAE ID beside the product (in CAE ID order); search by CAE ID or parent | All | Built |
 | INV-10 | Set reorder levels button on Inventory (admins) opens a page to set every product's reorder level and order quantity; the Inventory list itself only shows them | Admin | Built |
@@ -549,7 +553,7 @@ The server and the database are both in London, so what costs India is each trip
 **As** a colleague **I want** an Agenda tab **so that** I can see what the next Caemora Group core meeting will cover and when it is.
 
 - **AC1** Everyone signed in sees **Agenda** in the menu, Dispatch logins too. It opens on the **next meeting**: "Caemora Group core meeting", its date in full (e.g. "Monday 4 January 2027", with the time when set) and how many days away it is.
-- **AC2** Below are the topics on its agenda, in the order they were added, each with its number, the person, the topic, the time needed and any notes. A new meeting starts with an empty agenda. **Past meetings** (the last 12) are listed underneath, each opening to show its agenda.
+- **AC2** Below are the topics on its agenda, in the order they were added, each with its number, the person, the topic, the time needed and any notes. A new meeting starts with an empty agenda. **Past meetings** (the last 12) are listed underneath, each opening to show its agenda (since AGD-05, also its notes and actions).
 
 ### AGD-02  Put a topic on the agenda  \[Built\]
 
@@ -572,6 +576,32 @@ The server and the database are both in London, so what costs India is each trip
 
 - **AC1** If no meeting is set for today or later, the next one is made one month after the last meeting (moved on a month at a time until it is today or later); the very first is the first Monday of next month. Opening the tab never makes two.
 - **AC2** An admin changes the next meeting's **date** and an optional **start time** (Change date). The date can't be in the past or on the day of another meeting. Others can't change it.
+
+### AGD-05  Meeting notes  \[Built\]
+
+**As** the UK admin **I want** the notes of each meeting kept **so that** we can look back at what was discussed and decided.
+
+- **AC1** Under **Past meetings: notes and actions**, each meeting held (today's too, so notes can be taken during it) has its **Meeting notes**: anyone signed in writes them and saves; "Last saved by <name>, <date and time>" shows underneath. Every save is in the Audit log.
+- **AC2** The most recent meeting held opens first; older ones (the last 12) open on a click and show their agenda, notes and actions.
+
+### AGD-06  Action items  \[Built\]
+
+**As** the UK admin **I want** the actions agreed at each meeting recorded with who does them and by when **so that** they get done.
+
+- **AC1** Each meeting held has **Actions**: what is to be done (required), **Who** (any active login, you by default) and **Due** (optional). Anyone signed in adds them.
+- **AC2** **✓ Done** marks it done, with who and when ("Done 20 Dec 2026 by Dee"); **Open again** undoes it. Only the person it is for, whoever added it or an admin can do this; whoever added it or an admin can remove it. A due date passed shows **Overdue** in red; today, **Due today** in amber.
+
+### AGD-07  Open actions  \[Built\]
+
+**As** a colleague **I want** every action not done yet in one place **so that** nothing agreed is forgotten between meetings.
+
+- **AC1** The Agenda tab lists **Open actions** from every meeting: the action, who (yours marked "(you)"), the due date and which meeting it came from; soonest due first, those with no date after (newest meeting first). Done there with **✓ Done**; when nothing is open it says so.
+
+### AGD-08  Record an earlier meeting  \[Built\]
+
+**As** the UK admin **I want** to record a meeting held before (e.g. the last one, before the Agenda tab existed) **so that** its notes and actions are kept too.
+
+- **AC1** **+ Record an earlier meeting** (admins) adds a meeting on a past date; it appears under Past meetings with empty notes and actions to fill in. A date that already has a meeting is refused; a meeting's date still can't be moved into the past (AGD-04 AC2).
 
 ## Purchases (PUR)
 
@@ -1188,6 +1218,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 17 Dec 2026 | DSH-14 "This month" added to every chart's period switch (Dashboard and Daily dispatch chart, Sales, Operating costs) |
 | 17 Dec 2026 | NFR-11 pages faster from India: no Supabase trip in the sign-in check while the login is good; pages opened in the last 30 seconds open from memory |
 | 17 Dec 2026 | AGD-01..AGD-04 Agenda tab for the Caemora Group core meeting: everyone adds their topics with the time needed; next meeting one month after the last unless an admin changes the date |
+| 18 Dec 2026 | AGD-05..AGD-08 meeting notes and action items kept for each meeting; open actions on the Agenda tab; admins record an earlier meeting |
 | 11 Dec 2026 | PUR-11 / SHP-14 Supplier named on each box on Purchases, and a Supplier card with the details on the box |
 | 11 Dec 2026 | MRG-27 Check a margin as coloured buttons; Create product in catalogue always on the check (asks to confirm below the ROI target) |
 | 11 Dec 2026 | MRG-26 Check a margin: a new product's margin is checked without saving; it is added to the catalogue (with its margin line) only once a platform reaches the ROI target |
