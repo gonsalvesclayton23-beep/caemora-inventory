@@ -1,8 +1,10 @@
 -- =====================================================================================================================
 -- CIMS SAMPLE CATALOGUE: LOAD (test data only, 21 Dec 2026; remove with delete-sample-catalogue.sql, or simply replace
 -- the whole catalogue with the Excel import)
--- Paste the whole file into the Supabase SQL editor and press Run, after 2026-12-21_categories_variants.sql. Safe to run
--- once; running it again adds nothing (it stops if the sample catalogue is already loaded).
+-- Paste the whole file into the Supabase SQL editor and press Run (choose "Run and enable RLS" if asked), after
+-- 2026-12-21_categories_variants.sql. Safe to run
+-- again: it stops if the sample catalogue is already loaded. No temporary tables (the Supabase editor may run each
+-- statement on its own connection).
 --
 -- So the categories and variants (PRD-23..PRD-26) can be seen filled:
 --   Categories   every active parent product with no category gets one, guessed from its name and parent (brand);
@@ -17,8 +19,13 @@
 -- =====================================================================================================================
 begin;
 
-do $$ begin
+-- (if an earlier run stopped part way, running it again finishes it: categories only go to products without one)
+do $$ declare loaded boolean := false;
+begin
   if to_regclass('public.sample_catalogue') is not null then
+    execute 'select exists (select 1 from sample_catalogue where kind = ''variant'')' into loaded;
+  end if;
+  if loaded then
     raise exception 'The sample catalogue is already loaded. Run delete-sample-catalogue.sql first if you want to load it again.';
   end if;
   if to_regclass('public.product_categories') is null then
@@ -26,8 +33,14 @@ do $$ begin
   end if;
 end $$;
 
-create table sample_catalogue (product_id bigint primary key, kind text not null check (kind in ('category', 'variant')),
-                               category_id bigint);   -- the category given, for 'category' rows
+create table if not exists sample_catalogue (product_id bigint not null, kind text not null check (kind in ('category', 'variant', 'parent')),
+                               category_id bigint, primary key (product_id, kind));
+-- a table left by an earlier version of this file, which stopped part way, is brought to this shape
+alter table sample_catalogue add column if not exists category_id bigint;
+alter table sample_catalogue drop constraint if exists sample_catalogue_kind_check;
+alter table sample_catalogue add constraint sample_catalogue_kind_check check (kind in ('category', 'variant', 'parent'));
+alter table sample_catalogue drop constraint sample_catalogue_pkey;
+alter table sample_catalogue add primary key (product_id, kind);   -- the category given, for 'category' rows
 alter table sample_catalogue enable row level security;   -- not readable through the app
 
 alter table products disable trigger z_audit;
@@ -65,17 +78,14 @@ done as (
 insert into sample_catalogue (product_id, kind, category_id) select id, 'category', product_category_id from done;
 
 -- ---------------------------------------------------------------- 2. sample variants under 10 parent products
-create temp table _parents on commit drop as
-select p.id, row_number() over (order by p.cae_code) as n
-  from products p
- where p.active and p.variant_of is null and p.category = 'stock' and p.next_variant_seq = 0
-   and not exists (select 1 from products v where v.variant_of = p.id)
- order by p.cae_code limit 10;
-
 do $$
 declare r record; v record; new_id bigint;
 begin
-  for r in select p.*, x.n from _parents x join products p on p.id = x.id order by p.cae_code loop
+  for r in select p.*, row_number() over (order by p.cae_code) as n
+             from products p
+            where p.active and p.variant_of is null and p.category = 'stock' and p.next_variant_seq = 0
+              and not exists (select 1 from products k where k.variant_of = p.id)
+            order by p.cae_code limit 10 loop
     for v in select * from (values ('Pack of 2', 2, 1), ('Pack of 3', 3, 2), ('Gift wrapped', null, 3)) as t(label, pack, ord)
               where pack is not null or r.n <= 2 order by ord loop
       insert into products (name, parent_name, category, variant_of, variant_label, pack_size,

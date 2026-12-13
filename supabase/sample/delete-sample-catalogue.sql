@@ -18,16 +18,19 @@ end $$;
 alter table products disable trigger z_audit;
 alter table listings disable trigger z_audit;
 
-create temp table _v on commit drop as
-  select p.id, p.variant_of from products p join sample_catalogue s on s.product_id = p.id and s.kind = 'variant';
+-- the sample variants' parents, kept before the variants go (no temporary tables: the Supabase editor may run each
+-- statement on its own connection)
+insert into sample_catalogue (product_id, kind)
+select distinct p.variant_of, 'parent' from products p join sample_catalogue s on s.product_id = p.id and s.kind = 'variant'
+on conflict do nothing;
 
-delete from listings where product_id in (select id from _v);
-delete from product_skus where product_id in (select id from _v);
-delete from products where id in (select id from _v);
+delete from listings where product_id in (select product_id from sample_catalogue where kind = 'variant');
+delete from product_skus where product_id in (select product_id from sample_catalogue where kind = 'variant');
+delete from products where id in (select product_id from sample_catalogue where kind = 'variant');
 
 -- letters start again from A where the parent has no other variants (otherwise after its last real one)
 update products b set next_variant_seq = coalesce((select max(variant_seq) from products v where v.variant_of = b.id), 0)
- where b.id in (select variant_of from _v);
+ where b.id in (select product_id from sample_catalogue where kind = 'parent');
 
 -- categories given by the load, unless changed since (the parent's variants follow it)
 update products p set product_category_id = null

@@ -18,7 +18,8 @@ test('Sample catalogue: gives a category to parents without one and adds lettere
 });
 
 test('Sample catalogue: the delete removes the sample variants, restarts their letters and clears only categories still as given', () => {
-  assert.match(del, /delete from products where id in \(select id from _v\)/);
+  assert.match(del, /delete from products where id in \(select product_id from sample_catalogue where kind = 'variant'\)/);
+  assert.doesNotMatch(load + del, /create temp table/, 'the Supabase editor may run each statement on its own connection');
   assert.match(del, /set next_variant_seq = coalesce\(\(select max\(variant_seq\)/);
   assert.match(del, /and p\.product_category_id = s\.category_id/);
   assert.match(del, /drop table sample_catalogue;/);
