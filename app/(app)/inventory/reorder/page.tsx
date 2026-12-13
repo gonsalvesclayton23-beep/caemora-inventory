@@ -5,6 +5,8 @@ import { dateLabel } from '@/lib/format';
 import { reorderText, statusOf, reorderAction } from '@/lib/inventory';
 import { UK_TZ } from '@/lib/tz';
 import { OrderedForm } from '../forms';
+import { CaeCode } from '@/components/CaeCode';
+import { isVariantCode, VARIANT_ROW } from '@/lib/variants';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Reorder list' };
@@ -30,8 +32,8 @@ export default async function ReorderList() {
             {(data ?? []).map((r: any) => {
               const st = statusOf(r);
               return (
-                <tr key={r.product_id}>
-                  <td className="whitespace-nowrap tabular-nums text-xs text-slate-500">{r.cae_code ?? '—'}</td>
+                <tr key={r.product_id} className={isVariantCode(r.cae_code) ? VARIANT_ROW : ''}>
+                  <td className="whitespace-nowrap"><CaeCode code={r.cae_code} /></td>
                   <td><Link href={`/inventory/${r.product_id}`} className="font-medium hover:underline">{r.name}</Link></td>
                   <td className="num font-semibold text-red-600 dark:text-red-400">{r.stock}</td>
                   <td className="num">{r.reorder_level}</td>

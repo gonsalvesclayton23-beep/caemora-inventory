@@ -4,6 +4,8 @@ import { createClient } from '@/lib/supabase/server';
 import { dateLabel } from '@/lib/format';
 import { countAge, countTime, filterInventory, inventorySummary, reorderAction, reorderAtText, sortForRecount, statusOf, stockParts, type InventoryRow } from '@/lib/inventory';
 import { countStatus } from './data';
+import { CaeCode } from '@/components/CaeCode';
+import { isVariantCode, VARIANT_ROW } from '@/lib/variants';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Inventory' };
@@ -107,9 +109,9 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
             {rows.map((r) => {
               const st = statusOf(r), sp2 = stockParts(r), age = countAge(r.counted_on, today), a = reorderAction(r);
               return (
-                <tr key={r.product_id} className={st.key === 'reorder' ? 'bg-red-50 dark:bg-red-950/30' : ''}>
+                <tr key={r.product_id} className={st.key === 'reorder' ? 'bg-red-50 dark:bg-red-950/30' : isVariantCode(r.cae_code) ? VARIANT_ROW : ''}>
                   {/* INV-09: the CAE ID beside each product */}
-                  <td className="whitespace-nowrap tabular-nums text-xs text-slate-500">{r.cae_code ?? '—'}</td>
+                  <td className="whitespace-nowrap"><CaeCode code={r.cae_code} /></td>
                   <td><Link href={`/inventory/${r.product_id}`} className="font-medium hover:underline">{r.name}</Link>{r.parent_name && <div className="text-xs text-slate-500">{r.parent_name}</div>}</td>
                   {/* INV-13 AC3: one clear number, how it is made up underneath */}
                   <td className="num">
@@ -148,7 +150,7 @@ function PhoneCard({ r, today }: { r: Row; today: string }) {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="font-medium">{r.name}</div>
-          <div className="text-xs text-slate-500">{r.cae_code ?? '—'}{r.parent_name ? ` · ${r.parent_name}` : ''}</div>
+          <div className="text-xs text-slate-500"><CaeCode code={r.cae_code} />{r.parent_name ? ` · ${r.parent_name}` : ''}</div>
         </div>
         <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${TONE[st.tone]}`}>{st.label}</span>
       </div>

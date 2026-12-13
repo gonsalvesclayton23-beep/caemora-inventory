@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { createNotice, type CatalogueHit } from '@/lib/catalogue';
 import { blankProduct, NewProductFields, type NewProductValues } from './NewProductFields';
+import { CaeCode } from './CaeCode';
 import { createCatalogueProduct, nextCaeCode, searchCatalogue } from '@/app/(app)/products/actions';
 
 export type PickedProduct = { id: number; name: string; cae_code: string | null };
@@ -63,7 +64,7 @@ export function ProductPicker({ value, onChange, name, allowCreate, checkHref, c
     return (
       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 dark:border-slate-700">
         {name && <input type="hidden" name={name} value={value.id} />}
-        <span className="tabular-nums text-xs text-slate-500">{value.cae_code}</span>
+        <CaeCode code={value.cae_code} />
         <span className="font-medium">{value.name}</span>
         {!disabled && <button type="button" onClick={() => onChange(null)} className="ml-auto text-xs text-indigo-600 hover:underline dark:text-indigo-400">Change</button>}
       </div>
@@ -80,7 +81,7 @@ export function ProductPicker({ value, onChange, name, allowCreate, checkHref, c
             <li key={h.id}>
               <button type="button" onClick={() => { onChange({ id: h.id, name: h.name, cae_code: h.cae_code }); setQ(''); setHits([]); }}
                 className="w-full px-3 py-1.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800">
-                <span className="tabular-nums text-xs text-slate-500">{h.cae_code}</span> {h.parent_name && <span className="text-xs text-slate-500">{h.parent_name} · </span>}<span className="text-sm">{h.name}</span>
+                <CaeCode code={h.cae_code} /> {h.parent_name && <span className="text-xs text-slate-500">{h.parent_name} · </span>}<span className="text-sm">{h.name}</span>
                 {(h.fnsku || h.asin) && <span className="ml-1 text-xs text-slate-500">· {h.fnsku ?? h.asin}</span>}
               </button>
             </li>

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { CatalogueHit } from '@/lib/catalogue';
 import { searchCatalogue } from './actions';
+import { CaeCode } from '@/components/CaeCode';
 
 /** PRD-15 AC1: search the catalogue by name, parent or CAE ID; from the first letter typed, the products already there are listed. */
 export function CatalogueSearch({ q, company, category }: { q?: string; company?: string; category?: string }) {
@@ -33,7 +34,7 @@ export function CatalogueSearch({ q, company, category }: { q?: string; company?
           {hits.map((h) => (
             <li key={h.id}>
               <button type="button" onClick={() => { setText(h.cae_code); go(h.cae_code); }} className="w-full px-3 py-1.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800">
-                <span className="tabular-nums text-xs text-slate-500">{h.cae_code}</span>{' '}
+                <CaeCode code={h.cae_code} />{' '}
                 {h.parent_name && <span className="text-xs text-slate-500">{h.parent_name} · </span>}<span className="text-sm">{h.name}</span>
               </button>
             </li>

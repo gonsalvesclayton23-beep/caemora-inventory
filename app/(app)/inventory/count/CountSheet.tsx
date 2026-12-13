@@ -4,6 +4,8 @@ import type { Result } from '@/lib/data';
 import { againstExpected, countTime, stockParts, validateCount, type InventoryRow } from '@/lib/inventory';
 import { dateLabel } from '@/lib/format';
 import { saveCount, saveOneCount } from '../actions';
+import { CaeCode } from '@/components/CaeCode';
+import { isVariantCode, VARIANT_ROW } from '@/lib/variants';
 
 type Row = InventoryRow & { product_id: number; counted_at?: string | null; counted_by_name?: string | null };
 
@@ -60,9 +62,9 @@ export function CountSheet({ rows, today, me }: { rows: Row[]; today: string; me
               const id = r.product_id, v = vals[id] ?? '', err = bad(id) ?? rowErr[id];
               const isSaved = saved[id] != null && saved[id] === v.trim();
               return (
-                <tr key={id} className={shown.includes(r) ? '' : 'hidden'}>
+                <tr key={id} className={shown.includes(r) ? (isVariantCode(r.cae_code) ? VARIANT_ROW : '') : 'hidden'}>
                   {/* INV-09 */}
-                  <td className="whitespace-nowrap tabular-nums text-xs text-slate-500">{r.cae_code ?? '—'}</td>
+                  <td className="whitespace-nowrap"><CaeCode code={r.cae_code} /></td>
                   <td>{r.name}</td>
                   {/* INV-13 AC6: what we expect to find, and when it was last counted, by whom */}
                   <td className="num">{(() => { const p = stockParts(r); return <><span className="font-semibold tabular-nums">{p.main ?? '—'}</span>{p.detail && <div className="whitespace-nowrap text-xs text-slate-500">{p.detail}</div>}</>; })()}</td>

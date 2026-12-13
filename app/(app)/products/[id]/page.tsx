@@ -5,6 +5,8 @@ import { referenceData } from '@/lib/data';
 import { createClient } from '@/lib/supabase/server';
 import { money, monthLabel } from '@/lib/format';
 import { UnitCostForm } from '../UnitCostForm';
+import { CaeCode } from '@/components/CaeCode';
+import { VARIANT_BADGE, VARIANT_ROW } from '@/lib/variants';
 import { AddVariantForm, DetailsForm, ListingForm, SkuForm } from './forms';
 
 export const dynamic = 'force-dynamic';
@@ -42,7 +44,9 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
     <div className="space-y-4">
       <div>
         <Link href="/products" className="text-sm text-slate-500 hover:underline">← Products catalogue</Link>
-        <h1 className="text-2xl font-semibold"><span className="mr-2 text-base font-normal tabular-nums text-slate-500">{p.cae_code}</span>{p.name}</h1>
+        <h1 className="text-2xl font-semibold"><CaeCode code={p.cae_code} className="mr-2 align-middle text-base font-normal" />{p.name}
+          {/* PRD-27: a variant says so, in amber */}
+          {p.variant_of != null && <span className={`ml-2 align-middle ${VARIANT_BADGE}`}>Variant: {p.variant_label}</span>}</h1>
         {!p.active && <p className="text-sm text-amber-700">Switched off: not shown in the catalogue or the product pickers.</p>}
         <div className="mt-1 flex flex-wrap gap-3 text-sm">
           <Link href={`/inventory/${p.id}`} className="text-indigo-600 hover:underline">Stock</Link>
@@ -58,7 +62,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
       </section>
 
       {/* PRD-24 (was PRD-22's packs): the variants under this parent, or the parent this variant belongs to */}
-      <section className="card p-4">
+      <section className={`card p-4 ${base ? VARIANT_ROW : ''}`}>
         <h2 className="font-semibold">Variants</h2>
         {base ? (
           <p className="text-sm">Variant <b>{p.variant_label}</b>{p.pack_size ? <> ({p.pack_size} single units)</> : null} of <Link href={`/products/${base.id}`} className="text-indigo-600 hover:underline dark:text-indigo-400"><span className="tabular-nums text-xs text-slate-500">{base.cae_code}</span> {base.name}</Link>. Its category and parent come from that product; it is bought as that product (PRD-25). Add more variants there.</p>
@@ -66,8 +70,8 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
           <p className="text-xs text-slate-500">Pack sizes, quantities or other variations of this product. Each has this product&apos;s CAE ID with a letter (A, B, C … in the order added, never given again), its own name, barcode, listings, prices and stock. This product is the single unit that is bought.</p>
           {(packs ?? []).length ? (
             <ul className="mt-1 text-sm">{(packs ?? []).map((v: any) => (
-              <li key={v.id}><span className="mr-2 inline-block w-28 tabular-nums text-xs text-slate-500">{v.cae_code}</span>
-                <span className="mr-2 inline-block min-w-24 text-xs font-semibold text-indigo-700 dark:text-indigo-300">{v.variant_label}</span>
+              <li key={v.id} className={`my-1 rounded px-2 py-1 ${VARIANT_ROW}`}><CaeCode code={v.cae_code} className="mr-2" />
+                <span className={`mr-2 ${VARIANT_BADGE}`}>{v.variant_label}</span>
                 <Link href={`/products/${v.id}`} className="hover:underline">{v.name}</Link>{!v.active && <span className="ml-1 text-xs text-amber-700">(discontinued)</span>}</li>
             ))}</ul>
           ) : <p className="mt-1 text-sm text-slate-500">No variants yet.</p>}
