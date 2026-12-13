@@ -32,12 +32,15 @@ export async function searchProducts(q: string): Promise<ProductHit[]> {
   const safe = term.replace(/[%,()"\\]/g, ' ');
 
   const [byName, byCode] = await Promise.all([
-    supabase.from('products').select(select).eq('active', true).eq('category', 'stock').or(`name.ilike.%${safe}%,parent_name.ilike.%${safe}%,cae_code.ilike.%${safe}%`).order('name').limit(200),   // PRD-15: parent and CAE ID too
+    supabase.from('products').select(select).eq('active', true).eq('category', 'stock').is('variant_of', null).or(`name.ilike.%${safe}%,parent_name.ilike.%${safe}%,cae_code.ilike.%${safe}%`).order('name').limit(200),   // PRD-15: parent and CAE ID too
     supabase.from('listings').select('product_id').or(`fnsku.ilike."${safe}%",asin.ilike."${safe}%"`).limit(20),
   ]);
   const ids = new Set((byName.data ?? []).map((p: any) => p.id));
   const extraIds = (byCode.data ?? []).map((l: any) => l.product_id).filter((id: number) => !ids.has(id));
-  const extra = extraIds.length ? (await supabase.from('products').select(select).in('id', extraIds)).data ?? [] : [];
+  // PRD-25 AC1: a purchase is of the parent product (the single unit): a variant's FNSKU or ASIN finds its parent
+  const coded = extraIds.length ? (await supabase.from('products').select('id, variant_of').in('id', extraIds)).data ?? [] : [];
+  const wanted = [...new Set(coded.map((p: any) => (p.variant_of ?? p.id) as number))].filter((id) => !ids.has(id));
+  const extra = wanted.length ? (await supabase.from('products').select(select).is('variant_of', null).in('id', wanted)).data ?? [] : [];
   // names starting with what was typed come first, then names containing it (PRD-09)
   const t = term.toLowerCase();
   const named = ((byName.data ?? []) as any[]).sort((a, b) => Number(!a.name.toLowerCase().startsWith(t)) - Number(!b.name.toLowerCase().startsWith(t)));
@@ -116,12 +119,13 @@ export async function savePurchase(input: PurchaseInput) {
   input.month = `${input.invoiceDate.slice(0, 7)}-01`; // INV-01: filed in the invoice's month
   if (input.lines.some((l) => !(l.qty > 0))) return { error: 'Every line needs a quantity.' };
   // PUR-16 AC2: price and courier per unit are taken from the Products catalogue here, whatever the browser sent
-  const { data: cat } = await supabase.from('products').select('id, name, agreed_unit_price, agreed_price_currency, agreed_courier_per_unit, agreed_courier_currency')
+  const { data: cat } = await supabase.from('products').select('id, name, variant_of, agreed_unit_price, agreed_price_currency, agreed_courier_per_unit, agreed_courier_currency')
     .in('id', [...new Set(input.lines.map((l) => l.productId))]);
   const byId = new Map((cat ?? []).map((p: any) => [p.id, p]));
   for (const l of input.lines) {
     const p = byId.get(l.productId);
     if (!p) return { error: `${l.description}: not in the Products catalogue.` };
+    if (p.variant_of != null) return { error: `${p.name} is a variant: buy its parent product (the single unit).` };   // PRD-25 AC1
     const c = catalogueCost(p, input.currency);
     if ('error' in c) return { error: `${p.name}: ${c.error}` };
     l.unitPrice = c.unitPrice; l.courierPerUnit = c.courierPerUnit;

@@ -50,8 +50,9 @@ test('PRD-14 AC5: IDs are written CAE-00001; the notice shows the new format', (
 });
 
 test('PRD-14 AC6: Products catalogue shows and searches the parent; + New product takes an optional parent and Amazon SKU', () => {
+  // Changed 21 Dec 2026 by PRD-26: the catalogue table moved into CatalogueTable.tsx (parents with their variants folded under them)
   const p = read('app/(app)/products/page.tsx');
-  assert.match(p, /<th>Parent<\/th>/);
+  assert.match(read('app/(app)/products/CatalogueTable.tsx'), /<th>Parent<\/th>/);
   assert.match(p, /parent_name\.ilike/);
   const f = read('components/NewProductFields.tsx');   // shared by every place a product is created (PRD-16)
   assert.match(f, /Parent \(brand \/ range, optional\)/);

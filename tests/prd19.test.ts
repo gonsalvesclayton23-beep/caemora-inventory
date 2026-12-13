@@ -10,7 +10,8 @@ const actions = () => read('app/(app)/products/editActions.ts');
 
 // ---------------------------------------------------------------- PRD-19: open a product from the catalogue and edit it
 test('PRD-19 AC1: each product name on Products catalogue opens its own page', () => {
-  assert.match(read('app/(app)/products/page.tsx'), /<Link href=\{`\/products\/\$\{p\.id\}`\}[^>]*>\{p\.name\}<\/Link>/);
+  // Changed 21 Dec 2026 by PRD-26: the catalogue table moved into CatalogueTable.tsx (parents with their variants folded under them)
+  assert.match(read('app/(app)/products/CatalogueTable.tsx'), /<Link href=\{`\/products\/\$\{p\.id\}`\}[^>]*>\{p\.name\}<\/Link>/);
   assert.match(page(), /notFound\(\)/);
   assert.match(page(), /p\.cae_code/);
 });
@@ -73,9 +74,11 @@ test('PRD-19 / MRG-28: guide and requirements', () => {
 
 // ---------------------------------------------------------------- PRD-20: no Listings column on the catalogue
 test('PRD-20 AC1: Products catalogue has no Listings column; listings and other SKUs are on the product\'s page', () => {
+  // Changed 21 Dec 2026 by PRD-26: the catalogue table moved into CatalogueTable.tsx (parents with their variants folded under them); PRD-23 added the Category column)
   const p = read('app/(app)/products/page.tsx');
-  assert.match(p, /<th>CAE ID<\/th><th>Parent<\/th><th>Product<\/th><th>Last bought<\/th><th className="num">Agreed cost \/ unit<\/th>/);
-  assert.doesNotMatch(p, /<th>Listings<\/th>/);
+  const t = read('app/(app)/products/CatalogueTable.tsx');
+  assert.match(t, /<th>CAE ID<\/th><th>Category<\/th><th>Parent<\/th><th>Product<\/th><th>Last bought<\/th><th className="num">Agreed cost \/ unit<\/th>/);
+  assert.doesNotMatch(p + t, /<th>Listings<\/th>/);
   assert.doesNotMatch(p, /p\.listings\.map|product_skus/);
   // the company filter still finds products listed for that company
   assert.match(p, /listings!inner\(company_code\)/);

@@ -2,15 +2,18 @@
 import { useEffect, useState } from 'react';
 import { COST_CURRENCIES, CURRENCY_LABEL, SKU_PLATFORMS } from '@/lib/productCost';
 import type { CatalogueHit } from '@/lib/catalogue';
-import { searchCatalogue } from '@/app/(app)/products/actions';
+import { productCategories, searchCatalogue } from '@/app/(app)/products/actions';
+import { categoryChoices, type ProductCategory } from '@/lib/categories';
 import { ParentField } from './ParentField';
 
 export interface NewProductValues {
   parent: string; name: string; productCost: string; productCurrency: string; courierCost: string; courierCurrency: string;
   company: string; fnsku: string; asin: string; sku: string; skus: { platform: string; sku: string }[];
+  categoryId: string; barcode: string; variants: string;   // PRD-23 / PRD-24
 }
 export const blankProduct = (company = '', name = ''): NewProductValues => ({
   parent: '', name, productCost: '', productCurrency: 'INR', courierCost: '', courierCurrency: 'INR', company, fnsku: '', asin: '', sku: '', skus: [],
+  categoryId: '', barcode: '', variants: '',
 });
 
 /** PRD-15 / PRD-16 / PRD-17: the fields for a new catalogue product, the same wherever a product is created (Products catalogue,
@@ -18,6 +21,8 @@ export const blankProduct = (company = '', name = ''): NewProductValues => ({
  *  As the name is typed, products already in the catalogue are listed, so the same product isn't created twice. */
 export function NewProductFields({ v, set, companies }: { v: NewProductValues; set: (v: NewProductValues) => void; companies?: { code: string; name: string }[] }) {
   const [already, setAlready] = useState<CatalogueHit[]>([]);
+  const [cats, setCats] = useState<ProductCategory[]>([]);
+  useEffect(() => { productCategories().then(setCats); }, []);   // PRD-23: the super admin's list
   useEffect(() => {
     if (!v.name.trim()) { setAlready([]); return; }
     const t = setTimeout(async () => setAlready(await searchCatalogue(v.name)), 250);
@@ -37,9 +42,15 @@ export function NewProductFields({ v, set, companies }: { v: NewProductValues; s
   return (
     <div className="space-y-2">
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        {/* PRD-23 AC2: every product has a category */}
+        <label><span className="label text-xs">Category *</span>
+          <select className="input" value={v.categoryId} onChange={f('categoryId')} aria-label="Category">
+            <option value="">Choose…</option>
+            {categoryChoices(cats).map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+          </select></label>
         {/* PRD-21: chosen from the parents already there, or + New parent… (checked against them as it is typed) */}
         <ParentField label="Parent (brand / range, optional)" value={v.parent} onChange={(parent) => set({ ...v, parent })} />
-        <label className="lg:col-span-3"><span className="label text-xs">Product name (child) *</span>
+        <label className="lg:col-span-2"><span className="label text-xs">Product name *</span>
           <input className="input" value={v.name} onChange={f('name')} autoComplete="off" /></label>
       </div>
       {already.length > 0 && (
@@ -64,7 +75,13 @@ export function NewProductFields({ v, set, companies }: { v: NewProductValues; s
         <label><span className="label text-xs">FNSKU (optional)</span><input className="input uppercase" value={v.fnsku} onChange={f('fnsku')} /></label>
         <label><span className="label text-xs">ASIN (optional)</span><input className="input uppercase" value={v.asin} onChange={f('asin')} /></label>
         <label><span className="label text-xs">Amazon SKU (optional)</span><input className="input" value={v.sku} onChange={f('sku')} /></label>
+        <label><span className="label text-xs">Barcode (optional)</span><input className="input" value={v.barcode} onChange={f('barcode')} inputMode="numeric" /></label>
       </div>
+      {/* PRD-24 AC1: its variants, each kept under it with this product's CAE ID and a letter (CAE-00001-A, -B …) */}
+      <label className="block"><span className="label text-xs">Variants (optional): pack sizes, quantities or other variations, separated by commas</span>
+        <input className="input" value={v.variants} onChange={f('variants')} placeholder="e.g. Pack of 2, Pack of 3, Blue" aria-label="Variants" />
+        <span className="text-xs text-slate-500">This product is the single unit that is bought. Each variant gets this product&apos;s CAE ID with a letter (A, B, C … in this order) and starts at its cost × the pack size; add its own FNSKU/ASIN, barcode and prices on its page.</span>
+      </label>
       <div className="space-y-1">
         <span className="label text-xs">Other platforms&apos; SKUs (optional)</span>
         {v.skus.map((s, i) => (

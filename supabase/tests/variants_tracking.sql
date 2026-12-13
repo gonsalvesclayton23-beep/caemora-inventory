@@ -4,17 +4,20 @@ insert into products (name) values ('PRD-22 floss'), ('PRD-22 other');
 set role authenticated;
 select test_as(tanvi());
 -- AC1: staff add a pack of 2 and a pack of 3 under the base product
-insert into products (name, variant_of, pack_size) select 'PRD-22 floss - Pack of 2', id, 2 from products where name = 'PRD-22 floss';
-insert into products (name, variant_of, pack_size) select 'PRD-22 floss - Pack of 3', id, 3 from products where name = 'PRD-22 floss';
+-- PRD-24 (21 Dec 2026): a variant now needs its label, and takes the base's CAE ID with a letter (tested in categories_variants.sql)
+insert into products (name, variant_of, pack_size, variant_label) select 'PRD-22 floss - Pack of 2', id, 2, 'Pack of 2' from products where name = 'PRD-22 floss';
+insert into products (name, variant_of, pack_size, variant_label) select 'PRD-22 floss - Pack of 3', id, 3, 'Pack of 3' from products where name = 'PRD-22 floss';
 select expect((select count(*) = 2 and bool_and(cae_code is not null) from products where variant_of = (select id from products where name = 'PRD-22 floss')),
               'PRD-22 AC1: two variants linked to the base, each with its own CAE ID');
--- the same pack size twice, a variant of a variant, a pack without its base, or a pack of 1 are refused
-select expect_error($$insert into products (name, variant_of, pack_size) select 'PRD-22 floss twin pack', id, 2 from products where name = 'PRD-22 floss'$$, '%already has a pack of 2%');
-select expect_error($$insert into products (name, variant_of, pack_size) select 'PRD-22 floss - Pack of 2 x2', id, 2 from products where name = 'PRD-22 floss - Pack of 2'$$, '%variant of a variant%');
-select expect_error($$insert into products (name, pack_size) values ('PRD-22 lone pack', 4)$$, '%products_variant_both%');
-select expect_error($$insert into products (name, variant_of, pack_size) select 'PRD-22 floss single', id, 1 from products where name = 'PRD-22 floss'$$, '%pack_size%');
+-- the same variant twice, a variant of a variant, a pack size without a parent, or a pack of 0 are refused
+-- PRD-24 (21 Dec 2026): duplicates are by variant name now (two variants can share a pack size, e.g. two colours);
+-- a pack of 1 ("Single unit") is allowed; a product can't change parent, so "has its own variants" became "can't move"
+select expect_error($$insert into products (name, variant_of, pack_size, variant_label) select 'PRD-22 floss twin pack', id, 2, 'pack of 2' from products where name = 'PRD-22 floss'$$, '%already has a variant%');
+select expect_error($$insert into products (name, variant_of, pack_size, variant_label) select 'PRD-22 floss - Pack of 2 x2', id, 2, 'x2' from products where name = 'PRD-22 floss - Pack of 2'$$, '%variant of a variant%');
+select expect_error($$insert into products (name, pack_size) values ('PRD-22 lone pack', 4)$$, '%products_variant_pack%');
+select expect_error($$insert into products (name, variant_of, pack_size, variant_label) select 'PRD-22 floss none', id, 0, 'None' from products where name = 'PRD-22 floss'$$, '%pack_size%');
 -- a product that has variants can't become someone's variant
-select expect_error($$update products set variant_of = (select id from products where name = 'PRD-22 other'), pack_size = 5 where name = 'PRD-22 floss'$$, '%has its own variants%');
+select expect_error($$update products set variant_of = (select id from products where name = 'PRD-22 other'), variant_label = 'Pack of 5', pack_size = 5 where name = 'PRD-22 floss'$$, '%can''t move to another parent%');
 
 -- PUR-15 AC1: a box in transit with no tracking number raises a to-do; entering one clears it
 reset role; select test_as(null);

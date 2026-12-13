@@ -16,15 +16,17 @@ test('PRD-22 AC1: a pack is named after its single product and starts at N × it
   assert.deepEqual(parsePackSize('2.5'), { error: 'A pack is 2 to 100 of the single product.' });
   const a = read('app/(app)/products/editActions.ts');
   assert.match(a, /export async function createVariant/);
-  assert.match(a, /variant_of: base\.id, pack_size: n/);
+  // Changed 21 Dec 2026 by PRD-24: a variant is named (Pack of 2, Blue …) and its pack size is optional
+  assert.match(a, /variant_of: base\.id, variant_label: label, pack_size: pack/);
   assert.match(a, /parent_name: base\.parent_name/);
 });
 
 test('PRD-22 AC2: the product page lists its packs and adds one; a pack links back to its single product', () => {
   const p = read('app/(app)/products/[id]/page.tsx');
-  assert.match(p, /Variants \(packs\)/);
+  // Changed 21 Dec 2026 by PRD-24: "Variants (packs)" became "Variants", each named and shown with its lettered CAE ID
+  assert.match(p, /<h2 className="font-semibold">Variants<\/h2>/);
   assert.match(p, /<AddVariantForm/);
-  assert.match(p, /Pack of \{p\.pack_size\} of/);
+  assert.match(p, /Variant <b>\{p\.variant_label\}<\/b>/);
   assert.match(read('app/(app)/products/[id]/forms.tsx'), /export function AddVariantForm/);
 });
 
@@ -37,10 +39,11 @@ test('PRD-22 AC3: on Products catalogue each pack sits under its single product,
     { id: 7, cae_code: 'CAE-00007', variant_of: 5, pack_size: 2 },   // its single product isn't in the list: stays where it is
   ];
   assert.deepEqual(groupVariants(rows).map((r) => r.id), [1, 8, 9, 2, 7]);
+  // Changed 21 Dec 2026 by PRD-26: the catalogue folds each parent's variants under it (catalogueTree, in letter order)
   const page = read('app/(app)/products/page.tsx');
-  assert.match(page, /groupVariants\(/);
-  assert.match(page, /Pack of \{p\.pack_size\}/);
-  assert.match(page, /variant_of, pack_size/);
+  assert.match(page, /catalogueTree\(/);
+  assert.match(read('app/(app)/products/CatalogueTable.tsx'), /↳ \{p\.variant_label\}/);
+  assert.match(page, /variant_of, variant_label, variant_seq/);
 });
 
 test('PRD-22: guide and requirements', () => {

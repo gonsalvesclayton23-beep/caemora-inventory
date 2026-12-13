@@ -5,6 +5,8 @@ import { listParents, parentMatches, rankHits, rankParents, type CatalogueHit } 
 import { cleanSkus, parseUnitCosts } from '@/lib/productCost';
 import { revalidatePath } from 'next/cache';
 import { checkProductDuplicate } from '../purchases/actions';
+import { packFromLabel, parseVariantList, variantProductName, variantStartCosts } from '@/lib/variants';
+import type { ProductCategory } from '@/lib/categories';
 
 /** PRD-10 / PRD-15: search the catalogue by name, parent, CAE ID, FNSKU or ASIN, from the first letter typed
  *  (names starting with what was typed first, then parents starting with it, then the rest). */
@@ -63,17 +65,30 @@ export interface NewProductInput {
   name: string; parent?: string; fnsku?: string; asin?: string; sku?: string; company?: string;
   productCost?: string; productCurrency?: string; courierCost?: string; courierCurrency?: string;
   skus?: { platform: string; sku: string }[];
+  categoryId?: string; barcode?: string; variants?: string;   // PRD-23 / PRD-24
+}
+
+/** PRD-23: the categories, in list order (switched-off ones included, marked). */
+export async function productCategories(): Promise<ProductCategory[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.from('product_categories').select('id, label, active, sort_order').order('sort_order').order('label');
+  return (data ?? []) as ProductCategory[];
 }
 export async function createCatalogueProduct(input: NewProductInput): Promise<{ product?: CatalogueHit; error?: string }> {
   const name = input.name.trim();
   if (!name) return { error: 'Enter a product name.' };
+  const categoryId = Number(input.categoryId);   // PRD-23 AC2: every product has a category
+  if (!Number.isInteger(categoryId) || categoryId <= 0) return { error: 'Choose a category.' };
   const parsed = parseUnitCosts(input);
   if ('error' in parsed) return { error: parsed.error };
+  const variants = parseVariantList(input.variants ?? '');   // PRD-24 AC1: variants added with it, lettered A, B … in the order typed
+  if ('error' in variants) return { error: variants.error };
   const dup = await checkProductDuplicate({ name, fnsku: input.fnsku, asin: input.asin });
   if (dup.message) return { error: dup.message };
   const supabase = await createClient();
-  const { data: p, error } = await supabase.from('products').insert({ name, parent_name: await canonicalParent(input.parent), ...parsed.costs })
-    .select('id, name, parent_name, cae_code').single();
+  const { data: p, error } = await supabase.from('products').insert({ name, parent_name: await canonicalParent(input.parent), ...parsed.costs,
+    product_category_id: categoryId, barcode: input.barcode?.trim() || null })
+    .select('id, name, parent_name, cae_code, category, agreed_unit_price, agreed_price_currency, agreed_courier_per_unit, agreed_courier_currency').single();
   if (error) return { error: friendlyError(error) ?? 'Could not create the product.' };
   const fnsku = input.fnsku?.trim().toUpperCase() || null, asin = input.asin?.trim().toUpperCase() || null, sku = input.sku?.trim() || null;
   if (input.company && (fnsku || asin || sku)) {
@@ -84,6 +99,11 @@ export async function createCatalogueProduct(input: NewProductInput): Promise<{ 
   if (skus.length) {
     const { error: e3 } = await supabase.from('product_skus').insert(skus.map((x) => ({ product_id: p.id, ...x })));
     if (e3) return { error: friendlyError(e3) ?? 'Created, but its other SKUs could not be saved.' };
+  }
+  for (const label of variants.labels) {   // one at a time, so the letters follow the order typed
+    const { error: e4 } = await supabase.from('products').insert({ name: variantProductName(p.name, label), parent_name: p.parent_name,
+      category: p.category, variant_of: p.id, variant_label: label, pack_size: packFromLabel(label), ...variantStartCosts(p, label) });
+    if (e4) return { error: friendlyError(e4) ?? `Created, but its variant "${label}" could not be added.` };
   }
   revalidatePath('/products');
   revalidatePath('/margins');   // MRG-29: it shows on Product margins straight away
