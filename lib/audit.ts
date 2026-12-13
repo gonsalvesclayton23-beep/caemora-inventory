@@ -43,6 +43,9 @@ export const AREAS: Record<string, string> = {
   colleagues: 'Colleague',
   meetings: 'Meeting',
   agenda_items: 'Agenda topic',
+  meeting_notes: 'Meeting notes',
+  meeting_actions: 'Meeting action',
+  meeting_apologies: 'Meeting: can\'t make it',
   cost_categories: 'Cost category',
   returns: 'Return',
   return_parts: 'Returned item',
@@ -57,7 +60,7 @@ export const AUDIT_ACTIONS: Record<string, string> = {
 };
 
 const FIELD: Record<string, string> = {
-  meets_on: 'Meeting date', starts_at: 'Start time', topic: 'Topic', minutes: 'Time needed (min)',   // AGD
+  meets_on: 'Meeting date', starts_at: 'Start time', topic: 'Topic', minutes: 'Time needed (min)', action: 'Action', owner_id: 'Who', due_on: 'Due', done_at: 'Done',   // AGD
   unit_price: 'Unit price', courier_per_unit: 'Courier per unit', qty: 'Quantity', currency: 'Currency', invoice_no: 'Invoice no.',
   invoice_date: 'Invoice date', period_month: 'Month', company_code: 'Company', vendor_id: 'Supplier', product_id: 'Product',
   shipment_id: 'Shipment', description: 'Description', defective_qty: 'Defective', short_qty: 'Short', remarks: 'Remarks', remarks_2: 'Remarks 2',
@@ -125,6 +128,9 @@ function recordLabel(r: AuditRow, d: Record<string, any>, l: Lookups): string {
     case 'operating_costs': return join(d.category, d.description, d.paid_on, d.amount != null && `${d.currency === 'INR' ? '₹' : '£'}${d.amount}`) || `Cost ${r.row_key}`;
     case 'colleagues': return join(d.name, d.job) || `Colleague ${r.row_key}`;
     case 'meetings': return join(d.title, d.meets_on) || `Meeting ${r.row_key}`;
+    case 'meeting_notes': return `Notes of meeting ${d.meeting_id ?? r.row_key}`;
+    case 'meeting_apologies': return join(d.reason, d.marked_at && `marked ${String(d.marked_at).slice(0, 16).replace('T', ' ')}`) || `Can't make it ${r.row_key}`;
+    case 'meeting_actions': return join(d.action, d.due_on && `due ${d.due_on}`) || `Action ${r.row_key}`;
     case 'agenda_items': return join(d.topic, d.minutes != null && `${d.minutes} min`) || `Agenda topic ${r.row_key}`;
     case 'cost_categories': return d.label ?? d.code ?? '';
     case 'returns': return join(d.removal_order_id && `removal ${d.removal_order_id}`, d.product_text, d.tracking_no) || `Return ${r.row_key}`;
