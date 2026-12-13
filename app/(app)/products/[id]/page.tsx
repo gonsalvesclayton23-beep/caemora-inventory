@@ -18,7 +18,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   const supabase = await createClient();
   const [{ data: p }, { companies }, { data: margins }, { data: recent }] = await Promise.all([
     supabase.from('products')
-      .select('id, cae_code, parent_name, name, category, notes, active, variant_of, pack_size, agreed_unit_price, agreed_price_currency, agreed_courier_per_unit, agreed_courier_currency, listings(id, company_code, channel, fnsku, asin, sku), product_skus(id, platform, sku)')
+      .select('id, cae_code, parent_name, name, category, notes, active, variant_of, pack_size, variant_label, variant_seq, product_category_id, barcode, product_categories(label), agreed_unit_price, agreed_price_currency, agreed_courier_per_unit, agreed_courier_currency, listings(id, company_code, channel, fnsku, asin, sku), product_skus(id, platform, sku)')
       .eq('id', id).maybeSingle(),
     referenceData(),
     supabase.from('margin_products').select('id, name').eq('product_id', id).order('id'),
@@ -27,9 +27,11 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   ]);
   if (!p) notFound();
   // PRD-22: its packs, or the single product it is a pack of
-  const [{ data: packs }, { data: base }] = await Promise.all([
-    supabase.from('products').select('id, cae_code, name, pack_size, active').eq('variant_of', id).order('pack_size'),
+  // PRD-24: its variants in letter order (switched-off ones too: their letters are never given again)
+  const [{ data: packs }, { data: base }, { data: cats }] = await Promise.all([
+    supabase.from('products').select('id, cae_code, name, variant_label, pack_size, active').eq('variant_of', id).order('variant_seq'),
     p.variant_of ? supabase.from('products').select('id, cae_code, name').eq('id', p.variant_of).maybeSingle() : Promise.resolve({ data: null }),
+    supabase.from('product_categories').select('id, label, active, sort_order').order('sort_order'),
   ]);
   const edit = isStaff(me);
   const listings = [...((p as any).listings ?? [])].sort((a: any, b: any) => a.id - b.id);
@@ -52,23 +54,24 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
 
       <section className="card space-y-2 p-4">
         <h2 className="font-semibold">Details</h2>
-        <DetailsForm p={p as any} edit={edit} />
+        <DetailsForm p={p as any} edit={edit} categories={(cats ?? []) as any[]} />
       </section>
 
-      {/* PRD-22: packs of this product (each its own product), or the single product this pack is made from */}
+      {/* PRD-24 (was PRD-22's packs): the variants under this parent, or the parent this variant belongs to */}
       <section className="card p-4">
-        <h2 className="font-semibold">Variants (packs)</h2>
+        <h2 className="font-semibold">Variants</h2>
         {base ? (
-          <p className="text-sm">Pack of {p.pack_size} of <Link href={`/products/${base.id}`} className="text-indigo-600 hover:underline dark:text-indigo-400"><span className="tabular-nums text-xs text-slate-500">{base.cae_code}</span> {base.name}</Link>. Add more packs on that product.</p>
+          <p className="text-sm">Variant <b>{p.variant_label}</b>{p.pack_size ? <> ({p.pack_size} single units)</> : null} of <Link href={`/products/${base.id}`} className="text-indigo-600 hover:underline dark:text-indigo-400"><span className="tabular-nums text-xs text-slate-500">{base.cae_code}</span> {base.name}</Link>. Its category and parent come from that product; it is bought as that product (PRD-25). Add more variants there.</p>
         ) : <>
-          <p className="text-xs text-slate-500">The same product sold as Pack of 2, 3 … Each pack is its own product (CAE ID, ASIN/FNSKU, margin line, stock), kept under this one.</p>
+          <p className="text-xs text-slate-500">Pack sizes, quantities or other variations of this product. Each has this product&apos;s CAE ID with a letter (A, B, C … in the order added, never given again), its own name, barcode, listings, prices and stock. This product is the single unit that is bought.</p>
           {(packs ?? []).length ? (
             <ul className="mt-1 text-sm">{(packs ?? []).map((v: any) => (
-              <li key={v.id}><span className="mr-2 inline-block w-20 text-xs font-semibold text-indigo-700 dark:text-indigo-300">Pack of {v.pack_size}</span>
-                <Link href={`/products/${v.id}`} className="hover:underline"><span className="tabular-nums text-xs text-slate-500">{v.cae_code}</span> {v.name}</Link>{!v.active && <span className="ml-1 text-xs text-amber-700">(switched off)</span>}</li>
+              <li key={v.id}><span className="mr-2 inline-block w-28 tabular-nums text-xs text-slate-500">{v.cae_code}</span>
+                <span className="mr-2 inline-block min-w-24 text-xs font-semibold text-indigo-700 dark:text-indigo-300">{v.variant_label}</span>
+                <Link href={`/products/${v.id}`} className="hover:underline">{v.name}</Link>{!v.active && <span className="ml-1 text-xs text-amber-700">(discontinued)</span>}</li>
             ))}</ul>
-          ) : <p className="mt-1 text-sm text-slate-500">No packs yet.</p>}
-          {edit && <AddVariantForm productId={p.id} taken={(packs ?? []).map((v: any) => v.pack_size)} />}
+          ) : <p className="mt-1 text-sm text-slate-500">No variants yet.</p>}
+          {edit && <AddVariantForm productId={p.id} count={(packs ?? []).length} />}
         </>}
       </section>
 

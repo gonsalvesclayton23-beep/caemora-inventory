@@ -2,36 +2,50 @@ import Link from 'next/link';
 import { getProfile, isAdmin, isStaff, isSuperAdmin } from '@/lib/auth';
 import { referenceData } from '@/lib/data';
 import { createClient } from '@/lib/supabase/server';
-import { money, monthLabel } from '@/lib/format';
 import { CatalogueSearch } from './CatalogueSearch';
-import { UnitCostForm } from './UnitCostForm';
+import { CatalogueTable } from './CatalogueTable';
 import { NewProductForm } from './NewProductForm';
 import { PriceChanges } from './PriceChanges';
-import { groupVariants } from '@/lib/variants';
+import { catalogueTree } from '@/lib/variants';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Products catalogue' };
 
-export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ q?: string; company?: string }> }) {
-  const { q, company } = await searchParams;
+export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ q?: string; company?: string; category?: string }> }) {
+  const { q, company, category } = await searchParams;
+  const categoryId = Number(category) || null;
   const me = await getProfile();
   const supabase = await createClient();
+  const cols = 'id, cae_code, parent_name, name, category, agreed_unit_price, agreed_price_currency, agreed_courier_per_unit, agreed_courier_currency, agreed_courier_from, notes, variant_of, variant_label, variant_seq, product_category_id';
   let query = supabase.from('products')
-    .select(`id, cae_code, parent_name, name, category, agreed_unit_price, agreed_price_currency, agreed_courier_per_unit, agreed_courier_currency, agreed_courier_from, notes, variant_of, pack_size${company ? ', listings!inner(company_code)' : ''}`)
+    .select(`${cols}${company ? ', listings!inner(company_code)' : ''}`)
     .eq('active', true).order('cae_code').limit(400);   // PRD-20: listings and other SKUs are on each product's page, not here
+  if (categoryId) query = query.eq('product_category_id', categoryId);   // PRD-23: a variant has its parent's category
   // PRD-10: search by name or CAE ID (PRD-14: or parent name)
   if (q) { const s = q.replace(/[%,()]/g, ' ').trim(); query = query.or(`name.ilike.%${s}%,parent_name.ilike.%${s}%,cae_code.ilike.%${s}%`); }
   if (company) query = query.eq('listings.company_code', company.toUpperCase());
-  const { data: products, error } = await query;
-  const [{ companies }, { data: changes }] = await Promise.all([
+  const { data: found, error } = await query;
+  // PRD-26: a matching variant is shown under its parent, and a matching parent with its variants
+  const searching = Boolean(q || company || categoryId);
+  let products = (found ?? []) as any[];
+  if (searching && products.length) {
+    const have = new Set(products.map((p) => p.id));
+    const parents = [...new Set(products.map((p) => p.variant_of ?? p.id))];
+    const { data: more } = await supabase.from('products').select(cols).eq('active', true)
+      .or(`id.in.(${parents.join(',')}),variant_of.in.(${parents.join(',')})`).limit(1000);
+    products = [...products, ...((more ?? []) as any[]).filter((p) => !have.has(p.id))].sort((a, b) => (a.cae_code < b.cae_code ? -1 : 1));
+  }
+  const [{ companies }, { data: changes }, { data: cats }] = await Promise.all([
     referenceData(),
     // PRD-12: agreed rate changes waiting for the super admin
     supabase.from('v_price_change_requests').select('id, kind, entity_id, label, summary, requested_by, requested_by_name, requested_at')
       .eq('status', 'pending').eq('kind', 'rate_card').order('requested_at'),
+    supabase.from('product_categories').select('id, label, active, sort_order').order('sort_order'),
   ]);
+  const catLabel = new Map<number, string>(((cats ?? []) as any[]).map((c) => [c.id, c.label]));
 
   // last purchase of each product, for a quick price check
-  const ids = (products ?? []).map((p: any) => p.id);
+  const ids = products.map((p: any) => p.id);
   const { data: recent } = ids.length
     ? await supabase.from('purchase_lines').select('product_id, unit_price, courier_per_unit, currency, period_month')
         .in('product_id', ids).order('period_month', { ascending: false }).order('id', { ascending: false }).limit(2000)
@@ -49,43 +63,22 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
       <PriceChanges changes={changes ?? []} superAdmin={isSuperAdmin(me)} me={me.id} admin={isAdmin(me)} />
       <form className="flex flex-wrap gap-2" action="/products">
         {/* PRD-15: products already in the catalogue are listed from the first letter typed */}
-        <CatalogueSearch key={q ?? ''} q={q} company={company} />
+        <CatalogueSearch key={q ?? ''} q={q} company={company} category={category} />
+        {/* PRD-23 AC4: by category */}
+        <select name="category" defaultValue={category ?? ''} className="input w-56" aria-label="Category">
+          <option value="">All categories</option>
+          {((cats ?? []) as any[]).map((c) => <option key={c.id} value={c.id}>{c.label}{c.active ? '' : ' (switched off)'}</option>)}
+        </select>
         <input name="company" defaultValue={company} placeholder="Company (e.g. ARC)" className="input w-40 uppercase" />
         <button className="btn">Show</button>
-        {(q || company) && <Link href="/products" className="btn-ghost">Clear</Link>}
+        {searching && <Link href="/products" className="btn-ghost">Clear</Link>}
+        <Link href="/products/categories" className="btn-ghost">Categories</Link>
       </form>
       <p className="text-sm text-slate-500">Each product&apos;s agreed product cost and courier per unit are checked on every purchase: a higher price or courier is flagged. {isAdmin(me) ? (isSuperAdmin(me) ? 'Edit them in the right-hand column.' : 'Edit them in the right-hand column; a change waits for the super admin\'s approval.') : 'Only an admin can change them.'}</p>
       {error && <p className="text-red-600">{error.message}</p>}
-      <div className="card overflow-x-auto">
-        <table className="table">
-          <thead><tr><th>CAE ID</th><th>Parent</th><th>Product</th><th>Last bought</th><th className="num">Agreed cost / unit</th></tr></thead>
-          <tbody>
-            {groupVariants((products ?? []) as any[]).map((p: any) => {
-              const l = last.get(p.id);
-              return (
-                <tr key={p.id}>
-                  <td className="whitespace-nowrap tabular-nums text-xs text-slate-500">{p.cae_code}</td>
-                  <td className="text-sm text-slate-600">{p.parent_name ?? '—'}</td>
-                  <td>
-                    {/* PRD-19: opens the product's page, where it is edited */}
-                    {/* PRD-22: a pack sits under its single product */}
-                    {p.pack_size && <span className="mr-2 rounded bg-indigo-50 px-1.5 py-0.5 text-xs font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">↳ Pack of {p.pack_size}</span>}
-                    <Link href={`/products/${p.id}`} className="font-medium text-indigo-700 hover:underline dark:text-indigo-300">{p.name}</Link>
-                    {p.category === 'consumable' && <span className="ml-2 text-xs text-slate-500">consumable</span>}
-                    {p.notes && <div className="max-w-md truncate text-xs text-slate-400" title={p.notes}>{p.notes}</div>}
-                  </td>
-                  <td className="whitespace-nowrap text-xs">{l ? <>{money(l.unit_price, l.currency)} + {money(l.courier_per_unit, l.currency)}<div className="text-slate-500">{monthLabel(l.period_month)}</div></> : '—'}</td>
-                  <td className="num">
-                    {isAdmin(me) ? <UnitCostForm p={p} /> : <div className="text-xs">
-                      <div>Product {p.agreed_unit_price != null ? money(p.agreed_unit_price, p.agreed_price_currency) : '—'}</div>
-                      <div>Courier {p.agreed_courier_per_unit != null ? money(p.agreed_courier_per_unit, p.agreed_courier_currency) : '—'}</div></div>}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      {/* PRD-26: parents with their variants folded under them */}
+      <CatalogueTable key={`${q ?? ''}|${company ?? ''}|${category ?? ''}`} admin={isAdmin(me)} openAll={searching}
+        tree={catalogueTree(products.map((p: any) => ({ ...p, category_label: catLabel.get(p.product_category_id) ?? null, last: last.get(p.id) ?? null })))} />
     </div>
   );
 }

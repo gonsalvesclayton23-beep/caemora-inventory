@@ -189,7 +189,11 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | PRD-19 | Click a product on Products catalogue to open its page and edit its name, parent, notes, listings (company, channel, FNSKU, ASIN, SKU), other SKUs and agreed cost | All (edit: Admin, Data entry; remove: Admin; cost: Admin) | Built |
 | PRD-20 | Products catalogue has no Listings column (the companies' FNSKU/ASIN/SKUs and other SKUs are on each product's page) | All | Built |
 | PRD-21 | Parent is a dropdown of the parents already in the catalogue (e.g. Dental, Electronics, Toys) with "+ New parent…"; a new parent is checked against the existing ones as it is typed, and one that matches is saved with the existing spelling | Admin, Data entry | Built |
-| PRD-22 | Variants: a product sold as Pack of 2, 3 … keeps each pack as its own product (CAE ID, ASIN/FNSKU, margin line) linked under the single product | Admin, Data entry | Built |
+| PRD-22 | Variants: a product sold as Pack of 2, 3 … keeps each pack as its own product (CAE ID, ASIN/FNSKU, margin line) linked under the single product (named variants and lettered CAE IDs since PRD-24) | Admin, Data entry | Built |
+| PRD-23 | Product categories: every product has a category from a list (41 to start); only the super admin adds, renames or switches one off; the catalogue shows and filters by it | All | Built |
+| PRD-24 | Parent and variants: a variant (pack size, quantity or other variation) keeps its parent's CAE ID with a letter (CAE-00001-A, -B …), never changed or reused; own name, barcode, listings, prices and stock | Admin, Data entry | Built |
+| PRD-25 | A purchase is always of the parent product (the single unit), never a variant | Admin, Data entry | Built |
+| PRD-26 | Products catalogue as parents with their variants folded under them (expand / collapse) | All | Built |
 | MRG-24 | Product margins: each platform cell shows the profit per unit in £ as well as the price and ROI | Admin, Viewer | Built |
 | MRG-25 | New margin line: choose the product as you type; the line opens filled from the product (a product not in the catalogue goes to Check a margin, MRG-26) | Admin | Built |
 | MRG-26 | Check a margin: work out a product's margin on every platform without saving it or adding it to the catalogue; an admin can then add it to the catalogue and save the line in one step | All (add: Admin) | Built |
@@ -454,6 +458,43 @@ This replaces PRD-18's type-ahead box with the list; choosing a parent still fil
 - **AC1** Given "Colgate dental floss 50m" (₹155 + ₹15.50 courier). When I add a Pack of 3 on its page. Then a product "Colgate dental floss 50m - Pack of 3" is created with its own CAE ID, the same parent, and ₹465 + ₹46.50 courier to start with (changed on its page like any product). Each pack has its own listings (ASIN, FNSKU, SKU), margin line and stock, because Amazon lists each pack separately. The same pack size twice, a pack of a pack, or a pack of 1 is refused.
 - **AC2** The single product's page lists its packs (Pack of 2, Pack of 3 …) with **+ Add pack**; a pack's page says "Pack of 3 of …" with a link back.
 - **AC3** On Products catalogue each pack sits straight under its single product, smallest first, marked "↳ Pack of N".
+
+*Changed 21 Dec 2026 by PRD-24 / PRD-26:* a variant is now named (Pack of 2, Blue, 500 ml …) rather than only a pack size, takes its parent's CAE ID with a letter instead of its own number, and sits under its parent in letter order, folded away until opened. A pack of 1 is allowed; two variants of the same name under one parent are refused.
+
+### PRD-23  Product categories  \[Built\]
+
+**As** the UK admin **I want** every product to have a category from a set list **so that** the catalogue can be grouped and filtered, and new categories added when needed.
+
+- **AC1** The list starts with these 41, in this order: Electronics; Computers & Accessories; Mobile Phones & Accessories; Home & Kitchen; Home & Garden; Garden & Outdoor; DIY & Tools; Beauty & Cosmetics; Health & Personal Care; Dental & Oral Care; Pet Supplies; Pest Control; Baby Products; Toys & Games; Sports & Fitness; Clothing & Apparel; Shoes & Footwear; Bags & Accessories; Jewellery & Watches; Books & Stationery; Office Products; Grocery & Food; Automotive & Vehicle Accessories; Lighting & Electrical; Appliances; Musical Instruments; Industrial & Scientific; Business & Industrial Supplies; Luggage & Travel Accessories; Video Games & Consoles; Software; Cameras & Photography; Collectibles; Antiques & Art; Coins & Currency; Furniture & Furnishings; Kitchenware & Dining; Storage & Organisation; Craft & Hobbies; Safety & Security; Other / Miscellaneous.
+- **AC2** Given I create a product (Products catalogue, New purchase, Product margins). Then a category is required (switched-off categories are not offered). A variant always has its parent's category, and follows it when the parent's changes. Products already in the catalogue have none until one is chosen on their page.
+- **AC3** Given I am the super admin. When I open Products catalogue → **Categories**. Then I can add a category, rename one, or switch one off (it stays on the products that have it, is not offered for new ones, and can be switched back on); a name already in the list (capitals and spaces aside) is refused. Everyone else sees the list with how many products each has, read only; the database refuses their changes.
+- **AC4** Products catalogue shows each parent's category and has a category filter.
+
+### PRD-24  Parent and variants  \[Built\]
+
+**As** the UK admin **I want** pack sizes, quantities and other variations kept as variants under one parent product, with IDs that show it **so that** the catalogue is tidy and an ID tells me which product a variant belongs to.
+
+- **AC1** Given the parent "Pilot G2 pen" is CAE-00001. When I add variants Single unit, Pack of 10, Pack of 2 (on New product, typed in that order, or one at a time with **+ Add variant** on its page). Then they are CAE-00001-A, CAE-00001-B, CAE-00001-C: the letter is the order they were added, not the pack size; after Z come AA, AB …. Each takes its parent's category and parent (brand), and follows them.
+- **AC2** The parent keeps its CAE ID. No CAE ID ever changes, and a product can't be moved to another parent or made a variant once saved.
+- **AC3** A discontinued (switched off) or removed variant keeps its letter, and the letter is never given to another variant of that parent.
+- **AC4** A variant needs a name (1–60 characters); the same name twice under one parent (capitals and spaces aside) is refused; a variant can't have variants of its own.
+- **AC5** Each variant is its own product: its own name ("Pilot G2 pen - Pack of 10"), barcode, listings (FNSKU, ASIN, SKU), other SKUs, agreed cost and courier, margin line and stock. It starts at its parent's cost and courier × the single units in it (from "Pack of N", "N pack", "xN", "Set of N", or the number typed; otherwise × 1), changed on its page like any product. Every product also has an optional barcode.
+
+The packs made under PRD-22 became variants of their single product, named "Pack of N" and lettered by pack size (their earlier CAE-000NN numbers are not reused). This is the one time their IDs changed.
+
+### PRD-25  Purchases are of the parent  \[Built\]
+
+**As** the UK admin **I want** purchases always made of the parent product **so that** the cost recorded is the cost of a single unit.
+
+- **AC1** New purchase lists parent products only; typing a variant's FNSKU or ASIN finds its parent. Saving a purchase of a variant is refused ("buy its parent product (the single unit)"), and the database refuses it too.
+
+### PRD-26  Catalogue grouped by parent  \[Built\]
+
+**As** the UK admin **I want** to see the catalogue as parents with their variants under them **so that** the list is short and each product family is together.
+
+- **AC1** Products catalogue lists parents in CAE ID order; a parent with variants has a **▸ N variants** button that opens them under it (in letter order, marked "↳ Pack of 10" etc.) and **▾** to fold them; **Show all variants / Fold all variants** does every parent at once. Variants start folded.
+- **AC2** When searching or filtering (name, CAE ID, parent, category, company), a matching variant is shown under its parent and a matching parent with its variants, all opened.
+- **AC3** Stock stays per variant: each variant is its own line on Inventory and the count sheet (unchanged).
 
 ### INV-09  CAE ID in Inventory  \[Built\]
 
@@ -1250,6 +1291,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 17 Dec 2026 | AGD-01..AGD-04 Agenda tab for the Caemora Group core meeting: everyone adds their topics with the time needed; next meeting one month after the last unless an admin changes the date |
 | 18 Dec 2026 | AGD-05..AGD-08 meeting notes and action items kept for each meeting; open actions on the Agenda tab; admins record an earlier meeting |
 | 19 Dec 2026 | AGD-09 "I can't make it" on the Agenda, with when it was marked; less than 24 hours before the start is late notice |
+| 21 Dec 2026 | PRD-23..PRD-26 product categories (41, super admin adds more); variants keep the parent's CAE ID with a letter (CAE-00001-A …), never changed or reused; purchases of the parent only; catalogue grouped by parent with expand/collapse; PRD-22 packs became lettered variants |
 | 20 Dec 2026 | PUR-19 price and courier per unit locked in the database too, shown with a lock on New purchase; INV-13 Inventory page made easy to read (tiles, clear stock, last count date/time/who, Reorder at) |
 | 11 Dec 2026 | PUR-11 / SHP-14 Supplier named on each box on Purchases, and a Supplier card with the details on the box |
 | 11 Dec 2026 | MRG-27 Check a margin as coloured buttons; Create product in catalogue always on the check (asks to confirm below the ROI target) |

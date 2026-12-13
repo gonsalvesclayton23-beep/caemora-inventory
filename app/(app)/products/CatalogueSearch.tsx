@@ -5,7 +5,7 @@ import type { CatalogueHit } from '@/lib/catalogue';
 import { searchCatalogue } from './actions';
 
 /** PRD-15 AC1: search the catalogue by name, parent or CAE ID; from the first letter typed, the products already there are listed. */
-export function CatalogueSearch({ q, company }: { q?: string; company?: string }) {
+export function CatalogueSearch({ q, company, category }: { q?: string; company?: string; category?: string }) {
   const router = useRouter();
   const [text, setText] = useState(q ?? '');
   const [hits, setHits] = useState<CatalogueHit[]>([]);
@@ -19,6 +19,7 @@ export function CatalogueSearch({ q, company }: { q?: string; company?: string }
     const p = new URLSearchParams();
     if (term.trim()) p.set('q', term.trim());
     if (company) p.set('company', company);
+    if (category) p.set('category', category);
     setOpen(false);
     router.push(`/products${p.size ? `?${p}` : ''}`);
   };
