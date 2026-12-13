@@ -154,6 +154,10 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | OPX-02 | Enter salaries per colleague and other costs per category (date paid, company, £ or ₹); copy last month | Admin, Super admin | Built |
 | OPX-03 | Operating cost totals, comparisons, % of sales, line chart, breakdowns, yearly totals | Admin, Super admin | Built |
 | OPX-04 | Operating costs in £ and ₹; 12-month chart on Enter costs; £ / ₹ switch | Admin, Super admin | Built |
+| AGD-01 | Agenda tab for everyone (Dispatch logins too): the next Caemora Group core meeting with its date, its agenda and past meetings | All | Built |
+| AGD-02 | Put a topic on the next meeting's agenda: name, topic, time needed (1–120 min), notes; total time and start times | All | Built |
+| AGD-03 | Change or remove your own topics (admins any) until the meeting; past agendas kept | All | Built |
+| AGD-04 | The next meeting is made one month after the last if no date is set; admins change the date and start time | All (date: Admin) | Built |
 | INV-08 | Product owner per product; Action column "Contact for reorder: <name>" | All (set: Admin) | Built |
 | INV-09 | Inventory, the count sheet, the reorder list and a product's page show the CAE ID beside the product (in CAE ID order); search by CAE ID or parent | All | Built |
 | INV-10 | Set reorder levels button on Inventory (admins) opens a page to set every product's reorder level and order quantity; the Inventory list itself only shows them | Admin | Built |
@@ -537,6 +541,37 @@ The server and the database are both in London, so what costs India is each trip
 
 - **AC1** On Daily dispatch a **Show** list offers All companies (default) or one company. The chart, the orders/units/units-per-order figures with the comparison, and the past dispatches follow it, for every period (This month (DSH-14), Last 30 days, Last month, Last 3, 6, 12 months, Custom).
 - **AC2** The dashboard chart stays all companies together.
+
+## Agenda (AGD)
+
+### AGD-01  Agenda tab  \[Built\]
+
+**As** a colleague **I want** an Agenda tab **so that** I can see what the next Caemora Group core meeting will cover and when it is.
+
+- **AC1** Everyone signed in sees **Agenda** in the menu, Dispatch logins too. It opens on the **next meeting**: "Caemora Group core meeting", its date in full (e.g. "Monday 4 January 2027", with the time when set) and how many days away it is.
+- **AC2** Below are the topics on its agenda, in the order they were added, each with its number, the person, the topic, the time needed and any notes. A new meeting starts with an empty agenda. **Past meetings** (the last 12) are listed underneath, each opening to show its agenda.
+
+### AGD-02  Put a topic on the agenda  \[Built\]
+
+**As** a colleague **I want** to put my topic on the next meeting's agenda with the time I need **so that** the meeting can be planned.
+
+- **AC1** Add a topic: **Name** (you), **Topic**, **Time needed (min)** and **Notes** (optional). The agenda shows how many topics and the total time; when the meeting has a start time, each topic shows when it starts (one after another, in order).
+- **AC2** The topic is required and the time is a whole number of minutes, 1 to 120.
+- **AC3** An admin can choose whose topic it is (any active login), e.g. for a colleague who asked them to add it. Everyone else adds only their own (checked by the database).
+
+### AGD-03  Change or remove a topic  \[Built\]
+
+**As** a colleague **I want** to change or remove my topic **so that** the agenda stays right.
+
+- **AC1** You change (topic, time, notes) or remove your own topics; admins can change or remove anyone's. Other people's topics have no Change or Remove.
+- **AC2** Once the meeting day has passed its agenda is kept as it was; only an admin can still correct it. Every add, change and removal is in the Audit log.
+
+### AGD-04  When the next meeting is  \[Built\]
+
+**As** the UK admin **I want** the meeting about once a month, with a date we can change **so that** everyone knows when to be ready.
+
+- **AC1** If no meeting is set for today or later, the next one is made one month after the last meeting (moved on a month at a time until it is today or later); the very first is the first Monday of next month. Opening the tab never makes two.
+- **AC2** An admin changes the next meeting's **date** and an optional **start time** (Change date). The date can't be in the past or on the day of another meeting. Others can't change it.
 
 ## Purchases (PUR)
 
@@ -1152,6 +1187,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 16 Dec 2026 | PRD-22 product variants (packs) kept under the single product; PUR-12..18 Purchases shows FNSKU/ASIN/SKU and supplier (changeable), destination FBA/FBM, date sent and weight optional, tracking optional but a to-do, products only from the catalogue with cost locked, + Add another product, stays on Purchases after saving; PAY-09 paise and pence never rounded off |
 | 17 Dec 2026 | DSH-14 "This month" added to every chart's period switch (Dashboard and Daily dispatch chart, Sales, Operating costs) |
 | 17 Dec 2026 | NFR-11 pages faster from India: no Supabase trip in the sign-in check while the login is good; pages opened in the last 30 seconds open from memory |
+| 17 Dec 2026 | AGD-01..AGD-04 Agenda tab for the Caemora Group core meeting: everyone adds their topics with the time needed; next meeting one month after the last unless an admin changes the date |
 | 11 Dec 2026 | PUR-11 / SHP-14 Supplier named on each box on Purchases, and a Supplier card with the details on the box |
 | 11 Dec 2026 | MRG-27 Check a margin as coloured buttons; Create product in catalogue always on the check (asks to confirm below the ROI target) |
 | 11 Dec 2026 | MRG-26 Check a margin: a new product's margin is checked without saving; it is added to the catalogue (with its margin line) only once a platform reaches the ROI target |

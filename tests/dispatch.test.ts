@@ -18,7 +18,8 @@ test('DSP-01 AC2: orders are a whole number, 0 or more', () => {
 });
 test('DSP-01 AC3: a Dispatch login can only open the dashboard, Daily dispatch and their account', () => {
   // SAL-01: the Sales tab is for everyone, Dispatch logins included
-  assert.deepEqual(DISPATCH_ALLOWED_PATHS, ['/', '/dispatch', '/sales', '/returns', '/losses', '/account']);
+  // /agenda added by AGD-01 (17 Dec 2026): the Agenda is for every login
+  assert.deepEqual(DISPATCH_ALLOWED_PATHS, ['/', '/dispatch', '/sales', '/returns', '/losses', '/agenda', '/account']);
   assert.equal(dispatchMayOpen('/'), true);
   assert.equal(dispatchMayOpen('/dispatch'), true);
   assert.equal(dispatchMayOpen('/account'), true);
