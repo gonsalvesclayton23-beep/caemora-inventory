@@ -3,6 +3,9 @@ import Link from 'next/link';
 import { Fragment, useState } from 'react';
 import { money, monthLabel } from '@/lib/format';
 import { UnitCostForm } from './UnitCostForm';
+import { CaeCode } from '@/components/CaeCode';
+import { TreeBranch, TreeStart } from '@/components/TreeLink';
+import { VARIANT_BADGE, VARIANT_ROW } from '@/lib/variants';
 
 /** PRD-26: the catalogue as parent products with their variants under them. A parent's variants are folded away (▸ 3 variants)
  *  until opened; when searching or filtering they are open, so what matched is in view. */
@@ -32,7 +35,7 @@ export function CatalogueTable({ tree, admin, openAll }: { tree: { row: Catalogu
           {tree.map(({ row, variants }) => (
             <Fragment key={row.id}>
               <Row p={row} admin={admin} toggle={variants.length ? () => toggle(row.id) : undefined} open={open.has(row.id)} count={variants.length} />
-              {open.has(row.id) && variants.map((v) => <Row key={v.id} p={v} admin={admin} child />)}
+              {open.has(row.id) && variants.map((v, i) => <Row key={v.id} p={v} admin={admin} child last={i === variants.length - 1} />)}
             </Fragment>
           ))}
         </tbody>
@@ -41,21 +44,28 @@ export function CatalogueTable({ tree, admin, openAll }: { tree: { row: Catalogu
   );
 }
 
-function Row({ p, admin, child, toggle, open, count }: { p: CatalogueRow; admin: boolean; child?: boolean; toggle?: () => void; open?: boolean; count?: number }) {
+function Row({ p, admin, child, last, toggle, open, count }: { p: CatalogueRow; admin: boolean; child?: boolean; last?: boolean; toggle?: () => void; open?: boolean; count?: number }) {
   const l = p.last;
   return (
-    <tr className={child ? 'bg-slate-50/70 dark:bg-slate-900/40' : ''}>
-      <td className={`whitespace-nowrap tabular-nums text-xs text-slate-500 ${child ? 'pl-6' : ''}`}>{p.cae_code}</td>
+    // PRD-27: a variant's row is amber so it stands out
+    <tr className={p.variant_of != null ? VARIANT_ROW : ''}>
+      {/* PRD-28: lines and arrows from the parent down to each of its variants, like a process map */}
+      {/* the room for the lines is set here: the table's own cell padding would win over a class */}
+      <td className="relative whitespace-nowrap" style={child ? { paddingLeft: 48 } : open && toggle ? { paddingLeft: 32 } : undefined}>
+        {!child && open && toggle && <TreeStart />}
+        {child && <TreeBranch last={Boolean(last)} />}
+        <CaeCode code={p.cae_code} />
+      </td>
       <td className="text-xs text-slate-600">{child ? '' : p.category_label ?? '—'}</td>
       <td className="text-sm text-slate-600">{child ? '' : p.parent_name ?? '—'}</td>
       <td>
-        {child && <span className="mr-2 rounded bg-indigo-50 px-1.5 py-0.5 text-xs font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">↳ {p.variant_label}</span>}
-        {!child && p.variant_of != null && <span className="mr-2 text-xs text-slate-500">variant ({p.variant_label}) ·</span>}
+        {child && <span className={`mr-2 ${VARIANT_BADGE}`}>↳ {p.variant_label}</span>}
+        {!child && p.variant_of != null && <span className={`mr-2 ${VARIANT_BADGE}`}>Variant: {p.variant_label}</span>}
         {/* PRD-19: opens the product's page, where it is edited */}
         <Link href={`/products/${p.id}`} className="font-medium text-indigo-700 hover:underline dark:text-indigo-300">{p.name}</Link>
         {p.category === 'consumable' && <span className="ml-2 text-xs text-slate-500">consumable</span>}
         {toggle && (
-          <button type="button" onClick={toggle} aria-expanded={open} className="ml-2 rounded border border-slate-300 px-1.5 text-xs text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
+          <button type="button" onClick={toggle} aria-expanded={open} className="ml-2 rounded border border-amber-300 bg-amber-50 px-1.5 text-xs font-medium text-amber-800 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200 dark:hover:bg-amber-900/50">
             {open ? '▾' : '▸'} {count} variant{count === 1 ? '' : 's'}</button>
         )}
         {p.notes && <div className="max-w-md truncate text-xs text-slate-400" title={p.notes}>{p.notes}</div>}

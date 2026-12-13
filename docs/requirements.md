@@ -194,6 +194,8 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | PRD-24 | Parent and variants: a variant (pack size, quantity or other variation) keeps its parent's CAE ID with a letter (CAE-00001-A, -B …), never changed or reused; own name, barcode, listings, prices and stock | Admin, Data entry | Built |
 | PRD-25 | A purchase is always of the parent product (the single unit), never a variant | Admin, Data entry | Built |
 | PRD-26 | Products catalogue as parents with their variants folded under them (expand / collapse) | All | Built |
+| PRD-27 | Variants highlighted in amber wherever they are shown | All | Built |
+| PRD-28 | Lines and arrows from a parent to its variants, like a process map (catalogue and product page) | All | Built |
 | MRG-24 | Product margins: each platform cell shows the profit per unit in £ as well as the price and ROI | Admin, Viewer | Built |
 | MRG-25 | New margin line: choose the product as you type; the line opens filled from the product (a product not in the catalogue goes to Check a margin, MRG-26) | Admin | Built |
 | MRG-26 | Check a margin: work out a product's margin on every platform without saving it or adding it to the catalogue; an admin can then add it to the catalogue and save the line in one step | All (add: Admin) | Built |
@@ -495,6 +497,23 @@ The packs made under PRD-22 became variants of their single product, named "Pack
 - **AC1** Products catalogue lists parents in CAE ID order; a parent with variants has a **▸ N variants** button that opens them under it (in letter order, marked "↳ Pack of 10" etc.) and **▾** to fold them; **Show all variants / Fold all variants** does every parent at once. Variants start folded.
 - **AC2** When searching or filtering (name, CAE ID, parent, category, company), a matching variant is shown under its parent and a matching parent with its variants, all opened.
 - **AC3** Stock stays per variant: each variant is its own line on Inventory and the count sheet (unchanged).
+
+### PRD-27  Variants stand out in amber  \[Built\]
+
+**As** the UK admin **I want** every variant highlighted in amber **so that** I can tell variants from parent products at a glance.
+
+- **AC1** A variant is recognised by its CAE ID (the parent's with a letter, CAE-00001-A); wherever a CAE ID is shown, a variant's is an amber badge and a parent's stays plain grey.
+- **AC2** On Products catalogue a variant's row is amber (pale amber with an amber left edge), its name has an amber "↳ Pack of 2" badge, and the **▸ N variants** button is amber.
+- **AC3** A variant's own page shows an amber "Variant: Pack of 2" beside its name and an amber Variants box; a parent's page lists its variants as amber rows.
+- **AC4** The same amber CAE ID (and amber row in lists) on Inventory, the count sheet, the reorder list, the catalogue search list, "Already in the catalogue" and the product picker. On Inventory a row that needs reordering stays red.
+
+### PRD-28  Parent linked to its variants with lines and arrows  \[Built\]
+
+**As** the UK admin **I want** lines and arrows from a parent to its variants, like a process map **so that** I can see at a glance which variants come from which parent.
+
+- **AC1** An amber dot at the parent with a line running down; on each variant's row the line branches across and ends in an arrow pointing at the variant; the line stops at the last variant.
+- **AC2** On Products catalogue the lines show whenever a parent's variants are open (▾), under the CAE ID column.
+- **AC3** On a parent's page, the Variants box shows the parent ("parent, bought as the single unit") at the top with the lines and arrows down to each variant.
 
 ### INV-09  CAE ID in Inventory  \[Built\]
 
@@ -1291,6 +1310,8 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 17 Dec 2026 | AGD-01..AGD-04 Agenda tab for the Caemora Group core meeting: everyone adds their topics with the time needed; next meeting one month after the last unless an admin changes the date |
 | 18 Dec 2026 | AGD-05..AGD-08 meeting notes and action items kept for each meeting; open actions on the Agenda tab; admins record an earlier meeting |
 | 19 Dec 2026 | AGD-09 "I can't make it" on the Agenda, with when it was marked; less than 24 hours before the start is late notice |
+| 21 Dec 2026 | PRD-28 lines and arrows from a parent to its variants (Products catalogue and the parent's page) |
+| 21 Dec 2026 | PRD-27 variants highlighted in amber wherever they are shown (catalogue, product pages, Inventory, count sheet, reorder list, searches, product picker) |
 | 21 Dec 2026 | PRD-23..PRD-26 product categories (41, super admin adds more); variants keep the parent's CAE ID with a letter (CAE-00001-A …), never changed or reused; purchases of the parent only; catalogue grouped by parent with expand/collapse; PRD-22 packs became lettered variants |
 | 20 Dec 2026 | PUR-19 price and courier per unit locked in the database too, shown with a lock on New purchase; INV-13 Inventory page made easy to read (tiles, clear stock, last count date/time/who, Reorder at) |
 | 11 Dec 2026 | PUR-11 / SHP-14 Supplier named on each box on Purchases, and a Supplier card with the details on the box |

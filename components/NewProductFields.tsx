@@ -5,6 +5,7 @@ import type { CatalogueHit } from '@/lib/catalogue';
 import { productCategories, searchCatalogue } from '@/app/(app)/products/actions';
 import { categoryChoices, type ProductCategory } from '@/lib/categories';
 import { ParentField } from './ParentField';
+import { CaeCode } from './CaeCode';
 
 export interface NewProductValues {
   parent: string; name: string; productCost: string; productCurrency: string; courierCost: string; courierCurrency: string;
@@ -57,7 +58,7 @@ export function NewProductFields({ v, set, companies }: { v: NewProductValues; s
         <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm dark:border-amber-800 dark:bg-amber-950/30">
           <div className="font-medium">Already in the catalogue:</div>
           <ul className="text-xs">{already.slice(0, 8).map((h) => (
-            <li key={h.id}><span className="tabular-nums text-slate-500">{h.cae_code}</span> {h.parent_name ? <span className="text-slate-500">{h.parent_name} · </span> : null}{h.name}</li>
+            <li key={h.id}><CaeCode code={h.cae_code} /> {h.parent_name ? <span className="text-slate-500">{h.parent_name} · </span> : null}{h.name}</li>
           ))}</ul>
         </div>
       )}

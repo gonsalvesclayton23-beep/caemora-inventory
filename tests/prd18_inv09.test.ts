@@ -33,7 +33,8 @@ const row = (o: Partial<InventoryRow>): InventoryRow => ({ name: 'X', stock: 1, 
 test('INV-09 AC1: Inventory, the count sheet, the reorder list and a product\'s page show the CAE ID beside the product, in CAE ID order', () => {
   for (const f of ['app/(app)/inventory/page.tsx', 'app/(app)/inventory/count/CountSheet.tsx', 'app/(app)/inventory/reorder/page.tsx']) {
     assert.match(read(f), /<th>CAE ID<\/th><th>Product<\/th>/, f);
-    assert.match(read(f), /\{r\.cae_code \?\? '—'\}/, f);
+    // Changed 21 Dec 2026 by PRD-27: the CAE ID is shown with <CaeCode> (a variant's in amber; "—" when there is none)
+    assert.match(read(f), /<CaeCode code=\{r\.cae_code\} \/>/, f);
   }
   assert.match(read('app/(app)/inventory/[id]/page.tsx'), /row\.cae_code/);
   for (const f of ['app/(app)/inventory/page.tsx', 'app/(app)/inventory/count/page.tsx', 'app/(app)/inventory/reorder/page.tsx']) assert.match(read(f), /order\('cae_code'\)/, f);

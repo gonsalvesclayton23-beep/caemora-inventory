@@ -94,3 +94,10 @@ export function catalogueTree<R extends { id: number; variant_of: number | null;
   return rows.filter((r) => r.variant_of == null || !ids.has(r.variant_of))
     .map((row) => ({ row, variants: (kids.get(row.id) ?? []).sort((a, b) => (a.variant_seq ?? 0) - (b.variant_seq ?? 0)) }));
 }
+
+/** PRD-27: a variant's CAE ID is its parent's with a letter (CAE-00001-A), so it can be told apart anywhere the ID is shown. */
+export const isVariantCode = (code: string | null | undefined) => /^CAE-\d{5}-[A-Z]+$/.test(String(code ?? ''));
+
+/** PRD-27: the amber used for variants everywhere (row, badge, CAE ID). */
+export const VARIANT_ROW = 'bg-amber-50 dark:bg-amber-950/30 border-l-4 border-l-amber-400 dark:border-l-amber-600';
+export const VARIANT_BADGE = 'rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800 ring-1 ring-amber-300 dark:bg-amber-900/50 dark:text-amber-200 dark:ring-amber-700';
