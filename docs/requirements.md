@@ -162,6 +162,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | AGD-06 | Action items for each meeting: what, who, due date (optional); marked done by the owner, whoever added it or an admin | All | Built |
 | AGD-07 | Open actions from every meeting on the Agenda tab, soonest due first, overdue in red | All | Built |
 | AGD-08 | Admins record a meeting already held, to keep its notes and actions | Admin | Built |
+| AGD-09 | "I can't make it" for a meeting, with an optional reason; when it was marked is recorded; less than 24 hours before the start is late notice | All | Built |
 | INV-08 | Product owner per product; Action column "Contact for reorder: <name>" | All (set: Admin) | Built |
 | INV-09 | Inventory, the count sheet, the reorder list and a product's page show the CAE ID beside the product (in CAE ID order); search by CAE ID or parent | All | Built |
 | INV-10 | Set reorder levels button on Inventory (admins) opens a page to set every product's reorder level and order quantity; the Inventory list itself only shows them | Admin | Built |
@@ -602,6 +603,15 @@ The server and the database are both in London, so what costs India is each trip
 **As** the UK admin **I want** to record a meeting held before (e.g. the last one, before the Agenda tab existed) **so that** its notes and actions are kept too.
 
 - **AC1** **+ Record an earlier meeting** (admins) adds a meeting on a past date; it appears under Past meetings with empty notes and actions to fill in. A date that already has a meeting is refused; a meeting's date still can't be moved into the past (AGD-04 AC2).
+
+### AGD-09  "I can't make it"  \[Built\]
+
+**As** the UK admin **I want** colleagues who can't come to the meeting to say so, at least 24 hours before, with a record of when they said it **so that** I can plan the meeting and see who gave notice in time.
+
+- **AC1** On the next meeting, **I can't make it** with an optional reason marks you unavailable. When you marked it is recorded by the database (no one types it, and changing the reason later keeps the first time). Once per person per meeting.
+- **AC2** The tab says "Say so by <the day before, at the start time>" (24 hours before; a meeting with no start time is taken to start at 09:00 UK time). Each person under **Can't make it** shows their reason, when they marked it and **In good time** or **Late notice: less than 24 hours before** (red), worked out from the meeting's start at the time it's shown.
+- **AC3** **I can make it after all** takes it back (your own; admins anyone's), until the meeting day. Marking again later records the new time.
+- **AC4** Admins can mark someone else (e.g. who phoned in): "marked … by <admin>". Topics of someone who can't make it are tagged "can't make it". After the meeting day it is kept as it was (admins can still correct it) and shows under the past meeting as **Couldn't make it**. Every change is in the Audit log.
 
 ## Purchases (PUR)
 
@@ -1219,6 +1229,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 17 Dec 2026 | NFR-11 pages faster from India: no Supabase trip in the sign-in check while the login is good; pages opened in the last 30 seconds open from memory |
 | 17 Dec 2026 | AGD-01..AGD-04 Agenda tab for the Caemora Group core meeting: everyone adds their topics with the time needed; next meeting one month after the last unless an admin changes the date |
 | 18 Dec 2026 | AGD-05..AGD-08 meeting notes and action items kept for each meeting; open actions on the Agenda tab; admins record an earlier meeting |
+| 19 Dec 2026 | AGD-09 "I can't make it" on the Agenda, with when it was marked; less than 24 hours before the start is late notice |
 | 11 Dec 2026 | PUR-11 / SHP-14 Supplier named on each box on Purchases, and a Supplier card with the details on the box |
 | 11 Dec 2026 | MRG-27 Check a margin as coloured buttons; Create product in catalogue always on the check (asks to confirm below the ROI target) |
 | 11 Dec 2026 | MRG-26 Check a margin: a new product's margin is checked without saving; it is added to the catalogue (with its margin line) only once a platform reaches the ROI target |

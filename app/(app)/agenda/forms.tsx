@@ -1,7 +1,7 @@
 'use client';
 import { useActionState, useEffect, useRef, useState } from 'react';
 import type { Result } from '@/lib/data';
-import { addAction, changeMeeting, recordMeeting, removeAction, removeAgendaItem, saveAgendaItem, saveNotes, setActionDone } from './actions';
+import { addAction, changeMeeting, markAvailable, markUnavailable, recordMeeting, removeAction, removeAgendaItem, saveAgendaItem, saveNotes, setActionDone } from './actions';
 
 const Msg = ({ s }: { s: Result | null }) =>
   s?.error ? <span className="text-sm text-red-600">{s.error}</span> : s?.ok ? <span className="text-sm text-emerald-600">{s.status ?? 'Saved.'}</span> : null;
@@ -180,6 +180,45 @@ export function RecordMeetingForm({ today }: { today: string }) {
       <button className="btn" disabled={pending}>{pending ? 'Saving…' : 'Record'}</button>
       <button type="button" className={ghost} onClick={() => setOpen(false)}>Cancel</button>
       <Msg s={s} />
+    </form>
+  );
+}
+
+// ---------------------------------------------------------------- AGD-09: "I can't make it"
+
+/** AGD-09 AC1/AC4: say you can't make the meeting, with an optional reason. Admins can mark someone else. */
+export function UnavailableForm({ meetingId, me, people }: { meetingId: number; me: string; people: Person[] | null }) {
+  const [open, setOpen] = useState(false);
+  const [s, action, pending] = useActionState(async (p: Result | null, f: FormData) => {
+    const r = await markUnavailable(p, f);
+    if (r.ok) setOpen(false);
+    return r;
+  }, null);
+  if (!open) return <span className="flex flex-wrap items-center gap-2"><button type="button" className="btn-ghost border border-amber-500 text-amber-700 dark:text-amber-400" onClick={() => setOpen(true)}>I can&apos;t make it</button><Msg s={s} /></span>;
+  return (
+    <form action={action} className="flex flex-wrap items-end gap-2">
+      <input type="hidden" name="meeting_id" value={meetingId} />
+      {people && (
+        <label><span className="label">Who</span>
+          <select name="person_id" defaultValue={me} className="input">{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        </label>
+      )}
+      <label className="min-w-0 flex-1"><span className="label">Reason (optional)</span><input name="reason" className="input" placeholder="e.g. on leave" maxLength={300} /></label>
+      <button className="btn" disabled={pending}>{pending ? 'Saving…' : 'Mark as unavailable'}</button>
+      <button type="button" className={ghost} onClick={() => setOpen(false)}>Cancel</button>
+      <Msg s={s} />
+    </form>
+  );
+}
+
+/** AGD-09 AC3: take it back. */
+export function AvailableAgain({ id, self }: { id: number; self: boolean }) {
+  const [s, action, pending] = useActionState(markAvailable, null);
+  return (
+    <form action={action} className="inline-flex items-center gap-2">
+      <input type="hidden" name="id" value={id} />
+      <button className="text-sm text-indigo-600 hover:underline dark:text-indigo-400" disabled={pending}>{pending ? '…' : self ? 'I can make it after all' : 'Can make it after all'}</button>
+      <Msg s={s?.error ? s : null} />
     </form>
   );
 }

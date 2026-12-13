@@ -45,6 +45,7 @@ export const AREAS: Record<string, string> = {
   agenda_items: 'Agenda topic',
   meeting_notes: 'Meeting notes',
   meeting_actions: 'Meeting action',
+  meeting_apologies: 'Meeting: can\'t make it',
   cost_categories: 'Cost category',
   returns: 'Return',
   return_parts: 'Returned item',
@@ -128,6 +129,7 @@ function recordLabel(r: AuditRow, d: Record<string, any>, l: Lookups): string {
     case 'colleagues': return join(d.name, d.job) || `Colleague ${r.row_key}`;
     case 'meetings': return join(d.title, d.meets_on) || `Meeting ${r.row_key}`;
     case 'meeting_notes': return `Notes of meeting ${d.meeting_id ?? r.row_key}`;
+    case 'meeting_apologies': return join(d.reason, d.marked_at && `marked ${String(d.marked_at).slice(0, 16).replace('T', ' ')}`) || `Can't make it ${r.row_key}`;
     case 'meeting_actions': return join(d.action, d.due_on && `due ${d.due_on}`) || `Action ${r.row_key}`;
     case 'agenda_items': return join(d.topic, d.minutes != null && `${d.minutes} min`) || `Agenda topic ${r.row_key}`;
     case 'cost_categories': return d.label ?? d.code ?? '';

@@ -54,3 +54,16 @@ export function sortOpenActions<T extends { id: number; due_on: string | null; m
     a.due_on && b.due_on ? a.due_on.localeCompare(b.due_on) || a.id - b.id
       : a.due_on ? -1 : b.due_on ? 1 : b.meets_on.localeCompare(a.meets_on) || a.id - b.id);
 }
+
+// ---------------------------------------------------------------- AGD-09: "I can't make it"
+
+/** AGD-09 AC2: the latest time to say you can't make it: 24 hours before the start (09:00 UK when no time is set). */
+export function noticeBy(meetsOn: string, startsAt: string | null): string {
+  const d = new Date(`${meetsOn}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return meetingDate(d.toISOString().slice(0, 10), startsAt ?? '09:00');
+}
+
+/** AGD-09 AC1: when it was marked, in UK time. */
+export const markedAt = (iso: string) =>
+  new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });

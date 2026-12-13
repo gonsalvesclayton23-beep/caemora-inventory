@@ -117,3 +117,31 @@ export async function recordMeeting(_: unknown, f: FormData): Promise<Result> {
   done();
   return { ok: true, status: 'Meeting recorded: add its notes and actions below.' };
 }
+
+// ---------------------------------------------------------------- AGD-09: "I can't make it"
+
+/** AGD-09 AC1/AC4: mark yourself (admins: anyone) unavailable for a meeting. The database records when. */
+export async function markUnavailable(_: unknown, f: FormData): Promise<Result> {
+  const row: Record<string, unknown> = { meeting_id: Number(f.get('meeting_id')), reason: text(f, 'reason') || null };
+  const person = text(f, 'person_id');
+  if (person) row.person_id = person;
+  const supabase = await createClient();
+  const { error } = await supabase.from('meeting_apologies').insert(row);
+  if (error) {
+    if (/duplicate|meeting_apologies_meeting_id_person_id_key/i.test(error.message)) return { error: 'Already marked as not able to make it.' };
+    if (/row-level security/i.test(error.message)) return { error: 'You can only mark yourself.' };
+    return { error: friendlyError(error) };
+  }
+  done();
+  return { ok: true, status: 'Marked: you can\'t make it.' };
+}
+
+/** AGD-09 AC3: I can make it after all (your own; admins anyone's), until the meeting day. */
+export async function markAvailable(_: unknown, f: FormData): Promise<Result> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from('meeting_apologies').delete().eq('id', Number(f.get('id'))).select('id');
+  if (error) return { error: /has taken place/i.test(error.message) ? 'This meeting has taken place.' : friendlyError(error) };
+  if (!data?.length) return { error: 'You can only change your own.' };
+  done();
+  return { ok: true, status: 'Taken back: you can make it.' };
+}

@@ -1,8 +1,8 @@
 import { getProfile, isAdmin } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { UK_TZ } from '@/lib/tz';
-import { MEETING_NAME, actionStatus, fmtMinutes, meetingDate, runningTimes, sortOpenActions } from '@/lib/agenda';
-import { ActionButtons, AddActionForm, AddTopicForm, MeetingForm, NotesForm, RecordMeetingForm, TopicActions } from './forms';
+import { MEETING_NAME, actionStatus, fmtMinutes, markedAt, meetingDate, noticeBy, runningTimes, sortOpenActions } from '@/lib/agenda';
+import { ActionButtons, AddActionForm, AddTopicForm, AvailableAgain, MeetingForm, NotesForm, RecordMeetingForm, TopicActions, UnavailableForm } from './forms';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Agenda' };
@@ -12,6 +12,7 @@ type Meeting = { id: number; title: string; meets_on: string; starts_at: string 
 type Note = { meeting_id: number; notes: string; updated_by_name: string | null; updated_at: string };
 type Action = { id: number; meeting_id: number; meets_on: string; action: string; owner_id: string; owner_name: string | null; due_on: string | null;
   done_at: string | null; done_by_name: string | null; created_by: string | null; created_by_name: string | null };
+type Apology = { id: number; meeting_id: number; person_id: string; person_name: string | null; reason: string | null; marked_at: string; marked_by: string | null; marked_by_name: string | null; late: boolean };
 
 const shortDate = (iso: string) => new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const savedAt = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: UK_TZ });
@@ -36,16 +37,21 @@ export default async function AgendaPage() {
   const m = meeting as Meeting;
   const held = (past ?? []) as Meeting[];
   const ids = [...new Set([m.id, ...held.map((p) => p.id)])];
-  const [{ data: rows }, { data: noteRows }, { data: actionRows }] = await Promise.all([
+  const [{ data: rows }, { data: noteRows }, { data: actionRows }, { data: apologyRows }] = await Promise.all([
     supabase.from('v_agenda_items').select('id, meeting_id, person_id, person_name, topic, minutes, notes').in('meeting_id', ids).order('id'),
     supabase.from('v_meeting_notes').select('meeting_id, notes, updated_by_name, updated_at').in('meeting_id', ids),
     supabase.from('v_meeting_actions').select('*').in('meeting_id', ids).order('id'),
+    supabase.from('v_meeting_apologies').select('id, meeting_id, person_id, person_name, reason, marked_at, marked_by, marked_by_name, late').in('meeting_id', ids).order('marked_at'),
   ]);
   const items = (rows ?? []) as Item[];
   const notes = new Map(((noteRows ?? []) as Note[]).map((n) => [n.meeting_id, n]));
   const actionsOf = (id: number) => ((actionRows ?? []) as Action[]).filter((a) => a.meeting_id === id);
   const open = sortOpenActions((openRows ?? []) as Action[]);
   const of = (id: number) => items.filter((i) => i.meeting_id === id);
+  const apologiesOf = (id: number) => ((apologyRows ?? []) as Apology[]).filter((a) => a.meeting_id === id);
+  const away = apologiesOf(m.id);
+  const myApology = away.find((a) => a.person_id === me.id);
+  const isAway = new Set(away.map((a) => a.person_id));
   const everyone = ((people ?? []) as { id: string; name: string }[]);
   const choices = admin ? everyone : null;
   const mine = of(m.id);
@@ -86,6 +92,7 @@ export default async function AgendaPage() {
                   {starts[n] && <span className="tabular-nums text-sm text-slate-500">{starts[n]}</span>}
                   <span className="font-medium">{i.topic}</span>
                   <span className="text-sm text-slate-600 dark:text-slate-300">{i.person_name ?? 'Someone'}</span>
+                  {isAway.has(i.person_id) && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-300">can&apos;t make it</span>}
                   <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">{fmtMinutes(i.minutes)}</span>
                   {(admin || i.person_id === me.id) && <span className="ml-auto"><TopicActions item={i} people={choices} /></span>}
                 </div>
@@ -94,6 +101,19 @@ export default async function AgendaPage() {
             ))}
           </ol>
         )}
+        {/* AGD-09: who can't make it, and when they said so (at least 24 hours before) */}
+        <section className="space-y-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+          <h3 className="text-sm font-medium">Can&apos;t make it{away.length ? ` (${away.length})` : ''}</h3>
+          {away.length > 0 && (
+            <ul className="space-y-1 text-sm">
+              {away.map((a) => <li key={a.id}><Away a={a} />{(admin || a.person_id === me.id) && <> · <AvailableAgain id={a.id} self={a.person_id === me.id} /></>}</li>)}
+            </ul>
+          )}
+          {myApology
+            ? <p className="text-sm text-slate-500">You marked that you can&apos;t make it on {markedAt(myApology.marked_at)}.</p>
+            : <p className="text-sm text-slate-500">Can&apos;t come? Say so by <span className="font-medium text-slate-700 dark:text-slate-200">{noticeBy(m.meets_on, m.starts_at)}</span> (24 hours before{m.starts_at ? '' : '; the meeting is taken to start at 09:00 until a time is set'}). When you mark it is recorded.</p>}
+          {(!myApology || admin) && <UnavailableForm meetingId={m.id} me={me.id} people={admin ? everyone : null} />}
+        </section>
       </div>
 
       <div className="card space-y-2">
@@ -129,6 +149,7 @@ export default async function AgendaPage() {
         {held.map((p, n) => {
           const its = of(p.id), note = notes.get(p.id), acts = actionsOf(p.id);
           const left = acts.filter((a) => !a.done_at).length;
+          const missed = apologiesOf(p.id);
           return (
             <details key={p.id} open={n === 0} className="rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-800">
               <summary className="cursor-pointer">
@@ -143,6 +164,12 @@ export default async function AgendaPage() {
                     {!its.length && <li className="list-none text-slate-500">Nothing was on the agenda.</li>}
                   </ol>
                 </section>
+                {missed.length > 0 && (
+                  <section>
+                    <h3 className="text-sm font-medium text-slate-600 dark:text-slate-300">Couldn&apos;t make it</h3>
+                    <ul className="mt-1 space-y-1 text-sm">{missed.map((a) => <li key={a.id}><Away a={a} /></li>)}</ul>
+                  </section>
+                )}
                 <section className="space-y-1">
                   <h3 className="text-sm font-medium text-slate-600 dark:text-slate-300">Meeting notes</h3>
                   <NotesForm meetingId={p.id} notes={note?.notes ?? ''} />
@@ -170,5 +197,19 @@ export default async function AgendaPage() {
         })}
       </div>
     </div>
+  );
+}
+
+/** AGD-09 AC2: name, reason, when marked, and late notice (less than 24 hours before the start). */
+function Away({ a }: { a: Apology }) {
+  return (
+    <span>
+      <span className="font-medium">{a.person_name ?? 'Someone'}</span>
+      {a.reason && <span className="text-slate-600 dark:text-slate-300"> · {a.reason}</span>}
+      <span className="text-slate-500"> · marked {markedAt(a.marked_at)}{a.marked_by && a.marked_by !== a.person_id && a.marked_by_name ? ` by ${a.marked_by_name}` : ''}</span>
+      {' '}{a.late
+        ? <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700 dark:bg-red-950 dark:text-red-300">Late notice: less than 24 hours before</span>
+        : <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">In good time</span>}
+    </span>
   );
 }
