@@ -17,6 +17,7 @@ export const NAV: { href: string; label: string; who: 'all' | 'money' | 'admin' 
   { href: '/suppliers', label: 'Suppliers', who: 'all' },        // SUP-13: the supplier catalogue; SUP-14: Supplier checks is a tab inside it
   { href: '/issues', label: 'Issues', who: 'all' },              // FLG-05: Flags and Cases together
   { href: '/losses', label: 'Refunds & losses', who: 'all' },
+  { href: '/agenda', label: 'Agenda', who: 'all' },              // AGD-01: everyone, Dispatch logins too
   { href: '/reconciliation', label: 'Reconciliation', who: 'money' },
   { href: '/audit', label: 'Audit log', who: 'admin' },
   { href: '/admin', label: 'Admin', who: 'admin' },
