@@ -2,6 +2,7 @@
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { friendlyError, type Result } from '@/lib/data';
+import { parsePaymentChange, type PaymentChangeInput } from '@/lib/paymentChange';
 
 const done = (): Result => { revalidatePath('/reconciliation'); revalidatePath('/'); return { ok: true }; };
 const str = (f: FormData, k: string) => { const v = String(f.get(k) ?? '').trim(); return v === '' ? null : v; };
@@ -42,4 +43,16 @@ export async function matchPayment(f: FormData) {
   const supabase = await createClient();
   await supabase.rpc('link_payment', { p_payment_id: Number(f.get('id')) });
   done();
+}
+
+/** PAY-10: change a payment (amount, £, date, method, reference, notes) and the boxes it pays; its links are made again over
+ *  the ticked boxes, oldest first. A payment in a settled month needs a reason. */
+export async function updatePayment(id: number, input: PaymentChangeInput, settled: boolean): Promise<Result> {
+  const parsed = parsePaymentChange(input, settled);
+  if ('error' in parsed) return { error: parsed.error };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('update_payment', { p_id: id, p: parsed.row });
+  if (error) return { error: friendlyError(error) };
+  revalidatePath('/reconciliation'); revalidatePath('/reconciliation/pay'); revalidatePath('/purchases'); revalidatePath('/shipments', 'layout');
+  return { ok: true, status: 'Payment changed and matched to the ticked boxes.' };
 }

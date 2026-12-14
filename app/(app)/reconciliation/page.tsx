@@ -1,3 +1,4 @@
+import { paidHow, paidShare, type BoxPaymentDetail } from '@/lib/paymentChange';
 import Link from 'next/link';
 import { payTone } from '@/lib/payTone';
 import { redirect } from 'next/navigation';
@@ -52,6 +53,13 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
   const payIds = (payments ?? []).map((p: any) => p.id);
   const { data: paidFor } = payIds.length ? await supabase.from('v_payment_paid_for').select('payment_id, paid_for, linked').in('payment_id', payIds) : { data: [] as any[] };
   const forOf = new Map((paidFor ?? []).map((x: any) => [x.payment_id, x]));
+  // PAY-11: how each box was paid (method, reference, date; one payment may have paid several boxes)
+  const sids = rows.filter((r) => r.shipmentId != null).map((r) => r.shipmentId as number);
+  const { data: details } = sids.length ? await supabase.from('v_box_payment_details')
+    .select('shipment_id, payment_id, on_this_box, payment_amount, currency, amount_gbp, fx_rate, paid_on, method, reference, other_boxes, boxes_paid')
+    .in('shipment_id', sids).order('paid_on') : { data: [] as any[] };
+  const howOf = new Map<number, BoxPaymentDetail[]>();
+  for (const d of (details ?? []) as any[]) howOf.set(d.shipment_id, [...(howOf.get(d.shipment_id) ?? []), d]);
   const unmatchedOf = (p: any) => Math.round((Number(p.amount) - Number(forOf.get(p.id)?.linked ?? 0)) * 100) / 100;
   const unmatched = new Map<string, number>();
   for (const p of payments ?? []) if (unmatchedOf(p) > 0.005) unmatched.set(p.currency, (unmatched.get(p.currency) ?? 0) + unmatchedOf(p));
@@ -143,7 +151,14 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
                   ? [<td key={`${c}v`} className="num">{m(r.money[c].value, c)}</td>, <td key={`${c}p`} className={`num ${payTone('paid', r.money[c].paid)}`}>{r.money[c].paid ? m(r.money[c].paid, c) : '—'}</td>,
                      <td key={`${c}l`} className={`num font-medium ${payTone('left', r.money[c].left)}`}>{m(r.money[c].left, c)}</td>]
                   : [<td key={`${c}v`} />, <td key={`${c}p`} />, <td key={`${c}l`} />])}
-                <td><Chip s={r.status} /></td>
+                <td><Chip s={r.status} />
+                  {/* PAY-11 AC2: how it was paid, so a paid box says more than "Paid" */}
+                  {r.shipmentId != null && (howOf.get(r.shipmentId) ?? []).map((d) => (
+                    <div key={d.payment_id} className="mt-1 max-w-xs text-xs">
+                      <div className="font-medium text-emerald-800 dark:text-emerald-300">{paidHow(d)}</div>
+                      <div className="text-slate-500">{paidShare(d)}</div>
+                    </div>
+                  ))}</td>
               </tr>
             ))}</tbody>
             <tfoot><tr className="font-semibold">
@@ -180,6 +195,8 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
                     <td className={`num ${left > 0.005 ? 'text-amber-700 dark:text-amber-400' : 'text-slate-400'}`}>{left > 0.005 ? m(left, p.currency) : '—'}</td>
                     <td className="space-y-1">
                       {/* REC-11 AC3 */}
+                      {/* PAY-10: correct the amount, details and the boxes it paid */}
+                      {isAdmin(me) && <Link href={`/reconciliation/payments/${p.id}`} className="btn-ghost block text-xs">Change</Link>}
                       {isAdmin(me) && left > 0.005 && <form action={matchPayment}><input type="hidden" name="id" value={p.id} /><button className="btn-ghost text-xs">Match to boxes</button></form>}
                       {!p.confirmed && isAdmin(me) && <form action={confirmPayment}><input type="hidden" name="id" value={p.id} /><button className="btn-ghost text-xs">Confirm paid</button></form>}
                     </td>
@@ -189,7 +206,7 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
             </tbody>
           </table>
         ) : <p className="text-sm text-slate-500">No payments this month.</p>}
-        <p className="mt-2 text-xs text-slate-500">Payments are made on Pay supplier, where you tick the boxes. &quot;Not matched&quot; is money from older payments not yet taken off any box: &quot;Match to boxes&quot; takes it off this month&apos;s boxes still to pay, oldest first.</p>
+        <p className="mt-2 text-xs text-slate-500">Payments are made on Pay supplier, where you tick the boxes; &quot;Change&quot; corrects a payment and the boxes it paid (e.g. one transfer for several boxes). &quot;Not matched&quot; is money from older payments not yet taken off any box: &quot;Match to boxes&quot; takes it off this month&apos;s boxes still to pay, oldest first.</p>
       </section>
 
       {!!credits?.length && (

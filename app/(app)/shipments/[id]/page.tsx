@@ -1,3 +1,4 @@
+import { paidShare, type BoxPaymentDetail } from '@/lib/paymentChange';
 import { after } from 'next/server';
 import { adminClient, syncTracking } from '@/lib/tracking-sync';
 import Link from 'next/link';
@@ -65,7 +66,7 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
   // SUP-01/SUP-04: what the courier charged on this box comes to per kg (shown to whoever enters the box); SUP-03: its courier bills
   const sent = s.created_on as string | null;
   const near = (d: string, n: number) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
-  const [{ data: courierRows }, { data: billLinks }, { data: nearby }, { data: pendingDel }, { data: courierList }, { data: boxPay }, { data: costRows }] = await Promise.all([
+  const [{ data: courierRows }, { data: billLinks }, { data: nearby }, { data: pendingDel }, { data: courierList }, { data: boxPaidBy }, { data: boxPay }, { data: costRows }] = await Promise.all([
     supabase.from('v_box_courier').select('currency, units, courier, weight_used, weight_assumed, courier_per_kg, vendor_id').eq('shipment_id', s.id),
     supabase.from('courier_invoice_boxes').select('invoice_id').eq('shipment_id', s.id),
     sent ? supabase.from('shipments').select('id, box_no, amazon_shipment_id, created_on').neq('id', s.id).gte('created_on', near(sent, -14)).lte('created_on', near(sent, 14)).order('created_on').limit(60)
@@ -75,6 +76,9 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
     // SUP-13: couriers from the supplier catalogue, suggested in the Courier box
     supabase.from('vendors').select('name').eq('kind', 'courier').eq('active', true).order('name'),
     // PAY-05 AC3: what has been paid for this box (goods + courier), per supplier
+    canViewMoney(me) ? supabase.from('v_box_payment_details')
+      .select('payment_id, vendor_name, on_this_box, payment_amount, currency, amount_gbp, fx_rate, paid_on, method, reference, other_boxes, boxes_paid')
+      .eq('shipment_id', s.id).order('paid_on') : Promise.resolve({ data: [] as any[] }),
     canViewMoney(me) ? supabase.from('v_box_payments').select('vendor_id, company_code, currency, goods, courier, value, paid, left_to_pay, pay_status').eq('shipment_id', s.id)
                      : Promise.resolve({ data: [] as any[] }),
     // SHP-13: the box's cost product by product (product cost and courier, per unit and in total)
@@ -110,6 +114,23 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
               <span className={`rounded px-1.5 py-0.5 text-xs ${b.pay_status === 'paid' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' : b.pay_status === 'part' ? 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}>
                 {b.pay_status === 'paid' ? 'Paid' : b.pay_status === 'part' ? 'Part paid' : 'Unpaid'}</span>
               {isAdmin(me) && b.pay_status !== 'paid' && <Link className="btn text-xs" href={`/reconciliation/pay?vendor=${b.vendor_id}&company=${b.company_code}&box=${s.id}`}>Pay this box</Link>}
+            </div>
+          ))}</div>
+        )}
+        {/* PAY-11 AC1: how this box was paid: Wise, the transfer number, the date, and the whole payment if it paid other boxes too */}
+        {!!boxPaidBy?.length && (
+          <div className="mt-2 space-y-2">{(boxPaidBy as (BoxPaymentDetail & { vendor_name: string })[]).map((d) => (
+            <div key={d.payment_id} className="rounded-lg border-2 border-emerald-300 bg-emerald-50 px-3 py-2 text-sm dark:border-emerald-800 dark:bg-emerald-950/40">
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <span className="font-semibold text-emerald-900 dark:text-emerald-200">Paid by {d.method ?? 'a payment'}</span>
+                {d.reference
+                  ? <span>Transaction <b className="tabular-nums">{d.reference}</b></span>
+                  : <span className="text-amber-700 dark:text-amber-400">no transaction number recorded</span>}
+                <span>on <b>{dateLabel(d.paid_on)}</b></span>
+                {d.amount_gbp != null && d.currency !== 'GBP' && <span className="text-slate-600 dark:text-slate-300">£{Number(d.amount_gbp).toLocaleString('en-GB', { minimumFractionDigits: 2 })} left the account{d.fx_rate ? ` (at ${d.fx_rate})` : ''}</span>}
+                {isAdmin(me) && <Link href={`/reconciliation/payments/${d.payment_id}`} className="text-xs text-indigo-600 hover:underline dark:text-indigo-400">Change payment</Link>}
+              </div>
+              <div className="text-xs text-slate-600 dark:text-slate-300">{d.vendor_name} · {paidShare(d)}</div>
             </div>
           ))}</div>
         )}
