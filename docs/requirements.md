@@ -139,6 +139,8 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | PAY-07 | One way to pay: Pay supplier lists every unpaid box for the supplier and company (no payment type or month to choose); "Pay this box" arrives with the box ticked; the payment is filed in the month it was paid | Admin | Built |
 | PAY-08 | Part payments are clear: the amount paid shows in green and the amount left to pay in red on the box, Purchases, Pay supplier and Reconciliation | Admin, Viewer | Built |
 | PAY-09 | Payments and amounts on Purchases, boxes, Pay supplier and Reconciliation keep their paise/pence (never rounded off); amounts can be typed with commas | All | Built |
+| PAY-10 | Change a payment: its amount, £, date, method, reference and notes, and which boxes it paid (e.g. one transfer for several boxes) | Admin | Built |
+| PAY-11 | A paid box shows how it was paid: method, transaction number, date, £, and the whole payment if it paid other boxes too | Admin, Viewer | Built |
 | FLG-01 | Automatic flags on purchases, shipments, payments | All | Built |
 | FLG-02 | Flags inbox; acknowledge, resolve, clear old ones | Admin | Built |
 | ACC-01 | Logins, roles and activation | Super admin (ROLE-01) | Changed |
@@ -1073,6 +1075,23 @@ This replaces PAY-02 (opening / closing payments).
 - **AC1** Given a box of ₹12,345.67. Then Purchases, the box, Pay supplier and Reconciliation show ₹12,345.67 (not ₹12,346); whole rupees still show without .00 (₹12,345).
 - **AC2** An amount typed on Pay supplier as "1,234.56" or "₹12,00,000.75" is saved with its decimals.
 
+
+### PAY-10  Change a payment and the boxes it paid  \[Built\]
+
+**As** the UK admin **I want** to correct a payment I recorded, including which boxes it paid **so that** one transfer that paid several boxes is shown as one payment against all of them.
+
+- **AC1** Given Wise transfer of ₹1,99,508 that paid boxes …FY6 (₹67,922), …ZLG9 (₹61,215) and …ZVTYXM (₹70,371) was recorded as ₹67,922 against …FY6. When an admin presses **Change** on the payment (Reconciliation → Payments, or "Change payment" on the box) and sets the amount to ₹1,99,508, the £ that left the account and the transfer number, and ticks the three boxes. Then it is still one payment, and the three boxes show Paid; Reconciliation says it paid all three.
+- **AC2** The page lists the boxes the payment pays (ticked) and every box of that supplier and company with something left to pay, with what other payments already paid on each. The payment is matched to the ticked boxes oldest first, as on Pay supplier; before saving it shows what each ticked box will get, any of the payment that will not be matched, and any of the ticked boxes still left to pay. Unticking a box makes it unpaid again (by this payment).
+- **AC3** The amount, date and "paid with" are required; a payment in a settled month needs a reason (and is flagged, as any change there). Only admins can change a payment (the database refuses others). Every change is in the Audit log.
+
+### PAY-11  How a paid box was paid  \[Built\]
+
+**As** the UK admin **I want** a paid box to show which payment paid it **so that** I can see it was paid by Wise with transaction number so-and-so, not just "Paid".
+
+- **AC1** A box's page shows each payment that paid it, so it stands out (green box): **Paid by Wise · Transaction 123456 · on 14 Dec 2026**, the £ that left the account and the rate, and "₹61,215 of one payment of ₹1,99,508, which also paid FBA15MZVZFY6, FBA15MZVTYXM". A payment with no transaction number says so. Admins get "Change payment" there.
+- **AC2** On Reconciliation, each box's Paid / Part paid label has how it was paid underneath (method, reference, date, and its share of a payment that paid several boxes).
+- **AC3** On Purchases, the method, reference and date show beside each box's Paid label.
+
 ### PAY-08  Paid in green, left to pay in red  \[Built\]
 
 **As** the UK admin **I want** part payments to stand out **so that** I see at once what is paid and what is still owed.
@@ -1310,6 +1329,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 17 Dec 2026 | AGD-01..AGD-04 Agenda tab for the Caemora Group core meeting: everyone adds their topics with the time needed; next meeting one month after the last unless an admin changes the date |
 | 18 Dec 2026 | AGD-05..AGD-08 meeting notes and action items kept for each meeting; open actions on the Agenda tab; admins record an earlier meeting |
 | 19 Dec 2026 | AGD-09 "I can't make it" on the Agenda, with when it was marked; less than 24 hours before the start is late notice |
+| 22 Dec 2026 | PAY-10 change a payment (amount, details) and the boxes it paid; PAY-11 a paid box shows how it was paid (method, transaction number, date, the whole payment) on the box, Reconciliation and Purchases |
 | 21 Dec 2026 | PRD-28 lines and arrows from a parent to its variants (Products catalogue and the parent's page) |
 | 21 Dec 2026 | PRD-27 variants highlighted in amber wherever they are shown (catalogue, product pages, Inventory, count sheet, reorder list, searches, product picker) |
 | 21 Dec 2026 | PRD-23..PRD-26 product categories (41, super admin adds more); variants keep the parent's CAE ID with a letter (CAE-00001-A …), never changed or reused; purchases of the parent only; catalogue grouped by parent with expand/collapse; PRD-22 packs became lettered variants |
