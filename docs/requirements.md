@@ -227,6 +227,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | SHP-13 | A box shows its cost product by product: units, product cost and courier per unit and in total, line total, paid and left to pay, with totals | Admin, viewer | Built |
 | SHP-14 | A box shows its supplier(s): name (linked to the supplier's page), supplier ID, type, place, contact, phone, email, lead time and payment terms | All | Built |
 | SHP-15 | Live tracking: a box's UK tracking number shows the carrier (worked out from the number) and its latest status from the carrier, refreshed daily and whenever Shipments or a box is opened more than 4 hours after the last check, until delivered, with a Refresh button; "Delivered, not received yet" stands out | All (refresh: staff) | Built |
+| SHP-16 | Shipments lists boxes by when their purchase was entered, newest first, with that date and time on each card | All | Built |
 | SUP-04 | A reason is required when courier or price is above the supplier's last line; box ₹/kg shown on the box | Admin, Data entry | Built |
 | LOS-05 | Refunds & losses: one register; reason (admin list), source linked to its record, value at landed cost (£ and ₹), "Value needed"; shortage case outcomes create losses | All (edit: Admin, Data entry) | Built |
 | LOS-06 | Reimbursements against a loss (£ or ₹, units); gross − reimbursed = net; units still open | All (edit: Admin, Data entry) | Built |
@@ -1056,6 +1057,14 @@ This replaces PAY-02 (opening / closing payments).
 - **AC4** The tracking number opens the carrier's own tracking page (Royal Mail, Parcelforce, Evri, DPD, UPS, Yodel) or 17TRACK's page for any other. Until the 17TRACK key is added, the card says live tracking isn't switched on yet and the link still works.
 - **AC5** The 17TRACK key is kept in Vercel and never reaches the browser; only the server stores tracking results; everyone who can see a box can read them.
 
+
+### SHP-16  Shipments by purchase date, newest first  \[Built\]
+
+**As** the UK admin **I want** the box cards on Shipments ordered by when the purchase was entered, latest first **so that** the newest purchases are at the top, whatever date they were sent.
+
+- **AC1** Shipments lists boxes by when their purchase was entered (the newest purchase line in the box; a box with no products yet: when the box was made), newest first. Two at the same time: the newer box first. Filters and status tabs keep this order.
+- **AC2** Each card shows **Purchased 14 Dec 2026, 18:20** (UK time) clearly, in a highlighted label; the date sent stays on the card ("sent 12 Dec 2026"), with days on the way or the date received. A note above the list says it is newest purchases first.
+
 ### SHP-14  Supplier details on the box  \[Built\]
 
 **As** the UK admin **I want** a box to show its supplier's details **so that** I can contact them about the box straight away.
@@ -1329,6 +1338,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 17 Dec 2026 | AGD-01..AGD-04 Agenda tab for the Caemora Group core meeting: everyone adds their topics with the time needed; next meeting one month after the last unless an admin changes the date |
 | 18 Dec 2026 | AGD-05..AGD-08 meeting notes and action items kept for each meeting; open actions on the Agenda tab; admins record an earlier meeting |
 | 19 Dec 2026 | AGD-09 "I can't make it" on the Agenda, with when it was marked; less than 24 hours before the start is late notice |
+| 22 Dec 2026 | SHP-16 Shipments ordered by purchase date (newest first) with the purchase date and time on each card, instead of the date sent |
 | 22 Dec 2026 | PAY-10 change a payment (amount, details) and the boxes it paid; PAY-11 a paid box shows how it was paid (method, transaction number, date, the whole payment) on the box, Reconciliation and Purchases |
 | 21 Dec 2026 | PRD-28 lines and arrows from a parent to its variants (Products catalogue and the parent's page) |
 | 21 Dec 2026 | PRD-27 variants highlighted in amber wherever they are shown (catalogue, product pages, Inventory, count sheet, reorder list, searches, product picker) |

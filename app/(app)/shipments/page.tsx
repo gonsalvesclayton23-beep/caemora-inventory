@@ -1,3 +1,4 @@
+import { byPurchaseNewestFirst, purchasedAt, purchasedLabel } from '@/lib/shipmentOrder';
 import { after } from 'next/server';
 import { adminClient, syncTracking } from '@/lib/tracking-sync';
 import Link from 'next/link';
@@ -33,8 +34,9 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
   const supabase = await createClient();
 
   let q = supabase.from('shipments')
-    .select('id, period_month, company_code, channel, box_no, amazon_shipment_id, tracking_no, created_on, created_at, status, received_on, weight_kg, tracking:shipment_tracking(status, carrier), purchase_lines:shipment_items(qty, short_qty, defective_qty), bills:courier_invoice_boxes(courier_invoices(invoice_no))')
-    .order('created_on', { ascending: false, nullsFirst: false }).order('id', { ascending: false }).limit(300);
+    .select('id, period_month, company_code, channel, box_no, amazon_shipment_id, tracking_no, created_on, created_at, status, received_on, weight_kg, tracking:shipment_tracking(status, carrier), purchase_lines:shipment_items(qty, short_qty, defective_qty, purchase_line:purchase_lines(created_at)), bills:courier_invoice_boxes(courier_invoices(invoice_no))')
+    // SHP-16: newest purchase first (sorted below by when the box's purchase was entered, not the date sent)
+    .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(1000);
   if (status !== 'all') q = q.eq('status', status);
   if (sp.month) q = q.eq('period_month', sp.month);
   if (sp.company) q = q.eq('company_code', sp.company);
@@ -77,8 +79,9 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
       </div>
       <Filters periods={periods} companies={companies} values={sp} search extra={<input type="hidden" name="status" value={status} />} />
       {error && <p className="text-red-600">{error.message}</p>}
+      <p className="text-xs text-slate-500">Newest purchases first (by when the purchase was entered).</p>
       <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
-        {(shipments ?? []).map((s: any) => {
+        {byPurchaseNewestFirst((shipments ?? []) as any[]).map((s: any) => {
           const units = s.purchase_lines.reduce((t: number, l: any) => t + l.qty, 0);
           const missing = s.purchase_lines.reduce((t: number, l: any) => t + l.short_qty + l.defective_qty, 0);
           const since = s.created_on ?? s.created_at?.slice(0, 10);
@@ -97,9 +100,12 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
                   {waiting.has(s.id) && <span className="rounded bg-red-100 px-2 py-0.5 text-xs text-red-800 dark:bg-red-950 dark:text-red-200">Deletion requested</span>}
                 </span>
               </div>
+              {/* SHP-16 AC2: when the purchase was entered, clearly shown */}
+              <div className="mt-2 inline-flex items-center gap-1 rounded bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-200">
+                Purchased {purchasedLabel(purchasedAt(s))}</div>
               <div className="mt-2 flex justify-between text-xs text-slate-500">
                 <span>{s.purchase_lines.length} products · {units} units{missing ? ` · ${missing} short/defective` : ''}</span>
-                <span>{s.status === 'in_transit' && days != null ? `${days} days` : s.received_on ? `received ${dateLabel(s.received_on)}` : monthLabel(s.period_month)}</span>
+                <span>{s.created_on ? `sent ${dateLabel(s.created_on)}` : monthLabel(s.period_month)}{s.status === 'in_transit' && days != null ? ` · ${days} days` : s.received_on ? ` · received ${dateLabel(s.received_on)}` : ''}</span>
               </div>
               {/* SUP-01 / SUP-03: the box weight and the courier's own invoice */}
               <div className="mt-1 flex justify-between text-xs">
