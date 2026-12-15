@@ -61,3 +61,10 @@ select expect((select on_this_box = 61215 and payment_amount = 199508 and method
               'PAY-11 AC1: box two: ₹61,215 of the ₹1,99,508 Wise payment P10-WISE-123, which also paid boxes one and three');
 select test_as(tanvi());
 select expect((select count(*) = 0 from v_box_payment_details), 'PAY-11: hidden from the India team (no money)');
+
+-- PAY-12 AC3: every box of the payment can be listed by its name, with what it paid on each (the whole payment adds up)
+select test_as(clayton());
+select expect((select string_agg(box_label, ', ' order by box_sent_on, shipment_id) = 'Box P10-one, Box P10-two, Box P10-three'
+                      and sum(on_this_box) = 199508 and bool_and(box_sent_on is not null)
+                 from v_box_payment_details where payment_id = :pay),
+              'PAY-12 AC3: the payment lists its three boxes by name, adding up to ₹1,99,508');

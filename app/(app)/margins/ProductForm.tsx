@@ -182,9 +182,10 @@ export function ProductForm({ initial, companies, settings, canEdit, costNote, m
           </div>
         )}
         {r.feesNotSetUp && <p className="text-[11px] text-amber-300">Fees not set up: all 0 until set under “Fees and ROI target”.</p>}
-        <details className="calc-receipt">
+        {/* MRG-31: on Check a margin the breakdown is open, every line with its working */}
+        <details className="calc-receipt" open={check || undefined}>
           <summary className="flex cursor-pointer items-center justify-between gap-2 text-[11px] text-slate-400">
-            <span>▸ Receipt</span>
+            <span>{check ? '▾ Full breakdown' : '▸ Receipt'}</span>
             <span className="flex items-center gap-2">
               <select aria-label={`${label}: listing`} value={p.listing_status} onChange={(ev) => setPl(code, { listing_status: ev.target.value as PlatformValues['listing_status'] })} disabled={!canEdit} className="calc-chip !max-w-none pr-6">
                 <option value="listed">Listed</option><option value="not_listed">Not listed</option>
@@ -196,10 +197,11 @@ export function ProductForm({ initial, companies, settings, canEdit, costNote, m
             {receipt.length === 0 ? <p className="py-3 text-center text-stone-500">Enter a selling price.</p> : receipt.map((l, i) => (
               <div key={i}>
                 {(l.kind === 'total' || l.kind === 'profit') && <div className="my-1.5 border-t border-dashed border-stone-400" />}
-                <div className={`ln ${l.kind === 'vat' ? 'pl-3 text-stone-500' : ''} ${l.kind === 'total' ? 'font-bold' : ''} ${l.kind === 'profit' ? `font-bold ${l.amount! < 0 ? 'text-red-700' : 'text-green-700'}` : ''}`}>
+                <div className={`ln ${l.kind === 'vat' || l.kind === 'part' ? 'pl-3 text-stone-500' : ''} ${l.kind === 'total' ? 'font-bold' : ''} ${l.kind === 'profit' ? `font-bold ${l.amount! < 0 ? 'text-red-700' : 'text-green-700'}` : ''}`}>
                   <span>{l.label}</span><span className="dots" /><span className="w-10 text-right text-stone-500">{l.pct != null ? `${Number(l.pct.toFixed(3))}%` : ''}</span>
                   <span className="w-16 text-right tabular-nums">{l.text}</span>
                 </div>
+                {check && l.working && <div data-working className={`mb-1 text-[10px] leading-tight text-stone-500 ${l.kind === 'vat' || l.kind === 'part' ? 'pl-6' : 'pl-3'}`}>{l.working}</div>}
               </div>
             ))}
           </div>

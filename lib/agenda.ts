@@ -67,3 +67,28 @@ export function noticeBy(meetsOn: string, startsAt: string | null): string {
 /** AGD-09 AC1: when it was marked, in UK time. */
 export const markedAt = (iso: string) =>
   new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
+
+// ---------------------------------------------------------------- AGD-10 (23 Dec 2026): the agenda at a glance
+
+/** AGD-10 AC1: the start shown, and the time the meeting ends after every topic (09:00 when no start time is set yet). */
+export function meetingTimes(startsAt: string | null, minutes: number[]): { start: string; end: string; assumed: boolean; starts: string[] } {
+  const start = (startsAt ?? '09:00').slice(0, 5);
+  const all = runningTimes(start, [...minutes, 0]) as string[];
+  return { start, end: all[all.length - 1], assumed: !startsAt, starts: all.slice(0, -1) };
+}
+
+/** AGD-10 AC3: how many minutes each person has, most first; an attendee with no topic is not listed. */
+export function minutesByPerson(items: { person_id: string; person_name: string | null; minutes: number }[]): { id: string; name: string; minutes: number; topics: number }[] {
+  const m = new Map<string, { id: string; name: string; minutes: number; topics: number }>();
+  for (const i of items) {
+    const x = m.get(i.person_id) ?? { id: i.person_id, name: i.person_name ?? 'Someone', minutes: 0, topics: 0 };
+    x.minutes += i.minutes; x.topics += 1; m.set(i.person_id, x);
+  }
+  return [...m.values()].sort((a, b) => b.minutes - a.minutes || a.name.localeCompare(b.name));
+}
+
+/** AGD-10 AC2: who is attending: everyone except those who said they can't make it. */
+export function attendees<P extends { id: string }>(people: P[], away: { person_id: string }[]): P[] {
+  const out = new Set(away.map((a) => a.person_id));
+  return people.filter((p) => !out.has(p.id));
+}

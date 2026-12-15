@@ -32,7 +32,8 @@ test('MRG-22 AC2: −10p, +10p and Round .99 change the price; Min sets the lowe
 
 test('MRG-22 AC3: the receipt lists every cost and adds up to the final cost, then profit and ROI', () => {
   const lines = receiptLines(soap, fba, S);
-  assert.deepEqual(lines.slice(0, 2).map((l) => l.label), ['Landed cost', 'Referral fee']);
+  // Changed 23 Dec 2026 by MRG-31: the landed cost's parts (product cost, courier) now follow it, so they are skipped here
+  assert.deepEqual(lines.filter((l) => l.kind !== 'part').slice(0, 2).map((l) => l.label), ['Landed cost', 'Referral fee']);
   assert.deepEqual(lines.slice(-4).map((l) => [l.label, l.text]), [['Final cost', '£7.44'], ['Selling price', '£8.99'], ['PROFIT', '£1.55'], ['ROI', '111.13%']]);
   const costs = lines.filter((l) => l.kind === 'cost' || l.kind === 'vat').reduce((t, l) => t + l.amount!, 0);
   assert.equal(Math.round(costs * 100), Math.round(7.4438 * 100));
