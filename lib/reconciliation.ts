@@ -39,3 +39,43 @@ export function monthBoxes(portions: MonthPortion[]): { rows: MonthBox[]; totals
   const currencies = Object.keys(totals).sort((a, b) => (a === 'INR' ? 0 : 1) - (b === 'INR' ? 0 : 1));
   return { rows, totals, currencies };
 }
+
+// ---------------------------------------------------------------- PAY-12 (23 Dec 2026): one payment, several boxes, shown as one
+export interface PaymentOfBox {
+  shipment_id: number; payment_id: number; on_this_box: number; payment_amount: number; currency: string;
+  paid_on: string | null; method: string | null; reference: string | null; boxes_paid: number; amount_gbp?: number | null;
+}
+export type BoxSegment<R> = { kind: 'box'; row: R }
+  | { kind: 'payment'; payment: PaymentOfBox; rows: R[]; shares: number[]; elsewhere: number; elsewhereAmount: number; notOnABox: number };
+
+/** The month's boxes with every payment that paid two or more of them kept together, under that payment, in the place of its
+ *  first box. A box belongs to one group (the payment that paid most of its boxes here); its other payments still show on it.
+ *  `details` holds every box of those payments (other months' too), so what the payment paid elsewhere can be shown. */
+export function groupByPayment<R extends { shipmentId: number | null }>(rows: R[], details: PaymentOfBox[]): BoxSegment<R>[] {
+  const inMonth = new Set(rows.map((r) => r.shipmentId).filter((x): x is number => x != null));
+  const byPay = new Map<number, PaymentOfBox[]>();
+  for (const d of details) if (inMonth.has(d.shipment_id)) byPay.set(d.payment_id, [...(byPay.get(d.payment_id) ?? []), d]);
+  const groups = [...byPay.values()].filter((g) => g.length >= 2).sort((a, b) => b.length - a.length || a[0].payment_id - b[0].payment_id);
+  const groupOf = new Map<number, PaymentOfBox[]>();
+  for (const g of groups) {
+    const free = g.filter((d) => !groupOf.has(d.shipment_id));
+    if (free.length >= 2) for (const d of free) groupOf.set(d.shipment_id, free);
+  }
+  const out: BoxSegment<R>[] = [];
+  const placed = new Set<PaymentOfBox[]>();
+  for (const row of rows) {
+    const g = row.shipmentId != null ? groupOf.get(row.shipmentId) : undefined;
+    if (!g) { out.push({ kind: 'box', row }); continue; }
+    if (placed.has(g)) continue;
+    placed.add(g);
+    const members = rows.filter((r) => r.shipmentId != null && g.some((d) => d.shipment_id === r.shipmentId));
+    const shares = members.map((r) => Number(g.find((d) => d.shipment_id === r.shipmentId)!.on_this_box));
+    const all = details.filter((d) => d.payment_id === g[0].payment_id);
+    const others = all.filter((d) => !members.some((r) => r.shipmentId === d.shipment_id));
+    const elsewhereAmount = r2(others.reduce((n, d) => n + Number(d.on_this_box), 0));
+    const onBoxes = r2(all.reduce((n, d) => n + Number(d.on_this_box), 0));
+    out.push({ kind: 'payment', payment: g[0], rows: members, shares, elsewhere: others.length, elsewhereAmount,
+      notOnABox: r2(Number(g[0].payment_amount) - onBoxes) });
+  }
+  return out;
+}

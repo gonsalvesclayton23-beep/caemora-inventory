@@ -6,7 +6,7 @@ import { payTone } from '@/lib/payTone';
 import { notFound } from 'next/navigation';
 import { canViewMoney, getProfile, isAdmin, isStaff, isSuperAdmin } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
-import { dateLabel, monthLabel } from '@/lib/format';
+import { dateLabel, money, monthLabel } from '@/lib/format';
 import ReceiveForm from './ReceiveForm';
 import { CourierInvoiceForm } from './CourierInvoiceForm';
 import { DeleteBox } from './DeleteBox';
@@ -85,6 +85,14 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
     canViewMoney(me) ? supabase.from('v_payable_portions').select('product_name, invoice_no, currency, units, unit_price, courier_per_unit, paid').eq('shipment_id', s.id).order('product_name')
       : Promise.resolve({ data: [] as any[] })
   ]);
+  // PAY-12 AC3: the other boxes of a payment that paid several, so the box page shows the whole payment
+  const multiPay = [...new Set(((boxPaidBy ?? []) as any[]).filter((d) => d.boxes_paid > 1).map((d) => d.payment_id as number))];
+  const { data: sibRows } = multiPay.length ? await supabase.from('v_box_payment_details')
+    .select('payment_id, shipment_id, box_label, box_sent_on, on_this_box').in('payment_id', multiPay).order('box_sent_on') : { data: [] as any[] };
+  const siblingsOf = new Map<number, { shipment_id: number; box_label: string; on_this_box: number }[]>();
+  for (const b of (sibRows ?? []) as any[]) siblingsOf.set(b.payment_id, [...(siblingsOf.get(b.payment_id) ?? []), b]);
+  const payLeftOver = (d: { payment_id: number; payment_amount: number }) =>
+    Math.round((Number(d.payment_amount) - (siblingsOf.get(d.payment_id) ?? []).reduce((n, b) => n + Number(b.on_this_box), 0)) * 100) / 100;
   const billIds = (billLinks ?? []).map((b: any) => b.invoice_id);
   const { data: bills } = billIds.length ? await supabase.from('v_courier_invoices').select('*').in('id', billIds).order('invoice_date') : { data: [] as any[] };
   const nearIds = (nearby ?? []).map((b: any) => b.id);
@@ -131,6 +139,19 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
                 {isAdmin(me) && <Link href={`/reconciliation/payments/${d.payment_id}`} className="text-xs text-indigo-600 hover:underline dark:text-indigo-400">Change payment</Link>}
               </div>
               <div className="text-xs text-slate-600 dark:text-slate-300">{d.vendor_name} · {paidShare(d)}</div>
+              {/* PAY-12 AC3: every box this one payment paid, linked, and the sum */}
+              {(siblingsOf.get(d.payment_id)?.length ?? 0) > 1 && (
+                <div className="mt-2 rounded border border-sky-300 bg-sky-50 px-2 py-1.5 text-xs dark:border-sky-800 dark:bg-sky-950/40">
+                  <div className="font-semibold text-sky-900 dark:text-sky-200">This one payment of {money(d.payment_amount, d.currency as 'INR' | 'GBP')} paid {siblingsOf.get(d.payment_id)!.length} boxes:</div>
+                  <ul className="mt-1 space-y-0.5">{siblingsOf.get(d.payment_id)!.map((b) => (
+                    <li key={b.shipment_id} className="flex justify-between gap-3 tabular-nums">
+                      {b.shipment_id === s.id ? <b>{b.box_label} (this box)</b>
+                        : <Link href={`/shipments/${b.shipment_id}`} className="text-indigo-600 hover:underline dark:text-indigo-400">{b.box_label}</Link>}
+                      <span>{money(b.on_this_box, d.currency as 'INR' | 'GBP')}</span></li>))}
+                  </ul>
+                  {payLeftOver(d) > 0.005 && <div className="mt-1 text-amber-700 dark:text-amber-400">{money(payLeftOver(d), d.currency as 'INR' | 'GBP')} of it is not on a box yet</div>}
+                </div>
+              )}
             </div>
           ))}</div>
         )}

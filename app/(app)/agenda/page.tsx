@@ -1,7 +1,7 @@
 import { getProfile, isAdmin } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { UK_TZ } from '@/lib/tz';
-import { MEETING_NAME, actionStatus, fmtMinutes, markedAt, meetingDate, noticeBy, runningTimes, sortOpenActions } from '@/lib/agenda';
+import { MEETING_NAME, actionStatus, attendees, fmtMinutes, markedAt, meetingDate, meetingTimes, minutesByPerson, noticeBy, sortOpenActions } from '@/lib/agenda';
 import { ActionButtons, AddActionForm, AddTopicForm, AvailableAgain, MeetingForm, NotesForm, RecordMeetingForm, TopicActions, UnavailableForm } from './forms';
 
 export const dynamic = 'force-dynamic';
@@ -56,7 +56,14 @@ export default async function AgendaPage() {
   const choices = admin ? everyone : null;
   const mine = of(m.id);
   const total = mine.reduce((t, i) => t + i.minutes, 0);
-  const starts = runningTimes(m.starts_at, mine.map((i) => i.minutes));
+  // AGD-10: the agenda at a glance: when it starts and ends, who is coming, the running order and each person's minutes
+  const times = meetingTimes(m.starts_at, mine.map((i) => i.minutes));
+  const coming = attendees(everyone, away);
+  const speakers = minutesByPerson(mine.filter((i) => !isAway.has(i.person_id)));
+  const longest = Math.max(1, ...speakers.map((x) => x.minutes));
+  const dayNo = new Date(`${m.meets_on}T00:00:00Z`).getUTCDate();
+  const monShort = new Date(`${m.meets_on}T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' }).toUpperCase();
+  const weekday = new Date(`${m.meets_on}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' });
   const daysTo = Math.round((Date.parse(m.meets_on) - Date.parse(today)) / 86400000);
   const canChange = (a: Action) => admin || a.owner_id === me.id || a.created_by === me.id;
   const canRemove = (a: Action) => admin || a.created_by === me.id;
@@ -70,55 +77,104 @@ export default async function AgendaPage() {
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-semibold">Agenda</h1>
-      <div className="card space-y-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p className="text-sm text-slate-500">Next meeting{daysTo === 0 ? ' · today' : daysTo === 1 ? ' · tomorrow' : ` · in ${daysTo} days`}</p>
+      {/* AGD-10 AC1: the next meeting in one card: date, start, end, length, and how far away */}
+      <div className="card space-y-5">
+        <div className="flex flex-wrap items-start gap-4">
+          <div className="w-16 shrink-0 overflow-hidden rounded-lg border border-indigo-200 text-center dark:border-indigo-800" aria-hidden>
+            <div className="bg-indigo-600 py-0.5 text-xs font-semibold tracking-wide text-white">{monShort}</div>
+            <div className="py-1 text-2xl font-bold tabular-nums">{dayNo}</div>
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-400">Next meeting{daysTo === 0 ? ' · today' : daysTo === 1 ? ' · tomorrow' : ` · in ${daysTo} days`}</p>
             <h2 className="text-lg font-semibold">{m.title || MEETING_NAME}</h2>
-            <p className="font-medium">{meetingDate(m.meets_on, m.starts_at)}</p>
+            <p className="text-sm text-slate-600 dark:text-slate-300">{meetingDate(m.meets_on, null)}</p>
           </div>
           {admin && <MeetingForm id={m.id} meetsOn={m.meets_on} startsAt={m.starts_at} today={today} />}
         </div>
-        <p className="text-sm text-slate-500">
-          {mine.length ? `${mine.length} topic${mine.length === 1 ? '' : 's'} · ${fmtMinutes(total)} in all` : 'Nothing on the agenda yet.'}
-          {' '}Add what you want to talk about and how long you need. You can change or remove your own topics until the meeting.
-        </p>
-        {mine.length > 0 && (
-          <ol className="divide-y divide-slate-200 dark:divide-slate-800">
-            {mine.map((i, n) => (
-              <li key={i.id} className="py-2">
-                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <span className="w-6 text-slate-400">{n + 1}.</span>
-                  {starts[n] && <span className="tabular-nums text-sm text-slate-500">{starts[n]}</span>}
-                  <span className="font-medium">{i.topic}</span>
-                  <span className="text-sm text-slate-600 dark:text-slate-300">{i.person_name ?? 'Someone'}</span>
-                  {isAway.has(i.person_id) && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-300">can&apos;t make it</span>}
-                  <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">{fmtMinutes(i.minutes)}</span>
-                  {(admin || i.person_id === me.id) && <span className="ml-auto"><TopicActions item={i} people={choices} /></span>}
-                </div>
-                {i.notes && <p className="ml-9 text-sm text-slate-500">{i.notes}</p>}
-              </li>
-            ))}
-          </ol>
-        )}
-        {/* AGD-09: who can't make it, and when they said so (at least 24 hours before) */}
-        <section className="space-y-2 border-t border-slate-200 pt-3 dark:border-slate-800">
-          <h3 className="text-sm font-medium">Can&apos;t make it{away.length ? ` (${away.length})` : ''}</h3>
-          {away.length > 0 && (
-            <ul className="space-y-1 text-sm">
-              {away.map((a) => <li key={a.id}><Away a={a} />{(admin || a.person_id === me.id) && <> · <AvailableAgain id={a.id} self={a.person_id === me.id} /></>}</li>)}
-            </ul>
-          )}
-          {myApology
-            ? <p className="text-sm text-slate-500">You marked that you can&apos;t make it on {markedAt(myApology.marked_at)}.</p>
-            : <p className="text-sm text-slate-500">Can&apos;t come? Say so by <span className="font-medium text-slate-700 dark:text-slate-200">{noticeBy(m.meets_on, m.starts_at)}</span> (24 hours before{m.starts_at ? '' : '; the meeting is taken to start at 09:00 until a time is set'}). When you mark it is recorded.</p>}
-          {(!myApology || admin) && <UnavailableForm meetingId={m.id} me={me.id} people={admin ? everyone : null} />}
-        </section>
-      </div>
+        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <Fact label="Starts" value={times.start} note={times.assumed ? 'UK time · not set yet, 09:00 assumed' : 'UK time'} />
+          <Fact label="Ends about" value={times.end} note={mine.length ? 'after the last topic' : 'no topics yet'} />
+          <Fact label="Length" value={fmtMinutes(total)} note={`${mine.length} topic${mine.length === 1 ? '' : 's'}`} />
+          <Fact label="Attending" value={`${coming.length} of ${everyone.length}`} note={away.length ? `${away.length} can't make it` : 'everyone so far'} />
+        </dl>
 
-      <div className="card space-y-2">
-        <h2 className="font-medium">Add a topic</h2>
-        <AddTopicForm meetingId={m.id} me={{ id: me.id, name: me.full_name }} people={choices} />
+        {/* AGD-10 AC2: what will be covered, in order, with its start time, who and how long */}
+        <section>
+          <h3 className="mb-2 font-medium">What will be covered</h3>
+          {mine.length === 0
+            ? <p className="rounded-lg border border-dashed border-slate-300 p-4 text-center text-sm text-slate-500 dark:border-slate-700">Nothing on the agenda yet. Add your topic below.</p>
+            : (
+              <ol className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800">
+                {mine.map((i, n) => (
+                  <li key={i.id} className="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-3 border-b border-slate-200 px-3 py-2.5 last:border-b-0 dark:border-slate-800 sm:grid-cols-[3.5rem_minmax(0,1fr)_auto]">
+                    <div className="tabular-nums">
+                      <div className="font-semibold">{times.starts[n]}</div>
+                      <div className="text-xs text-slate-500">{n + 1} of {mine.length}</div>
+                      <div className="mt-1 text-xs font-medium text-indigo-700 dark:text-indigo-300 sm:hidden">{fmtMinutes(i.minutes)}</div>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="font-medium">{i.topic}</div>
+                      <div className="text-sm text-slate-600 dark:text-slate-300">
+                        {i.person_name ?? 'Someone'}{i.person_id === me.id ? ' (you)' : ''}
+                        {isAway.has(i.person_id) && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-300">can&apos;t make it</span>}
+                      </div>
+                      {i.notes && <p className="text-sm text-slate-500">{i.notes}</p>}
+                      {(admin || i.person_id === me.id) && <div className="mt-1"><TopicActions item={i} people={choices} /></div>}
+                    </div>
+                    <div className="hidden text-right sm:block">
+                      <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-sm font-medium tabular-nums text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">{fmtMinutes(i.minutes)}</span>
+                    </div>
+                  </li>
+                ))}
+                <li className="grid grid-cols-[3.5rem_minmax(0,1fr)_auto] gap-3 bg-slate-50 px-3 py-2 text-sm dark:bg-slate-900">
+                  <span className="font-semibold tabular-nums">{times.end}</span><span className="text-slate-600 dark:text-slate-300">End</span>
+                  <span className="text-right font-medium tabular-nums">{fmtMinutes(total)} in all</span>
+                </li>
+              </ol>
+            )}
+        </section>
+
+        <div className="grid gap-5 md:grid-cols-2">
+          {/* AGD-10 AC3: how many minutes each person has */}
+          <section>
+            <h3 className="mb-2 font-medium">Minutes per person</h3>
+            {speakers.length === 0 ? <p className="text-sm text-slate-500">No one has a topic yet.</p> : (
+              <ul className="space-y-1.5">
+                {speakers.map((p) => (
+                  <li key={p.id} className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)_4.5rem] items-center gap-2 text-sm">
+                    <span className="truncate">{p.name}{p.id === me.id ? ' (you)' : ''}</span>
+                    <span className="h-2.5 rounded-full bg-slate-100 dark:bg-slate-800"><span className="block h-2.5 rounded-full bg-indigo-500" style={{ width: `${Math.round(p.minutes / longest * 100)}%` }} /></span>
+                    <span className="text-right tabular-nums">{fmtMinutes(p.minutes)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+          {/* AGD-10 AC2 / AGD-09: who is attending, and who can't make it (with when they said so) */}
+          <section>
+            <h3 className="mb-2 font-medium">Who&apos;s attending</h3>
+            <ul className="flex flex-wrap gap-1.5">
+              {coming.map((p) => <li key={p.id} className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">✓ {p.name}{p.id === me.id ? ' (you)' : ''}</li>)}
+            </ul>
+            <h4 className="mb-1 mt-3 text-sm font-medium">Can&apos;t make it{away.length ? ` (${away.length})` : ''}</h4>
+            {away.length > 0 && (
+              <ul className="space-y-1 text-sm">
+                {away.map((a) => <li key={a.id}><Away a={a} />{(admin || a.person_id === me.id) && <> · <AvailableAgain id={a.id} self={a.person_id === me.id} /></>}</li>)}
+              </ul>
+            )}
+            {myApology
+              ? <p className="text-sm text-slate-500">You marked that you can&apos;t make it on {markedAt(myApology.marked_at)}.</p>
+              : <p className="text-sm text-slate-500">Can&apos;t come? Say so by <span className="font-medium text-slate-700 dark:text-slate-200">{noticeBy(m.meets_on, m.starts_at)}</span> (24 hours before). When you mark it is recorded.</p>}
+            {(!myApology || admin) && <div className="mt-2"><UnavailableForm meetingId={m.id} me={me.id} people={admin ? everyone : null} /></div>}
+          </section>
+        </div>
+
+        {/* AGD-10 AC4: adding a topic is one short form under the agenda */}
+        <details className="rounded-lg border border-indigo-200 bg-indigo-50/50 px-3 py-2 dark:border-indigo-900 dark:bg-indigo-950/30" open={mine.length === 0}>
+          <summary className="cursor-pointer font-medium text-indigo-700 dark:text-indigo-300">+ Add a topic</summary>
+          <p className="mb-2 mt-1 text-sm text-slate-500">What you want to talk about and how long you need. You can change or remove your own topics until the meeting.</p>
+          <AddTopicForm meetingId={m.id} me={{ id: me.id, name: me.full_name }} people={choices} />
+        </details>
       </div>
 
       {/* AGD-07: every action not done yet, from every meeting */}
@@ -196,6 +252,17 @@ export default async function AgendaPage() {
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/** AGD-10 AC1: one fact about the meeting, large. */
+function Fact({ label, value, note }: { label: string; value: string; note: string }) {
+  return (
+    <div className="rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-900">
+      <dt className="text-xs uppercase tracking-wide text-slate-500">{label}</dt>
+      <dd className="text-xl font-semibold tabular-nums">{value}</dd>
+      <dd className="text-xs text-slate-500">{note}</dd>
     </div>
   );
 }

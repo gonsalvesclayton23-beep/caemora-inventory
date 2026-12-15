@@ -9,7 +9,8 @@ test('PRD-28 AC1: a dot at the parent with a line down, and on each variant a br
   const t = read('components/TreeLink.tsx');
   assert.match(t, /export function TreeStart/);
   assert.match(t, /rounded-full/, 'the dot at the parent');
-  assert.match(t, /export function TreeBranch\(\{ last, at = 18 \}/);
+  // Changed 23 Dec 2026 by PAY-12: the lines take a colour (amber for variants, sky blue for one payment's boxes)
+  assert.match(t, /export function TreeBranch\(\{ last, at = 18, tone = 'amber' \}/);
   assert.match(t, /style=\{last \? \{ height: at \+ 1 \} : \{ bottom: -1 \}\}/, 'the line runs on past every variant but the last');
   assert.match(t, /<path d="M0 0 L9 5 L0 10 Z"/, 'the arrowhead');
   assert.match(t, /aria-hidden="true"/);

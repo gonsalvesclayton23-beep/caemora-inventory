@@ -141,6 +141,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | PAY-09 | Payments and amounts on Purchases, boxes, Pay supplier and Reconciliation keep their paise/pence (never rounded off); amounts can be typed with commas | All | Built |
 | PAY-10 | Change a payment: its amount, £, date, method, reference and notes, and which boxes it paid (e.g. one transfer for several boxes) | Admin | Built |
 | PAY-11 | A paid box shows how it was paid: method, transaction number, date, £, and the whole payment if it paid other boxes too | Admin, Viewer | Built |
+| PAY-12 | One payment that paid several boxes is shown as one on Reconciliation: the payment on top, lines down to each box with what it paid, and the sum underneath; a box's page lists every box of that payment | Admin, Viewer | Built |
 | FLG-01 | Automatic flags on purchases, shipments, payments | All | Built |
 | FLG-02 | Flags inbox; acknowledge, resolve, clear old ones | Admin | Built |
 | ACC-01 | Logins, roles and activation | Super admin (ROLE-01) | Changed |
@@ -166,6 +167,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | AGD-07 | Open actions from every meeting on the Agenda tab, soonest due first, overdue in red | All | Built |
 | AGD-08 | Admins record a meeting already held, to keep its notes and actions | Admin | Built |
 | AGD-09 | "I can't make it" for a meeting, with an optional reason; when it was marked is recorded; less than 24 hours before the start is late notice | All | Built |
+| AGD-10 | The Agenda tab made simple: the next meeting's start, end, length and attendance at a glance; what will be covered as a running order with times; minutes per person; who's attending; Add a topic folded under it | All | Built |
 | INV-08 | Product owner per product; Action column "Contact for reorder: <name>" | All (set: Admin) | Built |
 | INV-09 | Inventory, the count sheet, the reorder list and a product's page show the CAE ID beside the product (in CAE ID order); search by CAE ID or parent | All | Built |
 | INV-10 | Set reorder levels button on Inventory (admins) opens a page to set every product's reorder level and order quantity; the Inventory list itself only shows them | Admin | Built |
@@ -205,6 +207,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | MRG-28 | Fix: editing an existing margin line saves its name, ASIN and FNSKU (they were silently dropped) | Admin | Built |
 | MRG-29 | Product margins also lists the catalogue products with no margin line yet (with Add margin line); a new product shows there straight away | All (add line: Admin) | Built |
 | MRG-30 | Check a margin has a red Cancel button beside Create product in catalogue: leaves without saving anything | All | Built |
+| MRG-31 | Check a margin shows the full breakdown open: landed cost in its parts, every fee with its %, what the % is taken of and the £ ("1% of £10.00 selling price = £0.10"), and how profit and ROI are worked out | All | Built |
 | RET-06 | Amazon removal orders: products, parcels, Return/Disposal/Liquidation, two checks, claim window | All (edit: Admin, Data entry) | Built |
 | RET-07 | Customer returns: refund type, date, return postage; returnless = loss; SAFE-T claim / eBay case | All (edit: Admin, Data entry) | Built |
 | DSH-08 | Dashboard sales tiles: Line / Bars switch | All | Built |
@@ -445,6 +448,15 @@ This replaces the "Agreed courier / unit … from month" column (the rate card).
 **As** the UK admin **I want** a Cancel button on Check a margin **so that** I can drop a product that doesn't pay without saving anything.
 
 - **AC1** Beside **Create product in catalogue** there is a red **Cancel** button. Pressing it goes back to Product margins; nothing is saved and no product is created.
+
+### MRG-31  Full breakdown on Check a margin  \[Built\]
+
+**As** the UK admin **I want** Check a margin to give every line of the breakdown with its working **so that** I make no assumptions about how a fee was worked out.
+
+- **AC1** Every % line shows the %, what it is taken of and the £: "Referral fee 1% of £10.00 selling price = £0.10", "VAT on referral fee 20% of £0.10 referral fee = …", "Tax 20% of £10.00 selling price = £2.00" (likewise FBA surcharge and VAT on the FBA fee, Digital Services Tax, eBay, Shopify, OnBuy, Etsy fees and ads). A £ amount says "as entered".
+- **AC2** The landed cost is shown in its parts: product cost (in ₹ "₹230 ÷ 115 (₹ to £) = £2.00") and courier to the UK.
+- **AC3** Profit says "selling price − final cost" and ROI "profit ÷ landed cost", with the figures.
+- **AC4** On Check a margin each calculator's breakdown (**Full breakdown**) is open, with the working in small type under each line. Margin lines keep their folded Receipt. The figures themselves are unchanged.
 
 ### PRD-21  Parent chosen from a list, or a new one checked for duplicates  \[Built\]
 
@@ -688,6 +700,15 @@ The server and the database are both in London, so what costs India is each trip
 - **AC2** The tab says "Say so by <the day before, at the start time>" (24 hours before; a meeting with no start time is taken to start at 09:00 UK time). Each person under **Can't make it** shows their reason, when they marked it and **In good time** or **Late notice: less than 24 hours before** (red), worked out from the meeting's start at the time it's shown.
 - **AC3** **I can make it after all** takes it back (your own; admins anyone's), until the meeting day. Marking again later records the new time.
 - **AC4** Admins can mark someone else (e.g. who phoned in): "marked … by <admin>". Topics of someone who can't make it are tagged "can't make it". After the meeting day it is kept as it was (admins can still correct it) and shows under the past meeting as **Couldn't make it**. Every change is in the Audit log.
+
+### AGD-10  The Agenda tab made simple  \[Built\]
+
+**As** the UK admin **I want** the agenda to be clear at a glance **so that** everyone knows what will be covered, who is attending, when the call starts and how many minutes each person has.
+
+- **AC1** One card for the next meeting: a calendar date, its name and how far away it is, and four figures: **Starts** (UK time; 09:00 shown as assumed when no time is set), **Ends about** (after the last topic), **Length** (total minutes, number of topics) and **Attending** (e.g. 3 of 4, how many can't make it).
+- **AC2** **What will be covered**: the topics as a running order, each with its start time, "1 of 4", the topic, who, notes and minutes, ending with the end time and the total. **Who's attending**: everyone except those who can't make it, beside **Can't make it** (AGD-09 unchanged).
+- **AC3** **Minutes per person**: each person with a topic (and coming), their total minutes as a bar, most first.
+- **AC4** **+ Add a topic** is folded under the agenda (open when nothing is on it yet). Open actions and Past meetings stay below as before.
 
 ## Purchases (PUR)
 
@@ -1101,6 +1122,15 @@ This replaces PAY-02 (opening / closing payments).
 - **AC2** On Reconciliation, each box's Paid / Part paid label has how it was paid underneath (method, reference, date, and its share of a payment that paid several boxes).
 - **AC3** On Purchases, the method, reference and date show beside each box's Paid label.
 
+### PAY-12  One payment, several boxes, shown as one  \[Built\]
+
+**As** the UK admin **I want** a payment that paid several boxes to be shown clearly as one payment covering them **so that** I don't have to compare reference numbers to see that the three boxes were paid by one transfer.
+
+- **AC1** On Reconciliation's box table, the boxes one payment paid are kept together under a blue band: **ONE PAYMENT · 3 BOXES**, the amount, how it was paid (Wise · ref … · date), the £ that left the account and (admins) **Change payment**. Lines with arrows run from the band to each of its boxes, and each box says what the payment paid on it ("₹70,371 from the payment above").
+- **AC2** Under the boxes, the sum: **₹1,99,023 = ₹70,371 + ₹61,215 + ₹67,437**, adding any part on boxes in another month ("(other month)") and any part not on a box yet (amber), so it always adds up to the payment. A payment that paid only one box is shown as before.
+- **AC3** A box's page, in its green **Paid by …** panel, lists every box the payment paid, each linked (this box marked) with the amount on it, and any part not on a box.
+- **AC4** In Payments this month, such a payment is marked **One payment · 3 boxes**.
+
 ### PAY-08  Paid in green, left to pay in red  \[Built\]
 
 **As** the UK admin **I want** part payments to stand out **so that** I see at once what is paid and what is still owed.
@@ -1338,6 +1368,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 17 Dec 2026 | AGD-01..AGD-04 Agenda tab for the Caemora Group core meeting: everyone adds their topics with the time needed; next meeting one month after the last unless an admin changes the date |
 | 18 Dec 2026 | AGD-05..AGD-08 meeting notes and action items kept for each meeting; open actions on the Agenda tab; admins record an earlier meeting |
 | 19 Dec 2026 | AGD-09 "I can't make it" on the Agenda, with when it was marked; less than 24 hours before the start is late notice |
+| 23 Dec 2026 | PAY-12 one payment that paid several boxes shown as one on Reconciliation (band, lines to each box, the sum) and on each box's page; MRG-31 full breakdown on Check a margin, every % with what it is of and the £; AGD-10 Agenda tab made simple (start, end, attending, running order, minutes per person) |
 | 22 Dec 2026 | SHP-16 Shipments ordered by purchase date (newest first) with the purchase date and time on each card, instead of the date sent |
 | 22 Dec 2026 | PAY-10 change a payment (amount, details) and the boxes it paid; PAY-11 a paid box shows how it was paid (method, transaction number, date, the whole payment) on the box, Reconciliation and Purchases |
 | 21 Dec 2026 | PRD-28 lines and arrows from a parent to its variants (Products catalogue and the parent's page) |

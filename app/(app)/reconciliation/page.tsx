@@ -1,4 +1,6 @@
 import { paidHow, paidShare, type BoxPaymentDetail } from '@/lib/paymentChange';
+import { TreeBranch, TreeStart } from '@/components/TreeLink';
+import { Fragment } from 'react';
 import Link from 'next/link';
 import { payTone } from '@/lib/payTone';
 import { redirect } from 'next/navigation';
@@ -6,7 +8,7 @@ import { canViewMoney, getProfile, isAdmin } from '@/lib/auth';
 import { referenceData } from '@/lib/data';
 import { createClient } from '@/lib/supabase/server';
 import { dateLabel, money, monthLabel, type Currency } from '@/lib/format';
-import { monthBoxes, type MonthPortion } from '@/lib/reconciliation';
+import { monthBoxes, groupByPayment, type MonthBox, type MonthPortion, type PaymentOfBox } from '@/lib/reconciliation';
 import { confirmPayment, matchPayment, settleMonth } from './actions';
 import { CreditNoteForm, ReopenForm } from './forms';
 
@@ -55,9 +57,12 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
   const forOf = new Map((paidFor ?? []).map((x: any) => [x.payment_id, x]));
   // PAY-11: how each box was paid (method, reference, date; one payment may have paid several boxes)
   const sids = rows.filter((r) => r.shipmentId != null).map((r) => r.shipmentId as number);
-  const { data: details } = sids.length ? await supabase.from('v_box_payment_details')
-    .select('shipment_id, payment_id, on_this_box, payment_amount, currency, amount_gbp, fx_rate, paid_on, method, reference, other_boxes, boxes_paid')
-    .in('shipment_id', sids).order('paid_on') : { data: [] as any[] };
+  const cols = 'shipment_id, payment_id, on_this_box, payment_amount, currency, amount_gbp, fx_rate, paid_on, method, reference, other_boxes, boxes_paid, box_label, box_sent_on';
+  const { data: details } = sids.length ? await supabase.from('v_box_payment_details').select(cols).in('shipment_id', sids).order('paid_on') : { data: [] as any[] };
+  // PAY-12: every box of a payment that paid several (other months' too), so it can be shown as one payment
+  const multi = [...new Set((details ?? []).filter((d: any) => d.boxes_paid > 1).map((d: any) => d.payment_id as number))];
+  const { data: allOfPayments } = multi.length ? await supabase.from('v_box_payment_details').select(cols).in('payment_id', multi) : { data: [] as any[] };
+  const segments = groupByPayment(rows, [...(details ?? []), ...(allOfPayments ?? []).filter((x: any) => !sids.includes(x.shipment_id))] as PaymentOfBox[]);
   const howOf = new Map<number, BoxPaymentDetail[]>();
   for (const d of (details ?? []) as any[]) howOf.set(d.shipment_id, [...(howOf.get(d.shipment_id) ?? []), d]);
   const unmatchedOf = (p: any) => Math.round((Number(p.amount) - Number(forOf.get(p.id)?.linked ?? 0)) * 100) / 100;
@@ -69,6 +74,35 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
   const sym = (c: string) => SYM[c] ?? c;
   const m = (v: number | null | undefined, c: string) => money(v, c as Currency);
   const Chip = ({ s }: { s: string }) => <span className={`rounded px-1.5 py-0.5 text-xs ${STATUS[s][1]}`}>{STATUS[s][0]}</span>;
+
+  const colCount = (company ? 3 : 4) + currencies.length * 3 + 1;
+  // one box's row; in a PAY-12 group it hangs off the payment above (sky lines) and says what that payment paid on it
+  const BoxRow = ({ r, payShare }: { r: MonthBox; payShare?: { amount: number; currency: string; last: boolean; paymentId: number } }) => (
+    <tr className={payShare ? 'border-l-4 border-l-sky-500' : ''}>
+      <td className={payShare ? 'relative' : ''} style={payShare ? { paddingLeft: 48 } : undefined}>
+        {payShare && <TreeBranch tone="sky" last={payShare.last} />}
+        {r.shipmentId != null
+          ? <Link href={`/shipments/${r.shipmentId}`} className="text-indigo-600 hover:underline dark:text-indigo-400">{r.label}</Link>
+          : <span className="text-slate-500">{r.label}</span>}
+        {r.boxStatus && <div className="text-xs text-slate-500">{r.boxStatus.replace('_', ' ')}</div>}</td>
+      {!company && <td>{r.company}</td>}
+      <td className="whitespace-nowrap">{r.sent ? dateLabel(r.sent) : '—'}</td>
+      <td className="num">{r.units}</td>
+      {currencies.map((c) => r.money[c]
+        ? [<td key={`${c}v`} className="num">{m(r.money[c].value, c)}</td>, <td key={`${c}p`} className={`num ${payTone('paid', r.money[c].paid)}`}>{r.money[c].paid ? m(r.money[c].paid, c) : '—'}</td>,
+           <td key={`${c}l`} className={`num font-medium ${payTone('left', r.money[c].left)}`}>{m(r.money[c].left, c)}</td>]
+        : [<td key={`${c}v`} />, <td key={`${c}p`} />, <td key={`${c}l`} />])}
+      <td><Chip s={r.status} />
+        {payShare && <div className="mt-1 text-xs font-medium text-sky-700 dark:text-sky-300">{m(payShare.amount, payShare.currency)} from the payment above</div>}
+        {/* PAY-11 AC2: how it was paid (a box in a PAY-12 group: only its other payments, the group's is above) */}
+        {r.shipmentId != null && (howOf.get(r.shipmentId) ?? []).filter((d) => d.payment_id !== payShare?.paymentId).map((d) => (
+          <div key={d.payment_id} className="mt-1 max-w-xs text-xs">
+            <div className="font-medium text-emerald-800 dark:text-emerald-300">{paidHow(d)}</div>
+            <div className="text-slate-500">{paidShare(d)}</div>
+          </div>
+        ))}</td>
+    </tr>
+  );
 
   return (
     <div className="space-y-4">
@@ -138,29 +172,34 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
                 {currencies.map((c) => <th key={c} colSpan={3} className="text-center">{c === 'INR' ? 'Rupees (₹)' : c === 'GBP' ? 'Pounds (£)' : c}</th>)}<th rowSpan={2} /></tr>
               <tr>{currencies.map((c) => [<th key={`${c}v`} className="num">Total</th>, <th key={`${c}p`} className="num">Paid</th>, <th key={`${c}l`} className="num">Left to pay</th>])}</tr>
             </thead>
-            <tbody>{rows.map((r) => (
-              <tr key={r.key}>
-                <td>{r.shipmentId != null
-                  ? <Link href={`/shipments/${r.shipmentId}`} className="text-indigo-600 hover:underline dark:text-indigo-400">{r.label}</Link>
-                  : <span className="text-slate-500">{r.label}</span>}
-                  {r.boxStatus && <div className="text-xs text-slate-500">{r.boxStatus.replace('_', ' ')}</div>}</td>
-                {!company && <td>{r.company}</td>}
-                <td className="whitespace-nowrap">{r.sent ? dateLabel(r.sent) : '—'}</td>
-                <td className="num">{r.units}</td>
-                {currencies.map((c) => r.money[c]
-                  ? [<td key={`${c}v`} className="num">{m(r.money[c].value, c)}</td>, <td key={`${c}p`} className={`num ${payTone('paid', r.money[c].paid)}`}>{r.money[c].paid ? m(r.money[c].paid, c) : '—'}</td>,
-                     <td key={`${c}l`} className={`num font-medium ${payTone('left', r.money[c].left)}`}>{m(r.money[c].left, c)}</td>]
-                  : [<td key={`${c}v`} />, <td key={`${c}p`} />, <td key={`${c}l`} />])}
-                <td><Chip s={r.status} />
-                  {/* PAY-11 AC2: how it was paid, so a paid box says more than "Paid" */}
-                  {r.shipmentId != null && (howOf.get(r.shipmentId) ?? []).map((d) => (
-                    <div key={d.payment_id} className="mt-1 max-w-xs text-xs">
-                      <div className="font-medium text-emerald-800 dark:text-emerald-300">{paidHow(d)}</div>
-                      <div className="text-slate-500">{paidShare(d)}</div>
-                    </div>
-                  ))}</td>
-              </tr>
-            ))}</tbody>
+            <tbody>{segments.map((seg) => seg.kind === 'box'
+              ? <BoxRow key={seg.row.key} r={seg.row} />
+              : (
+                // PAY-12: one payment that paid several boxes: the payment on top, lines down to each box, the sum underneath
+                <Fragment key={`pay-${seg.payment.payment_id}`}>
+                  <tr className="bg-sky-50 dark:bg-sky-950/40">
+                    <td colSpan={colCount} className="relative border-l-4 border-l-sky-500" style={{ paddingLeft: 32 }}>
+                      <TreeStart tone="sky" />
+                      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                        <span className="rounded bg-sky-600 px-2 py-0.5 text-xs font-semibold text-white">ONE PAYMENT · {seg.payment.boxes_paid} BOXES</span>
+                        <b className="text-base tabular-nums">{m(seg.payment.payment_amount, seg.payment.currency)}</b>
+                        <span className="font-medium">{paidHow(seg.payment)}</span>
+                        {seg.payment.amount_gbp != null && seg.payment.currency !== 'GBP' && <span className="text-xs text-slate-500">£{Number(seg.payment.amount_gbp).toLocaleString('en-GB', { minimumFractionDigits: 2 })} left the account</span>}
+                        {isAdmin(me) && <Link href={`/reconciliation/payments/${seg.payment.payment_id}`} className="text-xs text-indigo-600 hover:underline dark:text-indigo-400">Change payment</Link>}
+                      </div>
+                      <div className="text-xs text-slate-600 dark:text-slate-300">This one payment paid the {seg.rows.length} boxes below{seg.elsewhere ? ` and ${seg.elsewhere} box${seg.elsewhere === 1 ? '' : 'es'} in another month` : ''}.</div>
+                    </td>
+                  </tr>
+                  {seg.rows.map((r, i) => <BoxRow key={r.key} r={r} payShare={{ amount: seg.shares[i], currency: seg.payment.currency, last: i === seg.rows.length - 1, paymentId: seg.payment.payment_id }} />)}
+                  <tr className="bg-sky-50/60 dark:bg-sky-950/20">
+                    <td colSpan={colCount} className="border-l-4 border-l-sky-500 text-xs tabular-nums" style={{ paddingLeft: 32 }}>
+                      <b>{m(seg.payment.payment_amount, seg.payment.currency)}</b> = {seg.shares.map((v) => m(v, seg.payment.currency)).join(' + ')}
+                      {seg.elsewhereAmount > 0.005 && <> + {m(seg.elsewhereAmount, seg.payment.currency)} (other month)</>}
+                      {seg.notOnABox > 0.005 && <> + <span className="text-amber-700 dark:text-amber-400">{m(seg.notOnABox, seg.payment.currency)} not on a box</span></>}
+                    </td>
+                  </tr>
+                </Fragment>
+              ))}</tbody>
             <tfoot><tr className="font-semibold">
               <td colSpan={company ? 2 : 3}>Total</td><td className="num">{rows.reduce((n, r) => n + r.units, 0)}</td>
               {currencies.map((c) => [<td key={`${c}v`} className="num">{m(totals[c].value, c)}</td>, <td key={`${c}p`} className={`num ${payTone('paid', totals[c].paid)}`}>{m(totals[c].paid, c)}</td>,
@@ -191,7 +230,10 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
                     <td className="text-xs">{[p.method, p.reference].filter(Boolean).join(' · ')}
                       {/* REC-02 AC2: paid from another company's (or a personal) account */}
                       {onBehalf && <div><span className="rounded bg-amber-100 px-1.5 text-amber-900 dark:bg-amber-950 dark:text-amber-200">from {p.paid_from_company ?? p.paid_from ?? '?'}</span></div>}</td>
-                    <td className="text-xs">{forOf.get(p.id)?.paid_for ?? '—'}</td>
+                    <td className="text-xs">
+                      {/* PAY-12 AC4: say plainly when one payment paid several boxes */}
+                      {segments.some((g) => g.kind === 'payment' && g.payment.payment_id === p.id) && <div className="mb-0.5"><span className="rounded bg-sky-600 px-1.5 py-0.5 font-semibold text-white">One payment · {segments.find((g): g is Extract<typeof g, { kind: 'payment' }> => g.kind === 'payment' && g.payment.payment_id === p.id)!.payment.boxes_paid} boxes</span></div>}
+                      {forOf.get(p.id)?.paid_for ?? '—'}</td>
                     <td className={`num ${left > 0.005 ? 'text-amber-700 dark:text-amber-400' : 'text-slate-400'}`}>{left > 0.005 ? m(left, p.currency) : '—'}</td>
                     <td className="space-y-1">
                       {/* REC-11 AC3 */}

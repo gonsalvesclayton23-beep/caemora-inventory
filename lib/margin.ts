@@ -412,9 +412,28 @@ export function findMatches(lines: { id: number; name: string; asin: string | nu
 
 // ---------------------------------------------------------------- MRG-12: the breakdown, every % fee shown as £
 
-export interface BreakdownLine { label: string; pct?: number; amount: number }
+export interface BreakdownLine {
+  label: string; pct?: number; amount: number;
+  /** MRG-31: what a % is taken of (e.g. the selling price), so the line reads "1% of £10.00 selling price = £0.10" */
+  of?: { label: string; amount: number };
+}
 const pctText = (v: number) => String(Number(v.toFixed(3)));
 export const breakdownText = (l: BreakdownLine) => `${l.label}${l.pct != null ? ` ${pctText(l.pct)}%` : ''} = ${gbp(l.amount)}`;
+/** MRG-31: the working of a line: "1% of £10.00 selling price = £0.10", or "entered = £3.20" when it is a £ amount */
+export const workingText = (l: BreakdownLine) =>
+  l.pct != null && l.of ? `${pctText(l.pct)}% of ${gbp(l.of.amount)} ${l.of.label} = ${gbp(l.amount)}` : `${gbp(l.amount)} as entered`;
+
+/** MRG-31: the landed cost in its parts: the product cost and the courier, each turned into £ at the rate when in ₹. */
+export function landedParts(i: Pick<MarginInput, 'productCost' | 'productCostCurrency' | 'courierCost' | 'courierCurrency' | 'fxRate'>) {
+  const part = (label: string, amount: number, cur: Cur) => {
+    const v = toGbp(amount, cur, i.fxRate);
+    const text = cur === 'INR'
+      ? `₹${n(amount).toLocaleString('en-GB', { maximumFractionDigits: 2 })} ÷ ${i.fxRate} (₹ to £) = ${gbp(v)}`
+      : `${gbp(v)} as entered`;
+    return { label, amount: v, text };
+  };
+  return [part('Product cost', i.productCost, i.productCostCurrency), part('Courier to the UK', i.courierCost, i.courierCurrency)];
+}
 
 /** Every cost between landed cost and the final cost, one line each, VAT on its own line. Adds up to final cost − landed. */
 export function breakdown(i: MarginInput, s: MarginSettings): BreakdownLine[] {
@@ -422,36 +441,40 @@ export function breakdown(i: MarginInput, s: MarginSettings): BreakdownLine[] {
   const v = s.feeVatPct;
   const out: BreakdownLine[] = [];
   const P = n(i.sellingPrice);
+  const price = { label: 'selling price', amount: P };
   if (i.channel === 'AMAZON') {
-    out.push({ label: 'Referral fee', pct: n(i.referralPct), amount: m.referralFee }, { label: 'VAT on referral fee', pct: v, amount: m.referralFeeVat },
-      { label: 'FBA fee', amount: m.fbaFee }, { label: 'VAT on FBA fee', pct: v, amount: m.fbaFeeVat },
-      { label: 'FBA surcharge', pct: s.fbaSurchargePct, amount: m.fbaSurcharge }, { label: 'Digital Services Tax', pct: s.dstPct, amount: m.digitalServicesTax },
+    out.push({ label: 'Referral fee', pct: n(i.referralPct), amount: m.referralFee, of: price },
+      { label: 'VAT on referral fee', pct: v, amount: m.referralFeeVat, of: { label: 'referral fee', amount: m.referralFee } },
+      { label: 'FBA fee', amount: m.fbaFee }, { label: 'VAT on FBA fee', pct: v, amount: m.fbaFeeVat, of: { label: 'FBA fee', amount: m.fbaFee } },
+      { label: 'FBA surcharge', pct: s.fbaSurchargePct, amount: m.fbaSurcharge, of: { label: 'FBA fee', amount: m.fbaFee } },
+      { label: 'Digital Services Tax', pct: s.dstPct, amount: m.digitalServicesTax, of: { label: 'referral + FBA fees', amount: m.referralFee + m.fbaFee } },
       { label: 'Miscellaneous', amount: m.miscExpense }, { label: 'Ads', amount: m.ads });
   } else if (i.channel === 'AMAZON_FBM') {
-    out.push({ label: 'Referral fee', pct: n(i.referralPct), amount: m.referralFee }, { label: 'VAT on referral fee', pct: v, amount: m.referralFeeVat },
-      { label: 'Digital Services Tax', pct: s.dstPct, amount: m.digitalServicesTax }, { label: 'Local courier', amount: m.localShipping },
-      { label: 'Miscellaneous', amount: m.miscExpense }, { label: 'Ads', amount: m.ads });
+    out.push({ label: 'Referral fee', pct: n(i.referralPct), amount: m.referralFee, of: price },
+      { label: 'VAT on referral fee', pct: v, amount: m.referralFeeVat, of: { label: 'referral fee', amount: m.referralFee } },
+      { label: 'Digital Services Tax', pct: s.dstPct, amount: m.digitalServicesTax, of: { label: 'referral fee', amount: m.referralFee } },
+      { label: 'Local courier', amount: m.localShipping }, { label: 'Miscellaneous', amount: m.miscExpense }, { label: 'Ads', amount: m.ads });
   } else if (i.channel === 'EBAY') {
     const fees = m.sellingFee + m.categoryFee + s.ebayFixedFee;
     const ads = P * n(i.adPct) / 100;
-    out.push({ label: 'Selling fee', pct: s.ebayFeePct, amount: m.sellingFee }, { label: 'Category fee', pct: n(i.categoryPct), amount: m.categoryFee },
-      { label: 'Fixed fee', amount: s.ebayFixedFee }, { label: 'VAT on eBay fees', pct: v, amount: fees * v / 100 },
-      { label: 'Ads', pct: n(i.adPct), amount: ads }, { label: 'VAT on Ads', pct: v, amount: ads * v / 100 },
+    out.push({ label: 'Selling fee', pct: s.ebayFeePct, amount: m.sellingFee, of: price }, { label: 'Category fee', pct: n(i.categoryPct), amount: m.categoryFee, of: price },
+      { label: 'Fixed fee', amount: s.ebayFixedFee }, { label: 'VAT on eBay fees', pct: v, amount: fees * v / 100, of: { label: 'eBay fees', amount: fees } },
+      { label: 'Ads', pct: n(i.adPct), amount: ads, of: price }, { label: 'VAT on Ads', pct: v, amount: ads * v / 100, of: { label: 'ads', amount: ads } },
       { label: 'Local shipping', amount: m.localShipping }, { label: 'Miscellaneous', amount: m.miscExpense });
   } else {
     const f = s.platforms[i.channel as OtherPlatform], names = PLATFORM_FEE_NAMES[i.channel as OtherPlatform], pv = f.feeVatPct;
     const fee = P * f.feePct / 100, payPct = P * f.paymentPct / 100, ads = P * n(i.adPct) / 100;
     const fees = fee + f.fixedFee + payPct + f.paymentFixed;
-    out.push({ label: names.fee, pct: f.feePct, amount: fee });
+    out.push({ label: names.fee, pct: f.feePct, amount: fee, of: price });
     if (f.fixedFee) out.push({ label: 'Fixed fee', amount: f.fixedFee });
-    if (f.paymentPct) out.push({ label: names.payment, pct: f.paymentPct, amount: payPct });
+    if (f.paymentPct) out.push({ label: names.payment, pct: f.paymentPct, amount: payPct, of: price });
     if (f.paymentFixed || i.channel === 'ETSY') out.push({ label: names.payment, amount: f.paymentFixed });
-    if (pv) out.push({ label: `VAT on ${platformLabel(i.channel)} fees`, pct: pv, amount: fees * pv / 100 });
-    out.push({ label: 'Ads', pct: n(i.adPct), amount: ads });
-    if (pv) out.push({ label: 'VAT on Ads', pct: pv, amount: ads * pv / 100 });
+    if (pv) out.push({ label: `VAT on ${platformLabel(i.channel)} fees`, pct: pv, amount: fees * pv / 100, of: { label: `${platformLabel(i.channel)} fees`, amount: fees } });
+    out.push({ label: 'Ads', pct: n(i.adPct), amount: ads, of: price });
+    if (pv) out.push({ label: 'VAT on Ads', pct: pv, amount: ads * pv / 100, of: { label: 'ads', amount: ads } });
     out.push({ label: 'Shipping', amount: m.localShipping }, { label: 'Miscellaneous', amount: m.miscExpense });
   }
-  out.push({ label: 'Tax', pct: m.taxPct, amount: m.tax });
+  out.push({ label: 'Tax', pct: m.taxPct, amount: m.tax, of: price });
   return out;
 }
 
