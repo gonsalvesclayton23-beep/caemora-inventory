@@ -1,14 +1,21 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { compareWithWise, rateLine } from '@/lib/fx';
+import Link from 'next/link';
+import { compareWithWise, paymentRates, rateCheck, rateLine } from '@/lib/fx';
 
 interface Point { date: string; inrPerGbp: number }
+interface RupeePayment { id: number; amount: number; amount_gbp: number; paid_on: string | null; reference: string | null; vendor: string | null }
 
 const short = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
-/** UI-04: today's £→₹ rate, next to this month's Wise rate; click for the last 30 days. */
-export function FxCard({ latest, label, updated, wise, wiseMonth, history }: {
+const inr = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+const gbp = (n: number) => `£${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** UI-04: today's £→₹ rate, next to this month's Wise rate; click for the last 30 days.
+ *  FX-03: the Wise rate reads "£1 = ₹…", says where it comes from, and is called out when it can't be right. */
+export function FxCard({ latest, label, updated, wise, wiseMonth, history, wiseSource = null, wisePayments = null, canFix = false }: {
   latest: Point | null; label: string; updated: string | null; wise: number | null; wiseMonth: string; history: Point[];
+  wiseSource?: string | null; wisePayments?: RupeePayment[] | null; canFix?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   if (!latest) {
@@ -19,7 +26,12 @@ export function FxCard({ latest, label, updated, wise, wiseMonth, history }: {
       </div>
     );
   }
-  const cmp = wise ? compareWithWise(latest.inrPerGbp, wise) : null;
+  const check = wise ? rateCheck(wise, latest.inrPerGbp) : null;
+  const cmp = wise && !check?.wrong ? compareWithWise(latest.inrPerGbp, wise) : null;
+  const rows = wisePayments ? paymentRates(wisePayments, latest.inrPerGbp) : null;
+  const sentInr = rows?.reduce((t, r) => t + r.amount, 0) ?? 0, sentGbp = rows?.reduce((t, r) => t + r.amount_gbp, 0) ?? 0;
+  const where = wiseSource === 'manual' ? 'set by hand on Admin'
+    : rows?.length ? `from ${rows.length} rupee payment${rows.length === 1 ? '' : 's'}: ${inr(sentInr)} sent for ${gbp(sentGbp)}` : 'from this month\'s rupee payments';
   return (
     <div className="card">
       <button type="button" onClick={() => setOpen(!open)} className="w-full text-left" aria-expanded={open}>
@@ -37,7 +49,8 @@ export function FxCard({ latest, label, updated, wise, wiseMonth, history }: {
               </span>
               <span>{wiseMonth} Wise rate</span>
             </div>
-            <div className="tabular-nums">{wise ? `₹${wise.toFixed(2)}` : 'No Wise payment yet this month'}</div>
+            <div className={`text-lg font-semibold tabular-nums ${check?.wrong ? 'text-red-600 dark:text-red-400' : ''}`}>{wise ? `£1 = ₹${wise.toFixed(2)}` : 'No rupee payment yet this month'}</div>
+            {wise && <div className="text-xs text-slate-500">{where}</div>}
           </div>
         </div>
         <div className="mt-1 text-xs text-slate-500">
@@ -45,6 +58,31 @@ export function FxCard({ latest, label, updated, wise, wiseMonth, history }: {
           Source: European Central Bank{updated && ` · updated ${updated}`} · {open ? 'hide' : 'show'} last 30 days
         </div>
       </button>
+      {/* FX-03 AC2: a Wise rate this far from the ECB rate is a typing mistake: say so and show which payment */}
+      {check?.wrong && (
+        <div className="mt-3 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200">
+          <p className="font-medium">The {wiseMonth} Wise rate (£1 = ₹{wise!.toFixed(2)}) doesn&apos;t look right: it is {check.text} today&apos;s ECB rate of ₹{latest.inrPerGbp.toFixed(2)}.</p>
+          {wiseSource === 'manual'
+            ? <p className="mt-1">It was set by hand by the super admin on Admin (monthly ₹/£ rates). Clear it there to use the month&apos;s payments again.</p>
+            : rows && rows.length > 0 ? (
+              <>
+                <p className="mt-1">It is the ₹ sent ÷ the £ that left the account, over these payments. The one marked has a £ figure (or ₹ amount) that doesn&apos;t fit: correct it and the rate is worked out again.</p>
+                <ul className="mt-2 space-y-1">
+                  {rows.map((p) => (
+                    <li key={p.id} className={`flex flex-wrap items-baseline gap-x-3 rounded px-2 py-1 ${p.odd ? 'bg-red-100 font-medium dark:bg-red-900/40' : ''}`}>
+                      <span>{p.paid_on ? short(p.paid_on) : 'no date'}</span>
+                      <span>{p.vendor ?? 'Supplier'}</span>
+                      <span className="tabular-nums">{inr(p.amount)} for {gbp(p.amount_gbp)}</span>
+                      <span className="tabular-nums">→ £1 = ₹{p.rate.toFixed(2)}{p.odd ? ' ✗' : ''}</span>
+                      {p.reference && <span className="text-xs">{p.reference}</span>}
+                      {canFix && p.odd && <Link href={`/reconciliation/payments/${p.id}`} className="ml-auto text-xs underline">Correct this payment</Link>}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : <p className="mt-1">Ask an admin to check this month&apos;s rupee payments on Reconciliation.</p>}
+        </div>
+      )}
       {open && <RateChart points={history} />}
       <p className="mt-2 text-xs text-slate-500">Purchases invoiced from 25 Nov 2026 are converted at the daily rate of their invoice date.</p>
     </div>

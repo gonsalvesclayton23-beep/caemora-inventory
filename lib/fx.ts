@@ -47,3 +47,22 @@ export function last30Days<T extends { date: string }>(rates: T[], today: string
   const start = from.toISOString().slice(0, 10);
   return rates.filter((r) => r.date > start && r.date <= today).sort((a, b) => a.date.localeCompare(b.date));
 }
+
+// ---------------------------------------------------------------- FX-03 / PAY-13 (24 Dec 2026)
+
+/** A ₹/£ figure more than this far from the ECB rate is almost certainly a typing mistake (Wise is within about 1%). */
+export const RATE_TOLERANCE = 0.10;
+
+/** FX-03 AC2 / PAY-13 AC1: how far a rate is from the ECB rate, as a share (0.52 = 52% above), and whether it looks wrong. */
+export function rateCheck(rate: number, ecb: number) {
+  const off = rate / ecb - 1;
+  return { off, wrong: Math.abs(off) > RATE_TOLERANCE, text: `${Math.round(Math.abs(off) * 100)}% ${off >= 0 ? 'above' : 'below'}` };
+}
+
+/** FX-03 AC2: the month's rupee payments, each with its own ₹ per £1; the ones far from the ECB rate are marked. */
+export function paymentRates<T extends { amount: number | string; amount_gbp: number | string }>(rows: T[], ecb: number) {
+  return rows.map((r) => {
+    const rate = Number(r.amount) / Number(r.amount_gbp);
+    return { ...r, rate, odd: rateCheck(rate, ecb).wrong };
+  });
+}
