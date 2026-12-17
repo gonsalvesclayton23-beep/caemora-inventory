@@ -153,6 +153,10 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | SAL-01 | Sales tab for everyone; sales entered by the super admin only, for all seven companies | All (enter: Super admin) | Built |
 | SAL-02 | Caemora Group sales: all seven companies together, on top of the tab and the dashboard | All | Built |
 | SAL-03 | Sales period switch, comparisons (period before, same months last year), line chart, yearly totals | All | Built |
+| SAL-04 | VAT tab under Sales: each VAT-registered company's quarters with sales including VAT, VAT due (Flat Rate: rate × sales), due date and status | Admin, Viewer | Built |
+| SAL-05 | VAT key deadlines (return and payment due one month and 7 days after the quarter ends), overdue in red; an admin records a quarter as paid (date, amount, reference) | Admin, Viewer (record: Admin) | Built |
+| SAL-06 | Each company's VAT quarters (Mar/Jun/Sep/Dec by default; Jan/Apr/Jul/Oct or Feb/May/Aug/Nov), set by an admin | Admin | Built |
+| SAL-07 | VAT registration watch: each company's last 12 complete months against £90,000 (not registered) or £230,000 (Flat Rate), amber from 80% | Admin, Viewer | Built |
 | INV-07 | Save next to each count on the count sheet, plus Save all | Admin, Data entry | Built |
 | DSP-05 | Custom period (From/To) for daily dispatch; past dispatches follow the period | All | Built |
 | DSP-06 | Daily dispatch orders and units entered per company; the day's total is their sum; past dispatches split by company | All (enter: not viewers) | Built |
@@ -651,6 +655,31 @@ The server and the database are both in London, so what costs India is each trip
 
 - **AC1** On Daily dispatch a **Show** list offers All companies (default) or one company. The chart, the orders/units/units-per-order figures with the comparison, and the past dispatches follow it, for every period (This month (DSH-14), Last 30 days, Last month, Last 3, 6, 12 months, Custom).
 - **AC2** The dashboard chart stays all companies together.
+
+## Sales and VAT (SAL)
+
+SAL-01..SAL-03 are described in How it works §6a.
+
+### SAL-04  VAT by quarter under Sales  \[Built\]
+
+**As** the UK admin **I want** each company's VAT by quarter worked out from the sales I enter **so that** I know what we owe HMRC without a separate spreadsheet.
+
+- **AC1** Sales has two tabs, **Sales** and **VAT**; VAT is shown to admins and viewers (those who can see money).
+- **AC2** For each company with a VAT rate (Caemora Ltd and ARC UK G Ltd, 7.5% Flat Rate): the running quarter and the four before it, each with its months, **Sales incl. VAT** (the three months typed in on Sales), "N of 3 months entered" when one is missing, **VAT due** (rate × sales including VAT, to the penny), **Due by** (one month and 7 days after the quarter ends, e.g. 7 Feb for Oct to Dec) and **Status**.
+
+### SAL-05  VAT deadlines and VAT paid  \[Built\]
+
+- **AC1** **Key deadlines** at the top: every quarter not recorded as paid, soonest first, each with its due date, company, quarter and VAT: **Overdue by N days** (red), **Due in N days** (amber, within 14 days), **Due in N days** (later) or **Quarter running** (the figure so far). A note says both the return and payment are due that day, and Direct Debit is taken 3 working days later.
+- **AC2** An admin records a quarter as **paid**: date paid (not in the future, after the quarter ends), amount (the VAT worked out to start with) and an optional reference. Who recorded it and when are set by the database and shown; an amount different from the VAT worked out is pointed out. **Undo** removes it. Only admins record it; the India team and Dispatch logins don't see it. Every change is in the Audit log.
+- **AC3** VAT paid is tracked in the app from 24 Dec 2026: a quarter due before then with nothing recorded shows **Not recorded here** (grey), not overdue, and is not a key deadline; an admin can still mark it as paid.
+
+### SAL-06  VAT quarters per company  \[Built\]
+
+- **AC1** Each VAT company's quarters end in Mar, Jun, Sep, Dec (the default), Jan, Apr, Jul, Oct, or Feb, May, Aug, Nov, chosen by an admin on the VAT tab; the quarters and deadlines follow it.
+
+### SAL-07  VAT registration watch  \[Built\]
+
+- **AC1** For each company not registered, sales over the 12 complete months ending last month against the **£90,000** registration limit; for each Flat Rate company, against the **£230,000** limit for leaving the Flat Rate. A bar per company, amber with "Getting close" from 80%, red with "Over: must register for VAT" (or talk to your accountant about leaving the Flat Rate) above the limit, and "N of 12 months entered" when months are missing.
 
 ## Agenda (AGD)
 
@@ -1429,6 +1458,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 19 Dec 2026 | AGD-09 "I can't make it" on the Agenda, with when it was marked; less than 24 hours before the start is late notice |
 | 23 Dec 2026 | PAY-12 one payment that paid several boxes shown as one on Reconciliation (band, lines to each box, the sum) and on each box's page; MRG-31 full breakdown on Check a margin, every % with what it is of and the £; AGD-10 Agenda tab made simple (start, end, attending, running order, minutes per person) |
 | 24 Dec 2026 | PRD-29 product cost and courier locked once entered (super admin changes; others request with a reason); UI-08 company dropdown everywhere; PUR-20 month totals on Purchases; REC-13..REC-15 month at a glance, ₹/£ chart and paid from each company on Reconciliation; SUP-15 suppliers on a world map; AGD-11 agenda as a paper document with confirmed attendance; AGD-12 past meetings as minutes |
+| 24 Dec 2026 | SAL-04..SAL-07 VAT tab under Sales: VAT by quarter from the sales entered (Flat Rate: rate × sales incl. VAT), key deadlines (one month and 7 days after each quarter), VAT recorded as paid, quarters per company, registration watch (£90,000 / £230,000) |
 | 22 Dec 2026 | SHP-16 Shipments ordered by purchase date (newest first) with the purchase date and time on each card, instead of the date sent |
 | 22 Dec 2026 | PAY-10 change a payment (amount, details) and the boxes it paid; PAY-11 a paid box shows how it was paid (method, transaction number, date, the whole payment) on the box, Reconciliation and Purchases |
 | 21 Dec 2026 | PRD-28 lines and arrows from a parent to its variants (Products catalogue and the parent's page) |

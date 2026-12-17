@@ -1,10 +1,11 @@
 import Link from 'next/link';
-import { getProfile, isSuperAdmin } from '@/lib/auth';
+import { canViewMoney, getProfile, isSuperAdmin } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
 import { referenceData } from '@/lib/data';
 import { GROUP_COMPANIES, GROUP_NAME, yearlyTotals } from '@/lib/sales';
 import { UK_TZ } from '@/lib/tz';
 import { SalesPanel } from '@/components/SalesPanel';
+import { SalesTabs } from './SalesTabs';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Sales' };
@@ -28,6 +29,7 @@ export default async function SalesPage() {
         <h1 className="text-2xl font-semibold">Sales</h1>
         {isSuperAdmin(me) && <Link href="/sales/enter" className="btn">Enter sales</Link>}
       </div>
+      <SalesTabs active="sales" money={canViewMoney(me)} />
       <p className="text-sm text-slate-500">
         Monthly sales in £ including VAT, across Amazon, eBay and every other platform. <strong>{GROUP_NAME}</strong> is all seven companies together
         ({GROUP_COMPANIES.map((c) => names[c]).join(', ')}); Caemora Ltd is one of them. Figures are entered by the super admin.
