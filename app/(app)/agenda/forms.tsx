@@ -1,7 +1,7 @@
 'use client';
 import { useActionState, useEffect, useRef, useState } from 'react';
 import type { Result } from '@/lib/data';
-import { addAction, changeMeeting, markAvailable, markUnavailable, recordMeeting, removeAction, removeAgendaItem, saveAgendaItem, saveNotes, setActionDone } from './actions';
+import { addAction, changeMeeting, confirmAttendance, markAvailable, markUnavailable, recordMeeting, removeAction, removeAgendaItem, saveAgendaItem, saveNotes, setActionDone, withdrawAttendance } from './actions';
 
 const Msg = ({ s }: { s: Result | null }) =>
   s?.error ? <span className="text-sm text-red-600">{s.error}</span> : s?.ok ? <span className="text-sm text-emerald-600">{s.status ?? 'Saved.'}</span> : null;
@@ -220,5 +220,56 @@ export function AvailableAgain({ id, self }: { id: number; self: boolean }) {
       <button className="text-sm text-indigo-600 hover:underline dark:text-indigo-400" disabled={pending}>{pending ? '…' : self ? 'I can make it after all' : 'Can make it after all'}</button>
       <Msg s={s?.error ? s : null} />
     </form>
+  );
+}
+
+// ---------------------------------------------------------------- AGD-11 / AGD-12
+
+/** AGD-11 AC3: "I'll attend" (admins can confirm for someone else). */
+export function AttendForm({ meetingId, me, people }: { meetingId: number; me: string; people: Person[] | null }) {
+  const [s, action, pending] = useActionState(confirmAttendance, null);
+  return (
+    <form action={action} className="flex flex-wrap items-end gap-2">
+      <input type="hidden" name="meeting_id" value={meetingId} />
+      {people && (
+        <label><span className="label">Who</span>
+          <select name="person_id" defaultValue={me} className="input">{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        </label>
+      )}
+      <button className="btn-success" disabled={pending}>{pending ? 'Saving…' : <>✓ I&apos;ll attend</>}</button>
+      <Msg s={s} />
+    </form>
+  );
+}
+
+/** AGD-11 AC3: take a confirmation back. */
+export function WithdrawAttendance({ id, self }: { id: number; self: boolean }) {
+  const [s, action, pending] = useActionState(withdrawAttendance, null);
+  return (
+    <form action={action} className="inline-flex items-center gap-2 print:hidden">
+      <input type="hidden" name="id" value={id} />
+      <button className="text-xs text-indigo-600 hover:underline dark:text-indigo-400" disabled={pending}>{pending ? '…' : self ? 'Take back' : 'Undo'}</button>
+      <Msg s={s?.error ? s : null} />
+    </form>
+  );
+}
+
+/** AGD-11 AC1: print the agenda (only the paper is printed). */
+export function PrintButton() {
+  return <button type="button" className={`${ghost} print:hidden`} onClick={() => window.print()}>Print</button>;
+}
+
+/** AGD-12 AC1: the notes read as text; "Edit notes" opens the box. */
+export function NotesView({ meetingId, notes, savedBy }: { meetingId: number; notes: string; savedBy: string | null }) {
+  const [edit, setEdit] = useState(!notes.trim());
+  if (edit) return <div className="space-y-1"><NotesForm meetingId={meetingId} notes={notes} />{notes.trim() && <button type="button" className="text-xs text-slate-500 hover:underline" onClick={() => setEdit(false)}>Cancel</button>}</div>;
+  return (
+    <div className="space-y-1">
+      <div className="whitespace-pre-wrap rounded-md bg-white/60 p-3 text-sm leading-relaxed dark:bg-slate-950/40">{notes}</div>
+      <div className="flex items-center gap-3 text-xs text-slate-500">
+        {savedBy && <span>{savedBy}</span>}
+        <button type="button" className="text-indigo-600 hover:underline dark:text-indigo-400" onClick={() => setEdit(true)}>Edit notes</button>
+      </div>
+    </div>
   );
 }

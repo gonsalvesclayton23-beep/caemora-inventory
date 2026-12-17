@@ -60,3 +60,26 @@ export function supplierInput(v: Record<string, any>): SupplierInput {
     lead_time_days: v.lead_time_days == null ? '' : String(v.lead_time_days), courier_vendor_id: v.courier_vendor_id == null ? '' : String(v.courier_vendor_id),
   };
 }
+
+// ---------------------------------------------------------------- SUP-15 (24 Dec 2026): suppliers by where they are
+
+export const COUNTRY_FLAG: Record<string, string> = { IN: '🇮🇳', CN: '🇨🇳', GB: '🇬🇧' };
+export interface SupplierRegion { key: string; label: string; flag: string; count: number; lines: number; kinds: [string, number][] }
+
+/** SUP-15 AC1: India, China and the UK (always, even with none), then any other country, then "Country not set";
+ *  each with its suppliers, their types (A–Z) and their purchase lines. */
+export function supplierRegions(vendors: { id: number; country: string | null; kind: string }[], lines: Map<number, number>): SupplierRegion[] {
+  const keys = [...SUPPLIER_COUNTRIES.map((c) => c.key as string)];
+  for (const v of vendors) if (v.country && !keys.includes(v.country)) keys.push(v.country);
+  if (vendors.some((v) => !v.country)) keys.push('');
+  return keys.map((key) => {
+    const mine = vendors.filter((v) => (v.country ?? '') === key);
+    const kinds = new Map<string, number>();
+    for (const v of mine) kinds.set(kindLabel(v.kind), (kinds.get(kindLabel(v.kind)) ?? 0) + 1);
+    return {
+      key, label: key ? SUPPLIER_COUNTRIES.find((c) => c.key === key)?.label ?? key : 'Country not set', flag: COUNTRY_FLAG[key] ?? '🌍',
+      count: mine.length, lines: mine.reduce((t, v) => t + (lines.get(v.id) ?? 0), 0),
+      kinds: [...kinds.entries()].sort((a, b) => a[0].localeCompare(b[0])),
+    };
+  });
+}

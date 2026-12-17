@@ -49,7 +49,8 @@ test('PRD-19 AC4: an admin removes a listing or another SKU; other SKUs are adde
 });
 
 test('PRD-19 AC5: the agreed cost / unit is edited on the page too (admins; a change waits for the super admin)', () => {
-  assert.match(page(), /<UnitCostForm p=\{p( as any)?\} \/>/);
+  // Changed 24 Dec 2026 by PRD-29: shown locked on the page; the super admin changes it, anyone else on the team asks
+  assert.match(page(), /<LockedCost p=\{p as any\}/);
   assert.match(actions(), /revalidatePath\(`\/products\/\$\{/);
 });
 

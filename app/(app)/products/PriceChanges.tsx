@@ -4,7 +4,7 @@ import Link from 'next/link';
 import type { Result } from '@/lib/data';
 import { decidePriceChange, withdrawPriceChange } from './priceChangeActions';
 
-export type PendingChange = { id: number; kind: string; entity_id: number; label: string; summary: string; requested_by: string | null; requested_by_name: string | null; requested_at: string };
+export type PendingChange = { id: number; kind: string; entity_id: number; label: string; summary: string; reason?: string | null; requested_by: string | null; requested_by_name: string | null; requested_at: string };
 
 function Row({ c, superAdmin, canWithdraw }: { c: PendingChange; superAdmin: boolean; canWithdraw: boolean }) {
   const [note, setNote] = useState('');
@@ -14,6 +14,8 @@ function Row({ c, superAdmin, canWithdraw }: { c: PendingChange; superAdmin: boo
     <li className="flex flex-wrap items-center gap-2 py-2 text-sm">
       <span className="font-medium">{c.kind === 'margin_cost' ? <Link className="hover:underline" href={`/margins/${c.entity_id}`}>{c.label}</Link> : c.label}</span>
       <span>{c.summary}</span>
+      {/* PRD-29 AC2: why it was asked for */}
+      {c.reason && <span className="rounded bg-amber-50 px-1.5 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">Reason: {c.reason}</span>}
       <span className="text-xs text-slate-500">asked by {c.requested_by_name ?? '—'}, {new Date(c.requested_at).toLocaleDateString('en-GB')}</span>
       {s?.ok ? <span className="text-emerald-600">{s.status}</span> : (
         <span className="ml-auto flex flex-wrap items-center gap-2">

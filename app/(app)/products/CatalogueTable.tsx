@@ -2,7 +2,10 @@
 import Link from 'next/link';
 import { Fragment, useState } from 'react';
 import { money, monthLabel } from '@/lib/format';
-import { UnitCostForm } from './UnitCostForm';
+import { LockedCost } from './UnitCostForm';
+
+/** PRD-29: who may change or ask to change the locked cost and courier */
+export type CostRights = { admin: boolean; superAdmin: boolean; staff: boolean; waiting: number[] };
 import { CaeCode } from '@/components/CaeCode';
 import { TreeBranch, TreeStart } from '@/components/TreeLink';
 import { VARIANT_BADGE, VARIANT_ROW } from '@/lib/variants';
@@ -16,7 +19,7 @@ export type CatalogueRow = {
   last: { unit_price: number; courier_per_unit: number; currency: string; period_month: string } | null;
 };
 
-export function CatalogueTable({ tree, admin, openAll }: { tree: { row: CatalogueRow; variants: CatalogueRow[] }[]; admin: boolean; openAll: boolean }) {
+export function CatalogueTable({ tree, rights, openAll }: { tree: { row: CatalogueRow; variants: CatalogueRow[] }[]; rights: CostRights; openAll: boolean }) {
   const [open, setOpen] = useState<Set<number>>(() => new Set(openAll ? tree.map((t) => t.row.id) : []));
   const toggle = (id: number) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const withKids = tree.filter((t) => t.variants.length);
@@ -34,8 +37,8 @@ export function CatalogueTable({ tree, admin, openAll }: { tree: { row: Catalogu
         <tbody>
           {tree.map(({ row, variants }) => (
             <Fragment key={row.id}>
-              <Row p={row} admin={admin} toggle={variants.length ? () => toggle(row.id) : undefined} open={open.has(row.id)} count={variants.length} />
-              {open.has(row.id) && variants.map((v, i) => <Row key={v.id} p={v} admin={admin} child last={i === variants.length - 1} />)}
+              <Row p={row} rights={rights} toggle={variants.length ? () => toggle(row.id) : undefined} open={open.has(row.id)} count={variants.length} />
+              {open.has(row.id) && variants.map((v, i) => <Row key={v.id} p={v} rights={rights} child last={i === variants.length - 1} />)}
             </Fragment>
           ))}
         </tbody>
@@ -44,7 +47,7 @@ export function CatalogueTable({ tree, admin, openAll }: { tree: { row: Catalogu
   );
 }
 
-function Row({ p, admin, child, last, toggle, open, count }: { p: CatalogueRow; admin: boolean; child?: boolean; last?: boolean; toggle?: () => void; open?: boolean; count?: number }) {
+function Row({ p, rights, child, last, toggle, open, count }: { p: CatalogueRow; rights: CostRights; child?: boolean; last?: boolean; toggle?: () => void; open?: boolean; count?: number }) {
   const l = p.last;
   return (
     // PRD-27: a variant's row is amber so it stands out
@@ -72,9 +75,7 @@ function Row({ p, admin, child, last, toggle, open, count }: { p: CatalogueRow; 
       </td>
       <td className="whitespace-nowrap text-xs">{l ? <>{money(l.unit_price, l.currency as any)} + {money(l.courier_per_unit, l.currency as any)}<div className="text-slate-500">{monthLabel(l.period_month)}</div></> : '—'}</td>
       <td className="num">
-        {admin ? <UnitCostForm p={p as any} /> : <div className="text-xs">
-          <div>Product {p.agreed_unit_price != null ? money(p.agreed_unit_price, p.agreed_price_currency as any) : '—'}</div>
-          <div>Courier {p.agreed_courier_per_unit != null ? money(p.agreed_courier_per_unit, p.agreed_courier_currency as any) : '—'}</div></div>}
+        <LockedCost p={p as any} admin={rights.admin} superAdmin={rights.superAdmin} staff={rights.staff} waiting={rights.waiting.includes(p.id)} />
       </td>
     </tr>
   );

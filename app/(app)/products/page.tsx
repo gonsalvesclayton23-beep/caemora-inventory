@@ -4,6 +4,7 @@ import { referenceData } from '@/lib/data';
 import { createClient } from '@/lib/supabase/server';
 import { CatalogueSearch } from './CatalogueSearch';
 import { CatalogueTable } from './CatalogueTable';
+import { CompanySelect } from '@/components/CompanySelect';
 import { NewProductForm } from './NewProductForm';
 import { PriceChanges } from './PriceChanges';
 import { catalogueTree } from '@/lib/variants';
@@ -38,7 +39,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   const [{ companies }, { data: changes }, { data: cats }] = await Promise.all([
     referenceData(),
     // PRD-12: agreed rate changes waiting for the super admin
-    supabase.from('v_price_change_requests').select('id, kind, entity_id, label, summary, requested_by, requested_by_name, requested_at')
+    supabase.from('v_price_change_requests').select('id, kind, entity_id, label, summary, reason, requested_by, requested_by_name, requested_at')
       .eq('status', 'pending').eq('kind', 'rate_card').order('requested_at'),
     supabase.from('product_categories').select('id, label, active, sort_order').order('sort_order'),
   ]);
@@ -69,15 +70,17 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
           <option value="">All categories</option>
           {((cats ?? []) as any[]).map((c) => <option key={c.id} value={c.id}>{c.label}{c.active ? '' : ' (switched off)'}</option>)}
         </select>
-        <input name="company" defaultValue={company} placeholder="Company (e.g. ARC)" className="input w-40 uppercase" />
+        {/* UI-08: companies are chosen from a list, never typed */}
+        <CompanySelect companies={companies} name="company" defaultValue={company?.toUpperCase() ?? ''} all="All companies" className="w-48" />
         <button className="btn">Show</button>
         {searching && <Link href="/products" className="btn-ghost">Clear</Link>}
         <Link href="/products/categories" className="btn-ghost">Categories</Link>
       </form>
-      <p className="text-sm text-slate-500">Each product&apos;s agreed product cost and courier per unit are checked on every purchase: a higher price or courier is flagged. {isAdmin(me) ? (isSuperAdmin(me) ? 'Edit them in the right-hand column.' : 'Edit them in the right-hand column; a change waits for the super admin\'s approval.') : 'Only an admin can change them.'}</p>
+      <p className="text-sm text-slate-500">Each product&apos;s agreed product cost and courier per unit are checked on every purchase: a higher price or courier is flagged. {/* PRD-29 */}Once entered they are locked 🔒: {isSuperAdmin(me) ? 'you change them in the right-hand column.' : isStaff(me) ? 'only the super admin changes them; use Request a change, with a reason, and it waits for approval.' : 'only the super admin changes them.'}</p>
       {error && <p className="text-red-600">{error.message}</p>}
       {/* PRD-26: parents with their variants folded under them */}
-      <CatalogueTable key={`${q ?? ''}|${company ?? ''}|${category ?? ''}`} admin={isAdmin(me)} openAll={searching}
+      <CatalogueTable key={`${q ?? ''}|${company ?? ''}|${category ?? ''}`} openAll={searching}
+        rights={{ admin: isAdmin(me), superAdmin: isSuperAdmin(me), staff: isStaff(me), waiting: ((changes ?? []) as any[]).map((c) => c.entity_id) }}
         tree={catalogueTree(products.map((p: any) => ({ ...p, category_label: catLabel.get(p.product_category_id) ?? null, last: last.get(p.id) ?? null })))} />
     </div>
   );

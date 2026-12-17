@@ -110,20 +110,23 @@ export async function createCatalogueProduct(input: NewProductInput): Promise<{ 
   return { product: { id: p.id, name: p.name, parent_name: p.parent_name, cae_code: p.cae_code, fnsku, asin } };
 }
 
-/** PRD-16 AC3: change a product's agreed cost and courier per unit (admins; a change waits for the super admin, PRD-12). */
-export async function updateUnitCosts(_: unknown, f: FormData): Promise<{ ok?: boolean; status?: string; error?: string } | null> {
+/** PRD-16 AC3 / PRD-29: the super admin changes a product's cost and courier per unit at once; anyone else on the team asks,
+ *  with a reason, and it waits for the super admin (PRD-12). */
+export async function changeUnitCosts(_: unknown, f: FormData): Promise<{ ok?: boolean; status?: string; error?: string } | null> {
   const parsed = parseUnitCosts({ productCost: String(f.get('price') ?? ''), productCurrency: String(f.get('price_currency') ?? ''),
     courierCost: String(f.get('courier') ?? ''), courierCurrency: String(f.get('courier_currency') ?? '') });
   if ('error' in parsed) return { error: parsed.error };
   const id = Number(f.get('id'));
+  const c = parsed.costs;
   const supabase = await createClient();
-  const { error } = await supabase.from('products').update(parsed.costs).eq('id', id);
-  if (error) return { error: friendlyError(error) ?? "Could not save." };
+  const { data, error } = await supabase.rpc('change_unit_costs', { p_id: id, p: {
+    price: c.agreed_unit_price, price_currency: c.agreed_price_currency, courier: c.agreed_courier_per_unit, courier_currency: c.agreed_courier_currency,
+    reason: String(f.get('reason') ?? '').trim() } });
+  if (error) return { error: friendlyError(error) ?? 'Could not save.' };
   revalidatePath(`/products/${id}`);
-  const { data: held } = await supabase.from('price_change_requests').select('id').eq('kind', 'rate_card').eq('entity_id', id)
-    .eq('status', 'pending').gte('requested_at', new Date(Date.now() - 60_000).toISOString()).limit(1);
   revalidatePath('/products');
-  if (held?.length) return { ok: true, status: 'Waiting for the super admin' };
+  if (data === 'held') return { ok: true, status: 'Sent to the super admin for approval' };
+  if (data === 'unchanged') return { ok: true, status: 'No change' };
   await supabase.rpc('refresh_all_flags');
   return { ok: true, status: 'Saved' };
 }

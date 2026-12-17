@@ -105,6 +105,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | PUR-17 | New purchase: "+ Add another product to this box"; each product shows its FNSKU, ASIN and SKU, missing ones highlighted | Admin, Data entry | Built |
 | PUR-18 | Saving a purchase stays on Purchases, with the newest purchase on top | Admin, Data entry | Built |
 | PUR-19 | A purchase's price and courier per unit are locked to the catalogue: shown with a 🔒 on New purchase, and refused by the database if changed on a saved line | Admin, Data entry | Built |
+| PUR-20 | Purchases: for the month chosen, a strip at the top with the total bought in ₹, in £, what is paid and what is left to pay; it changes with the month (and the company and supplier filters) | Admin, Viewer | Built |
 | SHP-01 | Record a shipment or box with its IDs | Data entry | Built |
 | SHP-02 | Record what was received, short or defective | Data entry | Built |
 | SHP-03 | Allow receipts after a month is settled | Data entry | Built |
@@ -130,6 +131,9 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | REC-10 | Simpler Reconciliation: the balance due first; every company that owes anything (the total adds up); ₹ and £ apart; what was bought this month by box; money not linked to a box called out | Admin, Viewer | Replaced by REC-11 |
 | REC-11 | Reconciliation from the month's boxes: left to pay per box and in total (₹ and £ in their own columns, the summary is the table's total); a payment added there is taken off the month's boxes oldest first; money not matched to a box shown and can be matched | Admin, Viewer | Built |
 | REC-12 | Reconciliation only shows: payments are made on Pay supplier (a Pay boxes button); no payment form on Reconciliation | Admin, Viewer | Built |
+| REC-13 | Reconciliation: the month's total purchases (₹ and £), paid and left to pay, across all suppliers, at the top | Admin, Viewer | Built |
+| REC-14 | Reconciliation: a chart of purchases in ₹ and £, month by month, for the last 1, 3, 6 or 12 months (paid part shown solid) | Admin, Viewer | Built |
+| REC-15 | Reconciliation: Paid from each company for the month, in £ and ₹, as cards with a bar, the largest first | Admin, Viewer | Built |
 | PAY-01 | Payments linked to supplier invoices: paid / part paid / unpaid per invoice (Pay supplier, Purchases) | Admin, Viewer | Built |
 | PAY-02 | Pay supplier: opening payment (shipments being sent) and closing payment (month-end balance) for Peace; per invoice for others; linked oldest first | Admin | Replaced by PAY-07 |
 | PAY-03 | Before paying: price/courier up (red) or down (green) vs the last purchase, edits after entry, courier per kg, courier invoice, short/defective; informs only; kept with the payment | Admin | Built |
@@ -168,6 +172,8 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | AGD-08 | Admins record a meeting already held, to keep its notes and actions | Admin | Built |
 | AGD-09 | "I can't make it" for a meeting, with an optional reason; when it was marked is recorded; less than 24 hours before the start is late notice | All | Built |
 | AGD-10 | The Agenda tab made simple: the next meeting's start, end, length and attendance at a glance; what will be covered as a running order with times; minutes per person; who's attending; Add a topic folded under it | All | Built |
+| AGD-11 | The agenda as a paper document (can be printed): Attendance with everyone's answer (Confirmed, Can't make it or No reply yet) and when they gave it; Items with time, lead and minutes; "I'll attend" beside "I can't make it" | All | Built |
+| AGD-12 | Past meetings read as minutes: who attended and who couldn't, the agenda, the notes as text (Edit notes to change), and the actions as a table (Action, Who, Due, Status) | All | Built |
 | INV-08 | Product owner per product; Action column "Contact for reorder: <name>" | All (set: Admin) | Built |
 | INV-09 | Inventory, the count sheet, the reorder list and a product's page show the CAE ID beside the product (in CAE ID order); search by CAE ID or parent | All | Built |
 | INV-10 | Set reorder levels button on Inventory (admins) opens a page to set every product's reorder level and order quantity; the Inventory list itself only shows them | Admin | Built |
@@ -200,6 +206,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | PRD-26 | Products catalogue as parents with their variants folded under them (expand / collapse) | All | Built |
 | PRD-27 | Variants highlighted in amber wherever they are shown | All | Built |
 | PRD-28 | Lines and arrows from a parent to its variants, like a process map (catalogue and product page) | All | Built |
+| PRD-29 | A product's cost and courier are locked once entered: only the super admin changes them straight away; anyone else (admin or data entry) uses Request a change with a reason, and it waits for the super admin's approval | Admin, Data entry (approve: Super admin) | Built |
 | MRG-24 | Product margins: each platform cell shows the profit per unit in £ as well as the price and ROI | Admin, Viewer | Built |
 | MRG-25 | New margin line: choose the product as you type; the line opens filled from the product (a product not in the catalogue goes to Check a margin, MRG-26) | Admin | Built |
 | MRG-26 | Check a margin: work out a product's margin on every platform without saving it or adding it to the catalogue; an admin can then add it to the catalogue and save the line in one step | All (add: Admin) | Built |
@@ -223,6 +230,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | SUP-12 | Suppliers in the app: add (admins, India team; also from New purchase), edit and switch off (admins); no near-duplicates | Admin, Data entry | Built |
 | SUP-13 | Supplier catalogue tab: supplier ID and type (manufacturer, supplier, courier…), address and contacts, specialities, lead time, terms, courier used, paperwork with expiry, each supplier's page with what you buy from it, New purchase from a supplier | All (add, upload: Admin, Data entry; edit, delete a document: Admin) | Built |
 | SUP-14 | Suppliers and Supplier checks in one menu item: tabs Catalogue (all) and Supplier checks (admins); old address redirects | All (checks: Admin) | Built |
+| SUP-15 | Suppliers by region: a world map with India, China and the UK coloured and a count on each, and a card per region (suppliers, purchase lines, types); clicking one filters the list | All | Built |
 | SHP-09 | Deleting a box needs the super admin's approval: ask with a reason, approve or reject, withdraw | All who edit (approve: Super admin) | Built |
 | SHP-10 | A box name can be used once a month, across all companies; New purchase suggests the month's next number | Data entry, Admin | Built |
 | SHP-11 | A box can be marked Closed (finished; still counts as received) | Data entry, Admin | Built |
@@ -246,6 +254,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | UI-05 | The menu item for the page you are on is highlighted | All | Built |
 | UI-06 | Menu order: Dashboard, Sales, Products catalogue, Shipments, then the rest as before | All | Built |
 | UI-07 | Each box on Purchases stands apart: a shaded header band and coloured left edge, alternating indigo and teal; Not in a shipment yet in amber | All | Built |
+| UI-08 | Company is always chosen from a dropdown of the companies by name (never typed), the same everywhere | All | Built |
 | FX-01 | "Rate has dropped" warning when today's ₹/£ rate is over 2% below a product margin's rate (Dashboard, Issues) | Admin | Built |
 | FX-02 | Product margins lists the products affected: landed cost and lowest profit at their rate and at today's | All | Built |
 
@@ -530,6 +539,14 @@ The packs made under PRD-22 became variants of their single product, named "Pack
 - **AC2** On Products catalogue the lines show whenever a parent's variants are open (▾), under the CAE ID column.
 - **AC3** On a parent's page, the Variants box shows the parent ("parent, bought as the single unit") at the top with the lines and arrows down to each variant.
 
+### PRD-29  Cost and courier locked once entered  \[Built\]
+
+**As** the super admin **I want** a product's cost and courier locked once they are entered **so that** nobody changes them without my approval.
+
+- **AC1** Once a product has a cost or courier, the Products catalogue and the product's page show them with "🔒 Locked: only the super admin changes it". The super admin's **Change** saves at once.
+- **AC2** Anyone else (admin, data entry) sees **Request a change**: the new figures and a reason (required). It is sent to the super admin and waits under Price changes with the reason; the figures stay as they were until approved. "A change is waiting for approval" shows on the product.
+- **AC3** The database never applies a change by anyone but the super admin straight away: an admin's is held (PRD-12) and the India team's is refused without a reason: "The cost and courier are locked: use Request a change and give a reason." A product with no cost or courier yet can have them entered by an admin without approval (as before). (Builds on PRD-12.)
+
 ### INV-09  CAE ID in Inventory  \[Built\]
 
 **As** the UK admin **I want** the CAE ID beside each product in Inventory **so that** stock counts use the same identifier as everything else.
@@ -709,6 +726,20 @@ The server and the database are both in London, so what costs India is each trip
 - **AC2** **What will be covered**: the topics as a running order, each with its start time, "1 of 4", the topic, who, notes and minutes, ending with the end time and the total. **Who's attending**: everyone except those who can't make it, beside **Can't make it** (AGD-09 unchanged).
 - **AC3** **Minutes per person**: each person with a topic (and coming), their total minutes as a bar, most first.
 - **AC4** **+ Add a topic** is folded under the agenda (open when nothing is on it yet). Open actions and Past meetings stay below as before.
+
+### AGD-11  The agenda as a paper document, with clear attendance  \[Built\]
+
+**As** the UK admin **I want** the agenda to look like a paper agenda, with who is attending and when they confirmed **so that** it is clear before the meeting.
+
+- **AC1** Under the next-meeting card (unchanged), the agenda is a sheet of paper: AGENDA, the meeting's name, date, start to end time and length; **Attendance**; **Items** (Time, Item, Lead, Minutes, then End and the total); **Minutes per person**. **Print** prints only the sheet.
+- **AC2** Attendance lists everyone: **✓ Confirmed** (with when), **Can't make it** (when, reason, In good time or Late notice) or **No reply yet**; confirmed first. "answered by <name>" when an admin answered for someone. The Attending figure is how many confirmed, of everyone.
+- **AC3** **Will you be there?**: "✓ I'll attend" beside "I can't make it". Either can be taken back; answering one replaces the other. Admins can answer for someone else. When the answer was given is recorded by the database; after the meeting day only admins can change it. (Changes AGD-10 AC2: Who's attending is now the Attendance list.)
+
+### AGD-12  Past meetings as tidy minutes  \[Built\]
+
+**As** the UK admin **I want** past meetings to read like minutes **so that** they are easy to follow.
+
+- **AC1** Each past meeting (newest open) shows, on the left, who attended, who couldn't make it and the agenda; on the right, the notes as text (**Edit notes** to change them) and the actions agreed as a table: **Action**, **Who**, **Due**, **Status** (Open, Due today, Overdue, Done with date and who), with the buttons and **Add action** under it.
 
 ## Purchases (PUR)
 
@@ -988,6 +1019,18 @@ This replaces REC-09 (due before / after each payment) and REC-10 (balance due w
 
 This changes REC-11 AC2/AC3: payments are no longer added on Reconciliation.
 
+### REC-13  The month at a glance on Reconciliation  \[Built\]
+
+- **AC1** At the top of Reconciliation, for the month: bought in ₹ and £, paid and left to pay, across all suppliers (the same strip as PUR-20).
+
+### REC-14  Chart of purchases in ₹ and £  \[Built\]
+
+- **AC1** **Purchases month by month**: two bar charts, ₹ and £, for the last 1, 3, 6 (default) or 12 months up to the chosen month; the paid part of each bar is solid, the chosen month outlined; hover shows the figures and a table lists them.
+
+### REC-15  Paid from each company  \[Built\]
+
+- **AC1** **Paid from each company** for the month: a card per company that paid, with £ that left its account and ₹ sent, and a bar comparing them, largest first.
+
 ### PUR-09  New purchase is a box
 
 **As** the India team **I want** to enter a purchase as a box with as few fields as possible **so that** each box is ready to be paid for.
@@ -1032,6 +1075,12 @@ This changes REC-11 AC2/AC3: payments are no longer added on Reconciliation.
 
 - **AC1** The database refuses a change to a saved purchase line's price, courier per unit or currency, from any screen or by anyone (the super admin too): "Price and courier per unit come from the Products catalogue and can't be changed on a purchase". The rest of the line can still be corrected. (New lines take the catalogue figures, PUR-16 AC2.)
 - **AC2** On New purchase the price and courier per unit are shown as fixed figures with a 🔒, not as boxes that look editable, with "fixed by the Products catalogue (locked)"; the line edit form labels them 🔒 too.
+
+### PUR-20  Month totals at the top of Purchases  \[Built\]
+
+**As** the UK admin **I want** the month's spend at the top of Purchases **so that** I see what we bought and what is still to pay.
+
+- **AC1** When a month is chosen, a strip shows **Bought in rupees**, **Bought in pounds**, **Paid** and **Left to pay** (each in ₹ and £), and "✓ All paid" or "Still to pay". Choosing another month (or a company or supplier) changes it. Shown to those who can see money.
 
 ### PAY-07  One simple way to pay
 
@@ -1262,6 +1311,16 @@ A switch at the top shows either **Units bought** (units on purchase lines, by i
 
 - **AC1** When I open Purchases (By shipment). Then each box's header (title, company, supplier, totals) sits on a shaded band with a thick coloured left edge down the whole box; boxes alternate indigo and teal, so Box 3 and the box under it differ; "Not in a shipment yet" is amber. Shaded in light and dark mode.
 
+### UI-08  Company from a dropdown, everywhere  \[Built\]
+
+- **AC1** Wherever a company is chosen (Products catalogue filter, filters on Purchases, Shipments and others, Reconciliation, a line's edit, a product's listings), it is a dropdown of the companies by name; nothing is typed.
+
+### SUP-15  Suppliers by region on a world map  \[Built\]
+
+- **AC1** Suppliers shows a world map with India, China and the UK coloured and the number of suppliers on each.
+- **AC2** Under it, a card per region (India, China, UK, any other country, and "Country not set"): suppliers, purchase lines and types.
+- **AC3** Clicking a country or a card shows only its suppliers; "Show every country" clears it.
+
 ### UI-06  Menu order  \[Built\]
 
 **As** the UK admin **I want** the tabs I use most at the top of the menu **so that** I get to them quickly.
@@ -1369,6 +1428,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 18 Dec 2026 | AGD-05..AGD-08 meeting notes and action items kept for each meeting; open actions on the Agenda tab; admins record an earlier meeting |
 | 19 Dec 2026 | AGD-09 "I can't make it" on the Agenda, with when it was marked; less than 24 hours before the start is late notice |
 | 23 Dec 2026 | PAY-12 one payment that paid several boxes shown as one on Reconciliation (band, lines to each box, the sum) and on each box's page; MRG-31 full breakdown on Check a margin, every % with what it is of and the £; AGD-10 Agenda tab made simple (start, end, attending, running order, minutes per person) |
+| 24 Dec 2026 | PRD-29 product cost and courier locked once entered (super admin changes; others request with a reason); UI-08 company dropdown everywhere; PUR-20 month totals on Purchases; REC-13..REC-15 month at a glance, ₹/£ chart and paid from each company on Reconciliation; SUP-15 suppliers on a world map; AGD-11 agenda as a paper document with confirmed attendance; AGD-12 past meetings as minutes |
 | 22 Dec 2026 | SHP-16 Shipments ordered by purchase date (newest first) with the purchase date and time on each card, instead of the date sent |
 | 22 Dec 2026 | PAY-10 change a payment (amount, details) and the boxes it paid; PAY-11 a paid box shows how it was paid (method, transaction number, date, the whole payment) on the box, Reconciliation and Purchases |
 | 21 Dec 2026 | PRD-28 lines and arrows from a parent to its variants (Products catalogue and the parent's page) |

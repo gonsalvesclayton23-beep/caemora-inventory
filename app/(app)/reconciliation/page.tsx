@@ -11,6 +11,11 @@ import { dateLabel, money, monthLabel, type Currency } from '@/lib/format';
 import { monthBoxes, groupByPayment, type MonthBox, type MonthPortion, type PaymentOfBox } from '@/lib/reconciliation';
 import { confirmPayment, matchPayment, settleMonth } from './actions';
 import { CreditNoteForm, ReopenForm } from './forms';
+import { SpendStrip } from '@/components/SpendStrip';
+import { SpendChart } from '@/components/SpendChart';
+import { lastMonths, monthSpend, paidFrom, spendSeries } from '@/lib/spend';
+
+const RANGES = [['1', 'This month'], ['3', 'Last 3 months'], ['6', 'Last 6 months'], ['12', 'Last 12 months']] as const;
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Reconciliation' };
@@ -48,6 +53,20 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
              : supabase.from('credit_notes').select('id, company_code, amount, currency, reason, relates_to_month'))
       .eq('vendor_id', vendor.id).eq('period_month', month).order('id'),
   ]);
+  // REC-13..REC-15: the month at a glance for all suppliers, purchases month by month, and how much each company paid
+  const range = RANGES.some(([k]) => k === sp.range) ? sp.range! : '6';
+  const chartMonths = lastMonths(month!, Number(range));
+  const [{ data: allPortions }, { data: seriesRows }, { data: monthPayments }] = await Promise.all([
+    forCompany(supabase.from('v_payable_portions').select('currency, value, paid, left_to_pay').eq('period_month', month!)).limit(10000),
+    forCompany(supabase.from('v_payable_portions').select('period_month, currency, value, paid').in('period_month', chartMonths)).limit(30000),
+    forCompany(supabase.from('payments').select('paid_from_company, paid_from, currency, amount, amount_gbp').eq('period_month', month!)).limit(5000),
+  ]);
+  const overview = monthSpend((allPortions ?? []) as any[]);
+  const series = spendSeries((seriesRows ?? []) as any[], chartMonths);
+  const payers = paidFrom((monthPayments ?? []) as any[], new Map(companies.map((c) => [c.code, c.name])));
+  const topPaid = Math.max(1, ...payers.map((x) => x.gbp));
+  const keep = (extra: Record<string, string>) => `/reconciliation?${new URLSearchParams({ ...(month ? { month } : {}), vendor: String(vendor.id), ...(company ? { company } : {}), ...extra })}`;
+
   const { rows, totals, currencies } = monthBoxes((portions ?? []) as MonthPortion[]);
   const boxCount = rows.filter((r) => r.shipmentId != null).length;
 
@@ -135,8 +154,45 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
             {companies.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
           </select>
         </label>
+        {sp.range && <input type="hidden" name="range" value={sp.range} />}
         <button className="btn">Show</button>
       </form>
+
+      {/* REC-13 AC1: the month at a glance, every supplier: bought, paid and left, ₹ and £ apart */}
+      <SpendStrip spend={overview} title={`${monthLabel(month!)} at a glance · all suppliers${companyName ? ` · ${companyName}` : ''}`}
+        note="Everything bought this month from every supplier (goods and courier, by box). The supplier's own figures are further down." />
+
+      {/* REC-15 AC1: which company paid how much this month, ₹ and the £ that left its account */}
+      <section className="card space-y-3">
+        <h2 className="font-semibold">Paid from each company · {monthLabel(month!)}</h2>
+        {payers.length === 0 ? <p className="text-sm text-slate-500">No payments recorded this month.</p> : (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {payers.map((x) => (
+              <div key={x.key} className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
+                <div className="flex items-baseline justify-between gap-2"><span className="font-medium">{x.label}</span>
+                  <span className="text-xs text-slate-500">{x.payments} payment{x.payments === 1 ? '' : 's'}</span></div>
+                <div className="mt-1 text-2xl font-semibold tabular-nums">{money(x.gbp, 'GBP')}</div>
+                <div className="text-xs text-slate-500">left the account{x.gbpMissing ? ` (+ ${x.gbpMissing} payment${x.gbpMissing === 1 ? '' : 's'} with no £ recorded)` : ''}</div>
+                {x.inr > 0 && <div className="mt-1 text-sm tabular-nums">{money(x.inr, 'INR')} <span className="text-slate-500">sent in rupees</span></div>}
+                <div className="mt-2 h-2 rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-2 rounded-full bg-emerald-500" style={{ width: `${Math.round((x.gbp / topPaid) * 100)}%` }} /></div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* REC-14 AC1: purchases per month in ₹ and £, for this month or the last 3, 6 or 12 */}
+      <section className="card space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">Purchases month by month · all suppliers</h2>
+          <nav className="flex flex-wrap gap-1 text-sm" aria-label="Period">
+            {RANGES.map(([k, label]) => (
+              <Link key={k} href={keep({ range: k })} className={`rounded-full border px-3 py-0.5 ${range === k ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300 dark:border-slate-700'}`}>{label}</Link>
+            ))}
+          </nav>
+        </div>
+        <SpendChart data={series} highlight={month} />
+      </section>
 
       {/* REC-11 AC1: the summary is the total of the boxes table below, so they always agree */}
       <section className="card space-y-3">

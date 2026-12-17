@@ -57,7 +57,8 @@ test('PRD-16 AC2: a product can\'t be created without its cost and courier per u
 test('PRD-16 AC3: the right-hand column of Products catalogue is the agreed product cost and courier per unit (no "from" month)', () => {
   // Changed 21 Dec 2026 by PRD-26: the catalogue table moved into CatalogueTable.tsx (parents with their variants folded under them)
   const p = read('app/(app)/products/CatalogueTable.tsx');
-  assert.match(p, /<UnitCostForm p=\{p as any\} \/>/);
+  // Changed 24 Dec 2026 by PRD-29: the column shows the figures locked (LockedCost), with the form only to set them or ask for a change
+  assert.match(p, /<LockedCost p=\{p as any\}/);
   assert.doesNotMatch(p, /RateCardForm/);
   assert.match(p, /Agreed cost \/ unit/);
   const u = read('app/(app)/products/UnitCostForm.tsx');

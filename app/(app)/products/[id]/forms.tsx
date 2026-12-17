@@ -1,4 +1,5 @@
 'use client';
+import { companyOption } from '@/components/CompanySelect';
 import { useActionState, useState } from 'react';
 import { ParentField } from '@/components/ParentField';
 import { LISTING_CHANNELS } from '@/lib/productEdit';
@@ -56,7 +57,7 @@ export function ListingForm({ productId, l, companies, edit, admin }: { productI
         <label><span className="label text-xs">Company</span>
           <select name="company" defaultValue={l?.company_code ?? ''} disabled={!edit} className="input w-28 py-1">
             <option value="">—</option>
-            {companies.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}
+            {companies.map((c) => <option key={c.code} value={c.code}>{companyOption(c)}</option>)}
           </select></label>
         <label><span className="label text-xs">Channel</span>
           <select name="channel" defaultValue={l?.channel ?? 'FBA'} disabled={!edit} className="input w-28 py-1">

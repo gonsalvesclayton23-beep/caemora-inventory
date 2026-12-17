@@ -1,3 +1,4 @@
+import { companyOption } from '@/components/CompanySelect';
 import { monthLabel } from '@/lib/format';
 
 /** GET form with month/company selects (and optional search); works without JavaScript. */
@@ -17,9 +18,9 @@ export function Filters({ periods, companies, values, search, extra }: {
         </select>
       </label>
       <label><span className="label">Company</span>
-        <select name="company" defaultValue={values.company ?? ''} className="input w-36">
+        <select name="company" defaultValue={values.company ?? ''} className="input w-44">
           <option value="">All</option>
-          {companies.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}
+          {companies.map((c) => <option key={c.code} value={c.code}>{companyOption(c)}</option>)}
         </select>
       </label>
       {search && <label className="min-w-48 flex-1"><span className="label">Search</span><input name="q" defaultValue={values.q ?? ''} className="input" placeholder="Product, FNSKU, invoice…" /></label>}

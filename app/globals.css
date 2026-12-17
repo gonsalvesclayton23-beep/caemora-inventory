@@ -52,3 +52,15 @@ body { @apply bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 a
 .receipt::after { content: ""; position: absolute; left: 0; right: 0; bottom: -10px; height: 12px; background: radial-gradient(circle at 6px -2px, transparent 7px, #fffdf7 7.5px) repeat-x; background-size: 12px 12px; }
 .receipt .ln { @apply flex items-baseline gap-2; }
 .receipt .dots { @apply flex-1 border-b border-dotted border-stone-400; transform: translateY(-4px); }
+
+/* AGD-11: the agenda as a sheet of paper (white in light mode, a dark sheet in dark mode); only the sheet is printed */
+.agenda-paper { @apply mx-auto max-w-3xl rounded-sm border border-stone-200 bg-[#fffdf8] px-6 py-8 text-slate-800 shadow-lg sm:px-12 sm:py-10 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100; }
+.agenda-paper h2, .agenda-paper h3 { font-family: Georgia, 'Times New Roman', serif; }
+.agenda-paper .doc-table { @apply w-full border-collapse text-sm; }
+.agenda-paper .doc-table th { @apply border-b-2 border-slate-800 px-2 py-1.5 text-left text-xs font-semibold uppercase tracking-wide dark:border-slate-300; }
+.agenda-paper .doc-table td { @apply border-b border-stone-200 px-2 py-2 align-top dark:border-slate-700; }
+@media print {
+  body * { visibility: hidden; }
+  .agenda-paper, .agenda-paper * { visibility: visible; }
+  .agenda-paper { position: absolute; left: 0; top: 0; width: 100%; max-width: none; box-shadow: none; border: 0; background: #fff; color: #000; }
+}

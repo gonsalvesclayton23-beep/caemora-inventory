@@ -12,6 +12,8 @@ import { DESTINATIONS } from '@/lib/cases';
 import { canViewMoney, getProfile, isStaff } from '@/lib/auth';
 import { listingCodes } from '@/lib/purchaseEntry';
 import { ChangeSupplier } from './ChangeSupplier';
+import { SpendStrip } from '@/components/SpendStrip';
+import { monthSpend } from '@/lib/spend';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Purchases' };
@@ -120,6 +122,18 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
     }
   }
 
+  // PUR-20: the month's spend at a glance (goods + courier, ₹ and £ apart): bought, paid and left; follows the month, company and supplier chosen
+  let spend: ReturnType<typeof monthSpend> | null = null;
+  if (month && canViewMoney(me)) {
+    let q = supabase.from('v_payable_portions').select('currency, value, paid, left_to_pay').eq('period_month', month);
+    if (sp.company) q = q.eq('company_code', sp.company);
+    if (sp.vendor) q = q.eq('vendor_id', Number(sp.vendor));
+    const { data: portions } = await q.limit(5000);
+    spend = monthSpend((portions ?? []) as any[]);
+  }
+  const companyName = companies.find((c) => c.code === sp.company)?.name;
+  const vendorName = vendors.find((v) => String(v.id) === sp.vendor)?.name;
+
   const totals = new Map<string, number>();
   for (const l of lines ?? []) totals.set(l.currency, (totals.get(l.currency) ?? 0) + Number(l.line_total));
   const exportQs = new URLSearchParams(Object.entries({ ...sp, month }).filter(([, v]) => v) as [string, string][]).toString();
@@ -136,6 +150,8 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
       </div>
       {sp.saved && <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">Saved {sp.saved} line{sp.saved === '1' ? '' : 's'}.</p>}
       {sp.missing && <p className="text-sm text-amber-700">Showing lines without an invoice {sp.missing === 'date' ? 'date' : 'number'}. Open a line to add it. <a className="underline" href="/purchases">Clear</a></p>}
+      {spend && month && <SpendStrip spend={spend} title={`${monthLabel(month)}${companyName ? ` · ${companyName}` : ''}${vendorName ? ` · ${vendorName}` : ''}`}
+        note="Goods and courier bought this month (by box, as on Reconciliation); ₹ and £ are kept apart. Choose another month below and it changes with it." />}
       <Filters periods={periods} companies={companies} values={{ ...sp, month }} search extra={<>{sp.missing && <input type="hidden" name="missing" value={sp.missing} />}{sp.view === 'list' && <input type="hidden" name="view" value="list" />}</>} />
       {error && <p className="text-red-600">{error.message}</p>}
 
