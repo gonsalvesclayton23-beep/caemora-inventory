@@ -146,6 +146,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | PAY-10 | Change a payment: its amount, £, date, method, reference and notes, and which boxes it paid (e.g. one transfer for several boxes) | Admin | Built |
 | PAY-11 | A paid box shows how it was paid: method, transaction number, date, £, and the whole payment if it paid other boxes too | Admin, Viewer | Built |
 | PAY-12 | One payment that paid several boxes is shown as one on Reconciliation: the payment on top, lines down to each box with what it paid, and the sum underneath; a box's page lists every box of that payment | Admin, Viewer | Built |
+| PAY-13 | A rupee payment whose ₹ per £1 is more than 10% away from that day's ECB rate is refused (a typing mistake in the ₹ or the £); Pay supplier shows the ₹ per £1 as it is typed | Admin | Built |
 | FLG-01 | Automatic flags on purchases, shipments, payments | All | Built |
 | FLG-02 | Flags inbox; acknowledge, resolve, clear old ones | Admin | Built |
 | ACC-01 | Logins, roles and activation | Super admin (ROLE-01) | Changed |
@@ -261,6 +262,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | UI-08 | Company is always chosen from a dropdown of the companies by name (never typed), the same everywhere | All | Built |
 | FX-01 | "Rate has dropped" warning when today's ₹/£ rate is over 2% below a product margin's rate (Dashboard, Issues) | Admin | Built |
 | FX-02 | Product margins lists the products affected: landed cost and lowest profit at their rate and at today's | All | Built |
+| FX-03 | The month's Wise rate reads "£1 = ₹…" and says where it comes from; more than 10% from the ECB rate, it is called out in red with the month's payments and the one that doesn't fit; it follows the month's payments as they change | All (payments: Admin, Viewer) | Built |
 
 ## Build plan for Claude Code
 
@@ -1209,6 +1211,19 @@ This replaces PAY-02 (opening / closing payments).
 - **AC3** A box's page, in its green **Paid by …** panel, lists every box the payment paid, each linked (this box marked) with the amount on it, and any part not on a box.
 - **AC4** In Payments this month, such a payment is marked **One payment · 3 boxes**.
 
+### PAY-13  A rupee payment's rate is checked  \[Built\]
+
+**As** the UK admin **I want** a payment whose £ figure is mistyped to be caught **so that** it can't make the month's Wise rate wrong (December showed £1 = ₹182.47).
+
+- **AC1** Saving or changing a rupee payment whose ₹ ÷ £ that left the account is more than 10% away from the ECB rate on its date (or the last one published in the week before) is refused: "That is ₹182.47 per £1, more than 10% away from the ECB rate of ₹120.00 on 11 Dec 2026. Check the ₹ amount and the £ that left the account." Changing a payment's other details is not affected; with no ECB rate that week there is nothing to compare with.
+- **AC2** On Pay supplier, under **£ that left the account**, "= ₹… per £1" shows as the figures are typed.
+
+### FX-03  The monthly Wise rate made clear and checked  \[Built\]
+
+- **AC1** On the dashboard the month's Wise rate reads **£1 = ₹…**, with where it comes from: "from 3 rupee payments: ₹5,25,000 sent for £4,370.70", or "set by hand on Admin".
+- **AC2** When it is more than 10% away from today's ECB rate it is red and a panel says "doesn't look right", how far out it is, and (admins and viewers) lists the month's rupee payments, each with its own £1 = ₹…, the ones that don't fit marked, with **Correct this payment** for admins. A rate set by hand says to clear it on Admin.
+- **AC3** The month's Wise rate is worked out again whenever a payment is saved, changed or removed (before, only on import or when a hand-set rate was cleared). A rate set by hand is never overwritten, and no month's rate is deleted.
+
 ### PAY-08  Paid in green, left to pay in red  \[Built\]
 
 **As** the UK admin **I want** part payments to stand out **so that** I see at once what is paid and what is still owed.
@@ -1459,6 +1474,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 23 Dec 2026 | PAY-12 one payment that paid several boxes shown as one on Reconciliation (band, lines to each box, the sum) and on each box's page; MRG-31 full breakdown on Check a margin, every % with what it is of and the £; AGD-10 Agenda tab made simple (start, end, attending, running order, minutes per person) |
 | 24 Dec 2026 | PRD-29 product cost and courier locked once entered (super admin changes; others request with a reason); UI-08 company dropdown everywhere; PUR-20 month totals on Purchases; REC-13..REC-15 month at a glance, ₹/£ chart and paid from each company on Reconciliation; SUP-15 suppliers on a world map; AGD-11 agenda as a paper document with confirmed attendance; AGD-12 past meetings as minutes |
 | 24 Dec 2026 | SAL-04..SAL-07 VAT tab under Sales: VAT by quarter from the sales entered (Flat Rate: rate × sales incl. VAT), key deadlines (one month and 7 days after each quarter), VAT recorded as paid, quarters per company, registration watch (£90,000 / £230,000) |
+| 24 Dec 2026 | FX-03 the month's Wise rate as "£1 = ₹…" with where it comes from, called out when more than 10% from the ECB rate with the payment that doesn't fit, and kept up to date as payments change; PAY-13 a rupee payment more than 10% from the ECB rate is refused |
 | 22 Dec 2026 | SHP-16 Shipments ordered by purchase date (newest first) with the purchase date and time on each card, instead of the date sent |
 | 22 Dec 2026 | PAY-10 change a payment (amount, details) and the boxes it paid; PAY-11 a paid box shows how it was paid (method, transaction number, date, the whole payment) on the box, Reconciliation and Purchases |
 | 21 Dec 2026 | PRD-28 lines and arrows from a parent to its variants (Products catalogue and the parent's page) |

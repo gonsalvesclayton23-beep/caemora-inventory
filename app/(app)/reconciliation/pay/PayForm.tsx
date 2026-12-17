@@ -20,6 +20,12 @@ const TONE: Record<string, string> = {
 export const Chip = ({ w }: { w: Warning }) => <li className={`rounded px-2 py-0.5 text-xs ${TONE[w.tone]}`}>{w.tone === 'red' ? '▲ ' : w.tone === 'green' ? '▼ ' : ''}{w.text}</li>;
 
 /** PAY-05: tick one box or several, check what changed, then record what left the UK. It only informs: nothing stops the payment. */
+/** PAY-13: ₹ per £1 from the two figures typed, or null until both are numbers. */
+const perPound = (inr: string, gbp: string) => {
+  const a = Number(inr.replace(/,/g, '')), b = Number(gbp.replace(/,/g, ''));
+  return a > 0 && b > 0 ? (a / b).toFixed(2) : null;
+};
+
 export function PayForm({ boxes: invoices, methods: initialMethods, canAddMethod, initialTicked, vendorId, company, currency, today, companies }: {
   boxes: PayBox[]; methods: string[]; canAddMethod: boolean; initialTicked: string[]; vendorId: number; company: string;
   currency: 'INR' | 'GBP'; today: string; companies: { code: string; name: string }[];
@@ -98,7 +104,9 @@ export function PayForm({ boxes: invoices, methods: initialMethods, canAddMethod
         {reds > 0 && <p className="rounded bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950/50 dark:text-red-200">{reds} thing{reds === 1 ? '' : 's'} went up on the ticked boxes (in red above). You can still pay; they are kept with the payment so you can raise them with the supplier.</p>}
         <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
           <label><span className="label text-xs">Amount ({currency === 'INR' ? '₹' : '£'}) *</span><input className="input" inputMode="decimal" value={amount} onChange={(e) => setTyped(e.target.value)} /></label>
-          {currency === 'INR' && <label><span className="label text-xs">£ that left the account</span><input className="input" inputMode="decimal" value={v.amountGbp} onChange={(e) => setV({ ...v, amountGbp: e.target.value })} /></label>}
+          {currency === 'INR' && <label><span className="label text-xs">£ that left the account</span><input className="input" inputMode="decimal" value={v.amountGbp} onChange={(e) => setV({ ...v, amountGbp: e.target.value })} />
+            {/* PAY-13: the rate this works out at, as it is typed (more than 10% from the ECB rate is refused) */}
+            {perPound(amount, v.amountGbp) && <span className="mt-0.5 block text-xs text-slate-500">= ₹{perPound(amount, v.amountGbp)} per £1</span>}</label>}
           <label><span className="label text-xs">Paid on *</span><input className="input" type="date" value={v.paidOn} onChange={(e) => setV({ ...v, paidOn: e.target.value })} /></label>
           <label><span className="label text-xs">Paid with</span>
             {newMethod == null ? (

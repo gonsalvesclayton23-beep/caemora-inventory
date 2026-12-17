@@ -74,6 +74,12 @@ async function owedToPeace(supabase: Db, me: Profile): Promise<{ data: any[] | n
     .eq('vendor_name', 'Peace Enterprises').eq('currency', 'INR').not('company_code', 'is', null)
     .order('period_month', { ascending: false }).limit(2000);
 }
+/** FX-03 AC2: the month's rupee payments that make up its Wise rate (those who can see money). */
+async function monthRupeePayments(supabase: Db, me: Profile, month: string): Promise<{ data: any[] | null }> {
+  if (!canViewMoney(me)) return { data: null };
+  return supabase.from('payments').select('id, amount, amount_gbp, paid_on, reference, vendors(name)')
+    .eq('period_month', month).eq('currency', 'INR').eq('confirmed', true).gt('amount_gbp', 0).gt('amount', 0).order('paid_on');
+}
 /** FX-01: the ₹/£ rate has dropped below what product margins were worked out on (admins). */
 async function fxDropFlag(supabase: Db, me: Profile): Promise<{ data: { message: string } | null }> {
   if (!isAdmin(me)) return { data: null };
@@ -96,7 +102,7 @@ async function DashboardData({ month, today }: { month: string; today: string })
     me, { companies },
     { data: flags }, { count: inTransit }, { data: monthly },
     { data: dailyRows }, { data: wiseRow }, { data: monthLines }, { data: owedRows },
-    { data: originRows }, { data: dispatchRows }, { data: salesRows }, { data: fxDrop },
+    { data: originRows }, { data: dispatchRows }, { data: salesRows }, { data: fxDrop }, { data: wisePayments },
   ] = await Promise.all([
     meP, referenceData(),
     supabase.from('flags').select('rule, severity').eq('status', 'open').limit(10000),
@@ -104,7 +110,7 @@ async function DashboardData({ month, today }: { month: string; today: string })
     supabase.rpc('dashboard_monthly', { p_months: 12, p_end: month }),
     // UI-04: today's ECB rate (or the last published), this month's Wise rate (decision: current month only), 30 days of history
     supabase.from('daily_fx_rates').select('rate_date, inr_per_gbp, fetched_at').order('rate_date', { ascending: false }).limit(40),
-    supabase.from('fx_rates').select('inr_per_gbp').eq('month', month).maybeSingle(),
+    supabase.from('fx_rates').select('inr_per_gbp, source, updated_at').eq('month', month).maybeSingle(),
     supabase.from('v_purchase_lines').select('company_code, line_total_inr, line_total_gbp, qty').eq('period_month', month).limit(5000),
     // what each company owes Peace (its latest month with activity)
     meP.then((m) => owedToPeace(supabase, m)),
@@ -117,6 +123,7 @@ async function DashboardData({ month, today }: { month: string; today: string })
       .in('company_code', [...GROUP_COMPANIES]).gte('month', months12[0]).lte('month', months12[11]),
     // FX-01: the ₹/£ rate has dropped below what product margins were worked out on (admins)
     meP.then((m) => fxDropFlag(supabase, m)),
+    meP.then((m) => monthRupeePayments(supabase, m, month)),
   ]);
   const companyOrder = byCompanyOrder(companies);
 
@@ -161,6 +168,8 @@ async function DashboardData({ month, today }: { month: string; today: string })
       <FxCard latest={latestFx ? { date: latestFx.date, inrPerGbp: latestFx.inrPerGbp } : null} label={latestFx?.label ?? ''}
         updated={fetched ? new Date(fetched).toLocaleString('en-GB', { timeZone: UK_TZ, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' UK time' : null}
         wise={wiseRow ? Number(wiseRow.inr_per_gbp) : null} wiseMonth={monthLabel(month)}
+        wiseSource={wiseRow?.source ?? null} canFix={isAdmin(me)}
+        wisePayments={wisePayments ? (wisePayments as any[]).map((p) => ({ id: p.id, amount: Number(p.amount), amount_gbp: Number(p.amount_gbp), paid_on: p.paid_on, reference: p.reference, vendor: p.vendors?.name ?? null })) : null}
         history={last30Days(daily, today).map(({ date, inrPerGbp }) => ({ date, inrPerGbp }))} />
 
       {/* DSH-04: sales, straight after the exchange rate */}
