@@ -1,4 +1,5 @@
 'use client';
+import { companyOption } from '@/components/CompanySelect';
 import { useActionState, useRef, useEffect } from 'react';
 import { monthLabel } from '@/lib/format';
 import { addCreditNote, reopenMonth } from './actions';
@@ -22,7 +23,7 @@ export function CreditNoteForm({ month, vendorId, currency, companies, periods }
       <input type="hidden" name="currency" value={currency} />
       <div className="grid grid-cols-2 gap-3">
         <label><span className="label">Company</span>
-          <select name="company_code" className="input"><option value="">All companies</option>{companies.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}</select>
+          <select name="company_code" className="input"><option value="">All companies</option>{companies.map((c) => <option key={c.code} value={c.code}>{companyOption(c)}</option>)}</select>
         </label>
         <label><span className="label">Amount</span><input name="amount" inputMode="decimal" className="input" required /></label>
         <label><span className="label">For month</span>

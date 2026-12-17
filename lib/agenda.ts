@@ -92,3 +92,26 @@ export function attendees<P extends { id: string }>(people: P[], away: { person_
   const out = new Set(away.map((a) => a.person_id));
   return people.filter((p) => !out.has(p.id));
 }
+
+// ---------------------------------------------------------------- AGD-11 (24 Dec 2026): attendance
+
+export type Answer = 'confirmed' | 'away' | 'none';
+export interface AttendanceRow { id: string; name: string; answer: Answer; at: string | null; reason: string | null; late: boolean; by: string | null; answerId?: number }
+
+/** AGD-11 AC2: everyone with their answer: confirmed (when), can't make it (when, reason, late notice) or no reply yet.
+ *  Confirmed first, then can't make it, then no reply; A–Z within each. "by" is who answered for them, if someone else. */
+export function attendance(
+  people: { id: string; name: string }[],
+  confirmed: { id?: number; person_id: string; confirmed_at: string; confirmed_by: string | null; confirmed_by_name: string | null }[],
+  away: { id?: number; person_id: string; marked_at: string; reason: string | null; late: boolean; marked_by: string | null; marked_by_name: string | null }[],
+): AttendanceRow[] {
+  const order: Record<Answer, number> = { confirmed: 0, away: 1, none: 2 };
+  const rows = people.map((p): AttendanceRow => {
+    const c = confirmed.find((x) => x.person_id === p.id);
+    if (c) return { id: p.id, name: p.name, answer: 'confirmed', at: c.confirmed_at, reason: null, late: false, by: c.confirmed_by && c.confirmed_by !== p.id ? c.confirmed_by_name : null, answerId: c.id };
+    const a = away.find((x) => x.person_id === p.id);
+    if (a) return { id: p.id, name: p.name, answer: 'away', at: a.marked_at, reason: a.reason, late: a.late, by: a.marked_by && a.marked_by !== p.id ? a.marked_by_name : null, answerId: a.id };
+    return { id: p.id, name: p.name, answer: 'none', at: null, reason: null, late: false, by: null };
+  });
+  return rows.sort((a, b) => order[a.answer] - order[b.answer] || a.name.localeCompare(b.name));
+}

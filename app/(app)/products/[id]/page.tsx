@@ -1,10 +1,10 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getProfile, isAdmin, isStaff } from '@/lib/auth';
+import { getProfile, isAdmin, isStaff, isSuperAdmin } from '@/lib/auth';
 import { referenceData } from '@/lib/data';
 import { createClient } from '@/lib/supabase/server';
 import { money, monthLabel } from '@/lib/format';
-import { UnitCostForm } from '../UnitCostForm';
+import { LockedCost } from '../UnitCostForm';
 import { CaeCode } from '@/components/CaeCode';
 import { TreeBranch, TreeStart } from '@/components/TreeLink';
 import { VARIANT_BADGE, VARIANT_ROW } from '@/lib/variants';
@@ -19,7 +19,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   if (!Number.isFinite(id)) notFound();
   const me = await getProfile();
   const supabase = await createClient();
-  const [{ data: p }, { companies }, { data: margins }, { data: recent }] = await Promise.all([
+  const [{ data: p }, { companies }, { data: margins }, { data: recent }, { data: waitingCost }] = await Promise.all([
     supabase.from('products')
       .select('id, cae_code, parent_name, name, category, notes, active, variant_of, pack_size, variant_label, variant_seq, product_category_id, barcode, product_categories(label), agreed_unit_price, agreed_price_currency, agreed_courier_per_unit, agreed_courier_currency, listings(id, company_code, channel, fnsku, asin, sku), product_skus(id, platform, sku)')
       .eq('id', id).maybeSingle(),
@@ -27,6 +27,8 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
     supabase.from('margin_products').select('id, name').eq('product_id', id).order('id'),
     supabase.from('purchase_lines').select('unit_price, courier_per_unit, currency, period_month').eq('product_id', id)
       .order('period_month', { ascending: false }).order('id', { ascending: false }).limit(1),
+    // PRD-29: a change to its cost waiting for the super admin
+    supabase.from('price_change_requests').select('id').eq('kind', 'rate_card').eq('entity_id', id).eq('status', 'pending').limit(1),
   ]);
   if (!p) notFound();
   // PRD-22: its packs, or the single product it is a pack of
@@ -102,9 +104,8 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
 
       <section className="card p-4">
         <h2 className="font-semibold">Agreed cost / unit</h2>
-        {isAdmin(me) ? <div className="max-w-sm"><UnitCostForm p={p as any} /></div> : <div className="text-sm">
-          <div>Product {p.agreed_unit_price != null ? money(p.agreed_unit_price, p.agreed_price_currency) : '—'}</div>
-          <div>Courier {p.agreed_courier_per_unit != null ? money(p.agreed_courier_per_unit, p.agreed_courier_currency) : '—'}</div></div>}
+        {/* PRD-29: locked once entered; the super admin changes it, anyone else on the team asks */}
+        <div className="max-w-sm"><LockedCost p={p as any} admin={isAdmin(me)} superAdmin={isSuperAdmin(me)} staff={isStaff(me)} waiting={!!waitingCost?.length} /></div>
       </section>
     </div>
   );

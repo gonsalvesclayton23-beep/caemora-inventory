@@ -145,3 +145,32 @@ export async function markAvailable(_: unknown, f: FormData): Promise<Result> {
   done();
   return { ok: true, status: 'Taken back: you can make it.' };
 }
+
+// ---------------------------------------------------------------- AGD-11: "I'll attend"
+
+/** AGD-11 AC3: confirm you'll attend (admins can confirm someone); the time is the database's. It takes back "I can't make it". */
+export async function confirmAttendance(_: unknown, f: FormData): Promise<Result> {
+  const row: Record<string, unknown> = { meeting_id: Number(f.get('meeting_id')) };
+  const person = text(f, 'person_id');
+  if (person) row.person_id = person;
+  const supabase = await createClient();
+  const { error } = await supabase.from('meeting_confirmations').insert(row);
+  if (error) {
+    if (/duplicate|meeting_confirmations_meeting_id_person_id_key/i.test(error.message)) return { error: 'Already confirmed.' };
+    if (/row-level security/i.test(error.message)) return { error: 'You can only confirm for yourself.' };
+    if (/has taken place/i.test(error.message)) return { error: 'This meeting has taken place.' };
+    return { error: friendlyError(error) };
+  }
+  done();
+  return { ok: true, status: 'Confirmed: you\'ll attend.' };
+}
+
+/** AGD-11 AC3: take a confirmation back (your own; admins anyone's), until the meeting day. */
+export async function withdrawAttendance(_: unknown, f: FormData): Promise<Result> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from('meeting_confirmations').delete().eq('id', Number(f.get('id'))).select('id');
+  if (error) return { error: /has taken place/i.test(error.message) ? 'This meeting has taken place.' : friendlyError(error) };
+  if (!data?.length) return { error: 'You can only change your own.' };
+  done();
+  return { ok: true, status: 'Taken back.' };
+}

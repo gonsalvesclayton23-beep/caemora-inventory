@@ -1,4 +1,5 @@
 'use client';
+import { companyOption } from '@/components/CompanySelect';
 import { useActionState, useState } from 'react';
 import { deleteLine, updateLine } from '../actions';
 
@@ -37,7 +38,7 @@ export default function EditLineForm({ line, companies, vendors, settled, admin,
           </label>
           <label className="block"><span className="label">Company</span>
             <select className="input" name="company_code" defaultValue={line.company_code} disabled={ro('company_code')}>
-              {companies.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}
+              {companies.map((c) => <option key={c.code} value={c.code}>{companyOption(c)}</option>)}
             </select>
           </label>
           <label className="block"><span className="label">Vendor</span>
