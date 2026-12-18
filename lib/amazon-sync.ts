@@ -2,13 +2,18 @@
 // reach the browser, and only the service key may store results).
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
-  LWA_TOKEN_URL, SPAPI_EU, UK_MARKETPLACE, amazonError, connectedCompanies, dueForAmazon, parseItems, parseShipments, tokenEnvName,
+  LWA_TOKEN_URL, SPAPI_EU, UK_MARKETPLACE, amazonError, connectedCompanies, dueForAmazon, parseItems, parseShipments, shouldTry, tokenEnvName,
   type AmazonShipment,
 } from './amazon';
 
 class AmazonError extends Error {}
 
+// Amazon's sign-in lasts an hour: kept for 50 minutes so each check doesn't sign in again
+const tokens = new Map<string, { token: string; until: number }>();
+
 async function accessToken(code: string): Promise<string> {
+  const kept = tokens.get(code);
+  if (kept && kept.until > Date.now()) return kept.token;
   const res = await fetch(LWA_TOKEN_URL, {
     method: 'POST', cache: 'no-store',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -19,14 +24,20 @@ async function accessToken(code: string): Promise<string> {
   });
   const body = await res.text();
   if (!res.ok) throw new AmazonError(amazonError(code, res.status, body));
-  return JSON.parse(body).access_token;
+  const token = JSON.parse(body).access_token as string;
+  tokens.set(code, { token, until: Date.now() + 50 * 60_000 });
+  return token;
 }
 
 async function spGet(code: string, token: string, path: string, query: Record<string, string>): Promise<any> {
   const url = `${SPAPI_EU}${path}?${new URLSearchParams(query)}`;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 4; attempt++) {
     const res = await fetch(url, { cache: 'no-store', headers: { 'x-amz-access-token': token, accept: 'application/json' } });
-    if (res.status === 429 && attempt < 2) { await new Promise((r) => setTimeout(r, 1500 * (attempt + 1))); continue; }
+    if (res.status === 429 && attempt < 3) {   // too many requests: wait (as long as Amazon says, up to 8 s) and try again
+      const wait = Math.min(Number(res.headers.get('retry-after')) * 1000 || 2000 * 2 ** attempt, 8000);
+      await new Promise((r) => setTimeout(r, wait));
+      continue;
+    }
     const body = await res.text();
     if (!res.ok) throw new AmazonError(amazonError(code, res.status, body));
     return JSON.parse(body);
@@ -79,8 +90,11 @@ export async function syncAmazon(admin: SupabaseClient | null, which: number[] |
     return { ...b, amazon_shipment_id: String(b.amazon_shipment_id).trim().toUpperCase(), amazon_status: a?.amazon_status ?? null, checked_at: a?.checked_at ?? null };
   }).filter((b) => which !== 'due' || dueForAmazon(b));
 
+  // background checks wait their turn (pages opened together, a check Amazon just refused); the button always asks
+  const { data: conns } = await admin.from('amazon_connections').select('company_code, last_tried_at, last_error').in('company_code', companies);
   let stored = 0; const errors: string[] = [];
   for (const code of companies) {
+    if (which === 'due' && !shouldTry((conns ?? []).find((c: any) => c.company_code === code) ?? null)) continue;
     const ids = [...new Set(due.filter((b) => b.company_code === code).map((b) => b.amazon_shipment_id))];
     if (!ids.length && which !== 'due') continue;
     let rows: AmazonShipment[] = []; let problem: string | null = null;
@@ -91,5 +105,6 @@ export async function syncAmazon(admin: SupabaseClient | null, which: number[] |
     if (e) errors.push(`${code}: ${e.message}`);
     stored += Number(n ?? 0);
   }
+  if (errors.length) console.warn('[amazon]', errors.join(' '));   // shows in Vercel → Logs
   return errors.length ? { stored, error: errors.join(' ') } : { stored };
 }

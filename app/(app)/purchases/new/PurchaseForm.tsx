@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
+import { unstable_rethrow } from 'next/navigation';
 import { savePurchase, searchProducts, type ProductHit, type PurchaseInput } from '../actions';
 import { catalogueCost, FBM_ADDRESSES, listingCodes } from '@/lib/purchaseEntry';
 import { money, monthLabel } from '@/lib/format';
@@ -138,6 +139,8 @@ export default function PurchaseForm(props: Props) {
         const res = await savePurchase({ ...input, invoiceFile: file });
         if (res?.error) setError(res.error);
       } catch (err) {
+        // UI-09: saving goes back to Purchases (PUR-18) by a redirect, which reaches here as an error: let Next.js handle it
+        unstable_rethrow(err);
         setError((err as Error).message);
       }
     });

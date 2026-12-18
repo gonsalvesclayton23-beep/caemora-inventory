@@ -261,6 +261,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | UI-06 | Menu order: Dashboard, Sales, Products catalogue, Shipments, then the rest as before | All | Built |
 | UI-07 | Each box on Purchases stands apart: a shaded header band and coloured left edge, alternating indigo and teal; Not in a shipment yet in amber | All | Built |
 | UI-08 | Company is always chosen from a dropdown of the companies by name (never typed), the same everywhere | All | Built |
+| UI-09 | Saving a new purchase goes back to Purchases without showing "NEXT_REDIRECT" | Admin, Data entry | Built |
 | FX-01 | "Rate has dropped" warning when today's ₹/£ rate is over 2% below a product margin's rate (Dashboard, Issues) | Admin | Built |
 | FX-02 | Product margins lists the products affected: landed cost and lowest profit at their rate and at today's | All | Built |
 | FX-03 | The month's Wise rate reads "£1 = ₹…" and says where it comes from; more than 10% from the ECB rate, it is called out in red with the month's payments and the one that doesn't fit; it follows the month's payments as they change | All (payments: Admin, Viewer) | Built |
@@ -1370,6 +1371,15 @@ A switch at the top shows either **Units bought** (units on purchase lines, by i
 
 - **AC1** Wherever a company is chosen (Products catalogue filter, filters on Purchases, Shipments and others, Reconciliation, a line's edit, a product's listings), it is a dropdown of the companies by name; nothing is typed.
 
+### UI-09  Saving a purchase goes back to Purchases without an error  \[Built\]
+
+**As** the India team **I want** saving a new purchase to take me back to Purchases **so that** I am not told it failed when it was saved.
+
+On 18 Dec 2026 saving a purchase showed "NEXT_REDIRECT" in red next to Saving…; the purchase and its box were saved. The form caught the instruction to go back to Purchases (PUR-18) as if it were an error.
+
+- **AC1** Given I save a new purchase. When it is saved. Then I am back on Purchases with it at the top, and no "NEXT_REDIRECT" is shown.
+- **AC2** Given the save is refused (e.g. a missing FBA ID). Then the reason is still shown on the form.
+
 ### SUP-15  Suppliers by region on a world map  \[Built\]
 
 - **AC1** Suppliers shows a world map with India, China and the UK coloured and the number of suppliers on each.
@@ -1488,6 +1498,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 24 Dec 2026 | FX-03 the month's Wise rate as "£1 = ₹…" with where it comes from, called out when more than 10% from the ECB rate with the payment that doesn't fit, and kept up to date as payments change; PAY-13 a rupee payment more than 10% from the ECB rate is refused |
 | 18 Dec 2026 | SHP-06 built for Caemora first: FBA box status and units received from Amazon Seller Central; receipt filled in when Amazon closes the shipment; units checked against Amazon; Manual for companies not connected (ARC, Goenche later, each with its own account). Company list corrected to CMR, ARC, GOE; AC1 is "within an hour when someone looks, daily otherwise" because of Vercel's once-a-day jobs |
 | 18 Dec 2026 | SHP-17 the Amazon shipment ID can be added on a box's page when it is missing (it could only be typed when the box was made); once entered only the super admin can change it (Clayton, same day) |
+| 18 Dec 2026 | UI-09 saving a purchase no longer shows "NEXT_REDIRECT"; SHP-06 after first use: background checks of Amazon wait their turn (2 minutes, 10 after a refusal; Check Amazon now always asks), Amazon's sign-in is reused for 50 minutes, a busy answer is retried as Amazon asks, and Amazon's own words are shown when it refuses |
 | 22 Dec 2026 | SHP-16 Shipments ordered by purchase date (newest first) with the purchase date and time on each card, instead of the date sent |
 | 22 Dec 2026 | PAY-10 change a payment (amount, details) and the boxes it paid; PAY-11 a paid box shows how it was paid (method, transaction number, date, the whole payment) on the box, Reconciliation and Purchases |
 | 21 Dec 2026 | PRD-28 lines and arrows from a parent to its variants (Products catalogue and the parent's page) |
