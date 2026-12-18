@@ -1,6 +1,7 @@
 import { paidShare, type BoxPaymentDetail } from '@/lib/paymentChange';
 import { after } from 'next/server';
 import { adminClient, syncTracking } from '@/lib/tracking-sync';
+import { syncAmazon } from '@/lib/amazon-sync';
 import Link from 'next/link';
 import { payTone } from '@/lib/payTone';
 import { notFound } from 'next/navigation';
@@ -13,6 +14,8 @@ import { DeleteBox } from './DeleteBox';
 import { fmtCur } from '@/lib/supplier';
 import { boxBreakdown } from '@/lib/boxflow';
 import { TrackingCard } from '@/components/Tracking';
+import { AmazonCard } from '@/components/AmazonStatus';
+import { amazonBoxView } from '@/lib/amazon';
 import { kindLabel, SUPPLIER_COUNTRIES } from '@/lib/suppliers';
 
 export const dynamic = 'force-dynamic';
@@ -22,6 +25,7 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
   const { created, saved } = await searchParams;
   // SHP-15: boxes on their way not checked for 4 hours are refreshed in the background (the scheduled job only runs daily)
   after(() => syncTracking(adminClient(), 'due').then(() => undefined));
+  after(() => syncAmazon(adminClient(), 'due').then(() => undefined));   // SHP-06 AC1: boxes not checked for an hour
   const me = await getProfile();
   const supabase = await createClient();
   const [{ data: s }, { data: lines }] = await Promise.all([
@@ -41,6 +45,12 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
   // SHP-14: who the box's products were bought from, with their details from the supplier catalogue
   // SHP-15: the carrier's live status for the box's tracking number
   const { data: tracking } = s.tracking_no ? await supabase.from('shipment_tracking').select('*').eq('shipment_id', s.id).maybeSingle() : { data: null };
+  // SHP-06: what Amazon Seller Central says about the box's FBA shipment (and whether that account last answered)
+  const [{ data: amazonRow }, { data: amazonConn }] = s.amazon_shipment_id ? await Promise.all([
+    supabase.from('amazon_inbound').select('*').eq('shipment_id', s.id).maybeSingle(),
+    supabase.from('amazon_connections').select('last_error').eq('company_code', s.company_code ?? '').maybeSingle(),
+  ]) : [{ data: null }, { data: null }];
+  const amazonView = amazonBoxView(s, (amazonRow as any) ?? null);
   const vendorIds = [...new Set((remarks ?? []).map((r: any) => r.vendor_id).filter(Boolean))];
   const { data: suppliers } = vendorIds.length
     ? await supabase.from('vendors').select('id, code, name, kind, contact_name, phone, email, city, country, lead_time_days, payment_terms').in('id', vendorIds).order('name')
@@ -159,6 +169,10 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
       {s.tracking_no && (
         <TrackingCard shipmentId={s.id} trackingNo={s.tracking_no} t={(tracking as any) ?? null} boxStatus={s.status}
           enabled={!!process.env.TRACK17_API_KEY} canRefresh={!!me && isStaff(me)} />
+      )}
+      {amazonView && (
+        <AmazonCard shipmentId={s.id} amazonId={s.amazon_shipment_id} v={amazonView} canRefresh={!!me && isStaff(me)}
+          error={(amazonConn as any)?.last_error ?? null} />
       )}
       {/* SHP-14: the supplier(s) of this box */}
       {!!suppliers?.length && (

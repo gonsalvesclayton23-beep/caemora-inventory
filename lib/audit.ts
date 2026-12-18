@@ -84,6 +84,7 @@ const RULE: Record<string, string> = {
   blank_price: 'Blank price', suspect_currency: 'Looks like £ entered as ₹', receipt_discrepancy: 'Short/defective, no remark',
   long_in_transit: 'In transit too long', duplicate_tracking: 'Duplicate tracking no.', missing_tracking: 'No tracking number', unconfirmed_payment: 'Unconfirmed payment',
   payment_missing_reference: 'Payment without reference', settled_month_edit: 'Edit to settled month',
+  amazon_units_mismatch: "Units sent don't match Amazon", amazon_unreachable: 'Amazon not answering',
 };
 
 const humanize = (k: string) => k.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
