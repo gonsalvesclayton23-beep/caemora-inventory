@@ -1,8 +1,11 @@
 import { byPurchaseNewestFirst, purchasedAt, purchasedLabel } from '@/lib/shipmentOrder';
 import { after } from 'next/server';
 import { adminClient, syncTracking } from '@/lib/tracking-sync';
+import { syncAmazon } from '@/lib/amazon-sync';
 import Link from 'next/link';
 import { TrackingChip } from '@/components/Tracking';
+import { AmazonChip } from '@/components/AmazonStatus';
+import { amazonBoxView } from '@/lib/amazon';
 import { Filters } from '@/components/Filters';
 import { referenceData } from '@/lib/data';
 import { getProfile, isSuperAdmin } from '@/lib/auth';
@@ -29,12 +32,13 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
   const me = await getProfile();
   // SHP-15: boxes on their way not checked for 4 hours are refreshed in the background (the scheduled job only runs daily)
   after(() => syncTracking(adminClient(), 'due').then(() => undefined));
+  after(() => syncAmazon(adminClient(), 'due').then(() => undefined));   // SHP-06 AC1: boxes not checked for an hour
   const { companies, periods } = await referenceData();
   const status = sp.status ?? 'all';   // SHP-12: every box to begin with
   const supabase = await createClient();
 
   let q = supabase.from('shipments')
-    .select('id, period_month, company_code, channel, box_no, amazon_shipment_id, tracking_no, created_on, created_at, status, received_on, weight_kg, tracking:shipment_tracking(status, carrier), purchase_lines:shipment_items(qty, short_qty, defective_qty, purchase_line:purchase_lines(created_at)), bills:courier_invoice_boxes(courier_invoices(invoice_no))')
+    .select('id, period_month, company_code, channel, box_no, amazon_shipment_id, tracking_no, created_on, created_at, status, received_on, weight_kg, destination, tracking:shipment_tracking(status, carrier), amazon:amazon_inbound(amazon_status, checked_at, units_shipped, units_received), purchase_lines:shipment_items(qty, short_qty, defective_qty, purchase_line:purchase_lines(created_at)), bills:courier_invoice_boxes(courier_invoices(invoice_no))')
     // SHP-16: newest purchase first (sorted below by when the box's purchase was entered, not the date sent)
     .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(1000);
   if (status !== 'all') q = q.eq('status', status);
@@ -97,6 +101,7 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
                   <span className={`rounded px-2 py-0.5 text-xs ${STATUS_STYLE[s.status]}`}>{STATUS_LABEL[s.status]}</span>
                   {/* SHP-15 AC3: the carrier's live status */}
                   <TrackingChip t={(Array.isArray(s.tracking) ? s.tracking[0] : s.tracking) ?? null} boxStatus={s.status} />
+                  <AmazonChip v={amazonBoxView(s, (Array.isArray(s.amazon) ? s.amazon[0] : s.amazon) ?? null)} />
                   {waiting.has(s.id) && <span className="rounded bg-red-100 px-2 py-0.5 text-xs text-red-800 dark:bg-red-950 dark:text-red-200">Deletion requested</span>}
                 </span>
               </div>

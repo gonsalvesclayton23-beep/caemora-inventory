@@ -111,7 +111,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | SHP-03 | Allow receipts after a month is settled | Data entry | Built |
 | SHP-04 | Flag shipments in transit too long | All | Built |
 | SHP-05 | Track Amazon claims and reimbursements | Data entry, Admin | Proposed |
-| SHP-06 | Live FBA shipment status from Amazon Seller Central | All | Proposed |
+| SHP-06 | FBA box status and units received from Amazon Seller Central (each company's own account; Caemora first, ARC and Goenche later): status shown on the box and Shipments, receipt filled in when Amazon closes the shipment, units checked against Amazon, Manual when not connected | All | Built |
 | SHP-07 | Courier tracking link (DPD, Parcelforce, Royal Mail) | All | Proposed |
 | LC-01 | Landed cost per unit in ₹ and £ | All | Built |
 | LC-02 | Landed cost per unit actually received | All | Built |
@@ -866,15 +866,15 @@ This builds on PUR-01 AC3 and SHP-01 AC2, which link one invoice at a time to a 
 - **AC1** Given 26 units of Colgate Zig Zag were missing (case 12151530462). When the reimbursement 7965309542 of £38.22 is recorded. Then the line shows the case as reimbursed.
 - **AC2** Given lines with a case ID but no reimbursement after 30 days. Then they appear in an "Open claims" list.
 
-### SHP-06  Live FBA shipment status from Amazon Seller Central  \[Proposed\]
+### SHP-06  FBA box status and units received from Amazon Seller Central  \[Built\]
 
 **As** the UK admin **I want** each FBA box's status and units received pulled from Amazon Seller Central automatically **so that** I see what Amazon has done without checking Seller Central or receiving by hand.
 
-This uses Amazon's Selling Partner API (Fulfillment Inbound), which needs each company's Seller Central account (CMR, ARC, GOE, ALS) to authorise the app once.
+This uses Amazon's Selling Partner API (Fulfillment Inbound: getShipments and getShipmentItemsByShipmentId, still supported in Amazon's published models). CMR, ARC and GOE each have their own Seller Central account, each authorised once; the app's keys (`SPAPI_CLIENT_ID`, `SPAPI_CLIENT_SECRET`) and each company's key (`SPAPI_REFRESH_TOKEN_CMR`, `_ARC`, `_GOE`) live only in Vercel (NFR-08). Caemora (CMR) is connected first (18 Dec 2026); ARC and Goenche follow by adding their keys, with no change to the app.
 
-- **AC1** Given ARC's Seller Central account is connected and box FBA15MRYZWHR is in it. When Amazon changes its status to Receiving. Then the box shows "Receiving (Amazon)" within 1 hour, with the time it was last updated.
+- **AC1** Given Caemora's Seller Central account is connected and box FBA15MRYZWHR is in it. When Amazon changes its status to Receiving. Then the box shows "Receiving (Amazon)" with the time it was last updated, never more than an hour behind when someone opens Shipments or the box (and at least once a day otherwise; Vercel's plan runs scheduled jobs once a day). Admins and the India team can press **Check Amazon now**.
 - **AC2** Given Amazon reports FBA15MRYZWHR as Closed with 45 units shipped and 43 received. Then the receipt (SHP-02) fills in 43 received and 2 short, marked "from Amazon", and data entry only adds the remark.
-- **AC3** Given the app has 45 units on the box but Amazon shows 40 shipped. Then a warning flag "Units sent don't match Amazon" is raised.
+- **AC3** Given the app has 45 units on the box but Amazon shows 40 shipped (or a product isn't on the Amazon shipment). Then a warning flag "Units sent don't match Amazon" is raised, and the box is not received automatically.
 - **AC4** Given Amazon cannot be reached for 24 hours. Then each box shows its last update time, an info flag is raised, and manual receiving still works.
 - **AC5** Given a company's Seller Central account is not connected. Then its boxes are received by hand as today and marked "Manual".
 
@@ -1475,6 +1475,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 24 Dec 2026 | PRD-29 product cost and courier locked once entered (super admin changes; others request with a reason); UI-08 company dropdown everywhere; PUR-20 month totals on Purchases; REC-13..REC-15 month at a glance, ₹/£ chart and paid from each company on Reconciliation; SUP-15 suppliers on a world map; AGD-11 agenda as a paper document with confirmed attendance; AGD-12 past meetings as minutes |
 | 24 Dec 2026 | SAL-04..SAL-07 VAT tab under Sales: VAT by quarter from the sales entered (Flat Rate: rate × sales incl. VAT), key deadlines (one month and 7 days after each quarter), VAT recorded as paid, quarters per company, registration watch (£90,000 / £230,000) |
 | 24 Dec 2026 | FX-03 the month's Wise rate as "£1 = ₹…" with where it comes from, called out when more than 10% from the ECB rate with the payment that doesn't fit, and kept up to date as payments change; PAY-13 a rupee payment more than 10% from the ECB rate is refused |
+| 18 Dec 2026 | SHP-06 built for Caemora first: FBA box status and units received from Amazon Seller Central; receipt filled in when Amazon closes the shipment; units checked against Amazon; Manual for companies not connected (ARC, Goenche later, each with its own account). Company list corrected to CMR, ARC, GOE; AC1 is "within an hour when someone looks, daily otherwise" because of Vercel's once-a-day jobs |
 | 22 Dec 2026 | SHP-16 Shipments ordered by purchase date (newest first) with the purchase date and time on each card, instead of the date sent |
 | 22 Dec 2026 | PAY-10 change a payment (amount, details) and the boxes it paid; PAY-11 a paid box shows how it was paid (method, transaction number, date, the whole payment) on the box, Reconciliation and Purchases |
 | 21 Dec 2026 | PRD-28 lines and arrows from a parent to its variants (Products catalogue and the parent's page) |

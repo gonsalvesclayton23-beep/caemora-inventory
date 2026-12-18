@@ -3,6 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
 import { getProfile, isStaff } from '@/lib/auth';
 import { adminClient, syncTracking } from '@/lib/tracking-sync';
+import { syncAmazon } from '@/lib/amazon-sync';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { friendlyError, type Result } from '@/lib/data';
@@ -208,4 +209,14 @@ export async function refreshTracking(shipmentId: number): Promise<Result> {
   revalidatePath(`/shipments/${shipmentId}`);
   revalidatePath('/shipments');
   return r.error ? { error: `Couldn't get tracking: ${r.error}` } : { ok: true, status: 'Updated.' };
+}
+
+/** SHP-06 AC1: "Check Amazon now" on a box: ask Seller Central at once. */
+export async function refreshAmazon(shipmentId: number): Promise<Result> {
+  const me = await getProfile();
+  if (!me || !isStaff(me)) return { error: 'Only admins and the India team can check Amazon.' };
+  const r = await syncAmazon(adminClient(), [shipmentId]);
+  revalidatePath(`/shipments/${shipmentId}`);
+  revalidatePath('/shipments');
+  return r.error ? { error: `Couldn't get Amazon's status: ${r.error}` } : { ok: true, status: 'Updated.' };
 }

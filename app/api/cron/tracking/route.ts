@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { adminClient, syncTracking } from '@/lib/tracking-sync';
+import { syncAmazon } from '@/lib/amazon-sync';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -15,5 +16,6 @@ export async function GET(req: Request) {
   }
   const admin = adminClient();
   const r = await syncTracking(admin, 'due');
-  return NextResponse.json(r, { status: r.error ? 500 : 200 });
+  const a = await syncAmazon(admin, 'due');   // SHP-06: FBA boxes' status from Amazon Seller Central, in the same daily job
+  return NextResponse.json({ ...r, amazon: a }, { status: r.error || a.error ? 500 : 200 });
 }

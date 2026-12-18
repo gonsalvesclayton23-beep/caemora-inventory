@@ -40,6 +40,8 @@ export const RULE_LABELS: Record<string, string> = {
   long_in_transit: 'In transit too long',
   duplicate_tracking: 'Duplicate tracking no.',
   missing_tracking: 'No tracking number',
+  amazon_units_mismatch: "Units sent don't match Amazon",   // SHP-06 AC3
+  amazon_unreachable: 'Amazon not answering',              // SHP-06 AC4
   unconfirmed_payment: 'Unconfirmed payment',
   payment_missing_reference: 'Payment without reference',
   settled_month_edit: 'Edit to settled month',

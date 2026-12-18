@@ -71,6 +71,7 @@ $PSQL -d caemora_test -f supabase/tests/payment_change.sql >/dev/null
 $PSQL -d caemora_test -f supabase/tests/cost_lock_attendance.sql >/dev/null
 $PSQL -d caemora_test -f supabase/tests/vat.sql >/dev/null
 $PSQL -d caemora_test -f supabase/tests/fx_checks.sql >/dev/null
+$PSQL -d caemora_test -f supabase/tests/amazon_inbound.sql >/dev/null
 # MRG-09 AC6: upgrade a database that already has margin lines
 $PSQL -d postgres -c "drop database if exists caemora_upgrade" -c "create database caemora_upgrade"
 $PSQL -d caemora_upgrade -f supabase/tests/auth_stub.sql
