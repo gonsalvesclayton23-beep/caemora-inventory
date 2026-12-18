@@ -67,15 +67,35 @@ export function parseItems(json: any): AmazonItem[] {
   }));
 }
 
+/** Amazon's own words from an error answer, e.g. "QuotaExceeded: You exceeded your quota…" (no keys are ever in it). */
+export function amazonSays(body: string): string {
+  try {
+    const j = JSON.parse(body);
+    const e = j?.errors?.[0];
+    const text = e ? [e.code, e.message].filter(Boolean).join(': ') : [j?.error, j?.error_description].filter(Boolean).join(': ');
+    return String(text).slice(0, 200);
+  } catch { return ''; }
+}
+
+/** UI-09 / SHP-06: background checks wait their turn, so pages opened together don't all ask Amazon at once. */
+export const RETRY_AFTER_MINUTES = 2;          // since the last try
+export const RETRY_AFTER_FAILURE_MINUTES = 10; // since a try Amazon refused
+export function shouldTry(conn: { last_tried_at: string | null; last_error: string | null } | null, now = new Date(), pressed = false): boolean {
+  if (pressed || !conn?.last_tried_at) return true;
+  const mins = (now.getTime() - new Date(conn.last_tried_at).getTime()) / 60_000;
+  return mins >= (conn.last_error ? RETRY_AFTER_FAILURE_MINUTES : RETRY_AFTER_MINUTES);
+}
+
 /** A plain-English reason when Amazon refuses (shown on the box and in the 24-hour warning). */
 export function amazonError(code: string, status: number, body: string): string {
   if (/invalid_grant|unauthorized_client/i.test(body)) {
     return `Amazon no longer accepts ${code}'s key: in Seller Central → Apps and Services → Develop Apps, authorise CIMS again and replace ${tokenEnvName(code)} in Vercel.`;
   }
   if (/invalid_client/i.test(body)) return 'Amazon does not accept the app keys: check SPAPI_CLIENT_ID and SPAPI_CLIENT_SECRET in Vercel.';
-  if (status === 403) return `Amazon refused access for ${code} (403): check the app has the Amazon Fulfilment role and is authorised.`;
-  if (status === 429) return 'Amazon is busy (too many requests): it will be tried again.';
-  return `Amazon answered ${status}.`;
+  if (status === 403) return `Amazon refused access for ${code} (403${amazonSays(body) ? `: ${amazonSays(body)}` : ''}): check the app has the Amazon Fulfilment role and is authorised.`;
+  const says = amazonSays(body);
+  if (status === 429) return `Amazon asked CIMS to slow down (too many requests${says ? `: ${says}` : ''}); it is tried again in a few minutes.`;
+  return `Amazon answered ${status}${says ? `: ${says}` : ''}.`;
 }
 
 /** What a box shows (AC1, AC4, AC5). */

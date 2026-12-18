@@ -77,3 +77,22 @@ test('SHP-06: the keys stay on the server (never NEXT_PUBLIC_, never in the brow
   assert.doesNotMatch(read('components/AmazonStatus.tsx'), /process\.env/);
   assert.doesNotMatch(sync + read('lib/amazon.ts'), /NEXT_PUBLIC_SPAPI/);
 });
+
+test('SHP-06 (18 Dec 2026, after first use): Amazon\'s own words are shown when it refuses, and background checks wait their turn', async () => {
+  const { amazonSays, shouldTry, RETRY_AFTER_MINUTES, RETRY_AFTER_FAILURE_MINUTES } = await import('../lib/amazon');
+  const body = '{"errors":[{"code":"QuotaExceeded","message":"You exceeded your quota for the requested resource."}]}';
+  assert.equal(amazonSays(body), 'QuotaExceeded: You exceeded your quota for the requested resource.');
+  assert.match(amazonError('CMR', 429, body), /slow down \(too many requests: QuotaExceeded/);
+  assert.match(amazonError('CMR', 400, '{"errors":[{"code":"InvalidInput","message":"Invalid ShipmentId"}]}'), /Amazon answered 400: InvalidInput: Invalid ShipmentId\./);
+  assert.equal(RETRY_AFTER_MINUTES, 2); assert.equal(RETRY_AFTER_FAILURE_MINUTES, 10);
+  const t = (mins: number) => new Date(now.getTime() - mins * 60_000).toISOString();
+  assert.equal(shouldTry(null, now), true);
+  assert.equal(shouldTry({ last_tried_at: t(1), last_error: null }, now), false, 'another page just asked');
+  assert.equal(shouldTry({ last_tried_at: t(3), last_error: null }, now), true);
+  assert.equal(shouldTry({ last_tried_at: t(5), last_error: 'busy' }, now), false, 'Amazon just refused');
+  assert.equal(shouldTry({ last_tried_at: t(5), last_error: 'busy' }, now, true), true, 'Check Amazon now always asks');
+  const sync = read('lib/amazon-sync.ts');
+  assert.match(sync, /which === 'due' && !shouldTry/);
+  assert.match(sync, /retry-after/);
+  assert.match(sync, /tokens\.set\(code, \{ token, until: Date\.now\(\) \+ 50 \* 60_000 \}\)/);
+});
