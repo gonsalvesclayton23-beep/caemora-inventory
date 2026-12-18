@@ -36,5 +36,5 @@ test('SHP-17 AC5: once entered, only the super admin can change it: others see i
   assert.match(form, /🔒 \{s\.amazon_shipment_id\}/);
   assert.match(read('app/(app)/shipments/[id]/page.tsx'), /superAdmin=\{isSuperAdmin\(me\)\}/);
   assert.match(actions, /cur\.amazon_shipment_id && !\(me && isSuperAdmin\(me\)\)/);
-  assert.match(read('supabase/migrations/20261224000060_amazon_inbound.sql'), /Only the super admin can change the Amazon shipment ID once it is entered/);
+  assert.match(read('supabase/migrations/20261224000061_amazon_id_lock.sql'), /Only the super admin can change the Amazon shipment ID once it is entered/);
 });
