@@ -256,7 +256,7 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
           ))}
         </section>
       )}
-      <ReceiveForm shipment={s} contents={contents as any} canEdit={me.role !== 'viewer'} admin={isAdmin(me)} />
+      <ReceiveForm shipment={s} contents={contents as any} canEdit={me.role !== 'viewer'} admin={isAdmin(me)} superAdmin={isSuperAdmin(me)} />
       {/* SUP-03: the courier's own bill for this box */}
       <section className="card space-y-3">
         <h2 className="font-medium">Courier invoice</h2>

@@ -17,7 +17,7 @@ const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'nume
  * SHP-02/SHP-08 receipts, per box (PUR-06). "Received" is what arrived (defective included); short = sent − received.
  * Counts can be entered and corrected at any time, settled months included. While the box is In transit its contents can change.
  */
-export default function ReceiveForm({ shipment: s, contents, canEdit, admin }: { shipment: any; contents: ContentRow[]; canEdit: boolean; admin: boolean }) {
+export default function ReceiveForm({ shipment: s, contents, canEdit, admin, superAdmin = false }: { shipment: any; contents: ContentRow[]; canEdit: boolean; admin: boolean; superAdmin?: boolean }) {
   const [state, action, pending] = useActionState(saveShipment, null);
   const inTransit = s.status === 'in_transit';
   const total = contents.reduce((t, c) => t + c.qty, 0);
@@ -44,6 +44,10 @@ export default function ReceiveForm({ shipment: s, contents, canEdit, admin }: {
         </label>
         <label><span className="label">Received date</span><input type="date" name="received_on" defaultValue={s.received_on ?? ''} className="input" /></label>
         <label><span className="label">Received by, e.g. Amazon</span><input name="received_by" defaultValue={s.received_by ?? ''} className="input" /></label>
+        {/* SHP-17: added here when blank; once entered only the super admin changes it (AC5) */}
+        {amazon && (!s.amazon_shipment_id || superAdmin
+          ? <label><span className="label">Amazon shipment ID, e.g. FBA15MRYZWHR</span><input name="amazon_shipment_id" defaultValue={s.amazon_shipment_id ?? ''} placeholder="FBA…" className="input uppercase" /></label>
+          : <div><span className="label">Amazon shipment ID</span><div className="py-2" title="Only the super admin can change it">🔒 {s.amazon_shipment_id}</div></div>)}
         <label><span className="label">Tracking no.</span><input name="tracking_no" defaultValue={s.tracking_no ?? ''} className="input" /></label>
         <label><span className="label">Courier</span><input name="courier" defaultValue={s.courier ?? ''} className="input" /></label>
         <label><span className="label">Box weight (kg)</span><input name="weight_kg" inputMode="decimal" defaultValue={s.weight_kg ?? ''} placeholder="Not entered" className="input" /></label>
