@@ -91,3 +91,11 @@ export function amazonBoxView(b: { company_code: string | null; amazon_shipment_
     fromAmazon: !!row.received_by_amazon,
   };
 }
+
+/** SHP-17: an Amazon shipment ID as typed on a box, e.g. "fba15mryzwhr " → FBA15MRYZWHR; blank clears it. */
+export function checkFbaId(raw: string | null | undefined): { id: string | null } | { error: string } {
+  const id = String(raw ?? '').replace(/\s+/g, '').toUpperCase();
+  if (!id) return { id: null };
+  if (!/^FBA[0-9A-Z]{5,12}$/.test(id)) return { error: `"${String(raw).trim()}" doesn't look like an Amazon shipment ID: it starts with FBA, e.g. FBA15MRYZWHR.` };
+  return { id };
+}

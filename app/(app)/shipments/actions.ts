@@ -4,6 +4,7 @@ import { after } from 'next/server';
 import { getProfile, isStaff } from '@/lib/auth';
 import { adminClient, syncTracking } from '@/lib/tracking-sync';
 import { syncAmazon } from '@/lib/amazon-sync';
+import { checkFbaId } from '@/lib/amazon';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { friendlyError, type Result } from '@/lib/data';
@@ -68,10 +69,27 @@ export async function saveShipment(_: unknown, form: FormData): Promise<Result> 
   // SHP-08: where the box went (only an admin sees this field; the database also refuses anyone else)
   const destination = s('destination');
   if (destination === 'amazon' || destination === 'home') patch.destination = destination;
+  // SHP-17: the Amazon shipment ID can be added or corrected on the box; Amazon is then asked about it afresh (SHP-06)
+  let amazonChanged = false;
+  if (form.has('amazon_shipment_id')) {
+    const fba = checkFbaId(s('amazon_shipment_id'));
+    if ('error' in fba) return { error: fba.error };
+    const { data: cur } = await supabase.from('shipments').select('amazon_shipment_id, box_no, company_code').eq('id', id).maybeSingle();
+    if (cur && (cur.amazon_shipment_id ?? null) !== fba.id) {
+      if (fba.id) {
+        const { data: others } = await supabase.from('shipments').select('id, box_no, company_code').eq('amazon_shipment_id', fba.id).neq('id', id);
+        if (others?.some((o) => o.company_code !== cur.company_code)) return { error: `${fba.id} belongs to another company's boxes: an Amazon shipment is in one Seller Central account.` };
+        if (others?.some((o) => (o.box_no ?? null) === (cur.box_no ?? null))) return { error: `Another box is already ${fba.id}${cur.box_no ? ` box ${cur.box_no}` : ''}.` };
+      }
+      patch.amazon_shipment_id = fba.id;
+      amazonChanged = !!fba.id;
+    }
+  }
   const { error } = await supabase.from('shipments').update(patch).eq('id', id);
   if (error) return { error: friendlyError(error) };
   // SHP-15 AC1: a box with a tracking number starts (or keeps) being tracked
   if (patch.tracking_no) after(() => syncTracking(adminClient(), [id]).then(() => undefined));
+  if (amazonChanged) after(() => syncAmazon(adminClient(), [id]).then(() => undefined));
 
   revalidatePath('/shipments');
   revalidatePath(`/shipments/${id}`);

@@ -44,6 +44,7 @@ export default function ReceiveForm({ shipment: s, contents, canEdit, admin }: {
         </label>
         <label><span className="label">Received date</span><input type="date" name="received_on" defaultValue={s.received_on ?? ''} className="input" /></label>
         <label><span className="label">Received by, e.g. Amazon</span><input name="received_by" defaultValue={s.received_by ?? ''} className="input" /></label>
+        {amazon && <label><span className="label">Amazon shipment ID, e.g. FBA15MRYZWHR</span><input name="amazon_shipment_id" defaultValue={s.amazon_shipment_id ?? ''} placeholder="FBA…" className="input uppercase" /></label>}
         <label><span className="label">Tracking no.</span><input name="tracking_no" defaultValue={s.tracking_no ?? ''} className="input" /></label>
         <label><span className="label">Courier</span><input name="courier" defaultValue={s.courier ?? ''} className="input" /></label>
         <label><span className="label">Box weight (kg)</span><input name="weight_kg" inputMode="decimal" defaultValue={s.weight_kg ?? ''} placeholder="Not entered" className="input" /></label>
