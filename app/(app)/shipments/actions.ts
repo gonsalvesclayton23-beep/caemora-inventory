@@ -1,7 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
-import { getProfile, isStaff } from '@/lib/auth';
+import { getProfile, isStaff, isSuperAdmin } from '@/lib/auth';
 import { adminClient, syncTracking } from '@/lib/tracking-sync';
 import { syncAmazon } from '@/lib/amazon-sync';
 import { checkFbaId } from '@/lib/amazon';
@@ -76,6 +76,9 @@ export async function saveShipment(_: unknown, form: FormData): Promise<Result> 
     if ('error' in fba) return { error: fba.error };
     const { data: cur } = await supabase.from('shipments').select('amazon_shipment_id, box_no, company_code').eq('id', id).maybeSingle();
     if (cur && (cur.amazon_shipment_id ?? null) !== fba.id) {
+      // AC5: once entered, only the super admin changes it (the database refuses anyone else too)
+      const me = await getProfile();
+      if (cur.amazon_shipment_id && !(me && isSuperAdmin(me))) return { error: `Only the super admin can change the Amazon shipment ID once it is entered (it is ${cur.amazon_shipment_id}).` };
       if (fba.id) {
         const { data: others } = await supabase.from('shipments').select('id, box_no, company_code').eq('amazon_shipment_id', fba.id).neq('id', id);
         if (others?.some((o) => o.company_code !== cur.company_code)) return { error: `${fba.id} belongs to another company's boxes: an Amazon shipment is in one Seller Central account.` };

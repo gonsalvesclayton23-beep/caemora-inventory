@@ -98,6 +98,24 @@ select expect((select count(*) = 0 from flags where rule = 'amazon_unreachable' 
 -- SHP-06 AC5 (server side): a company with no key is never asked, so its boxes have no Amazon row and are received by hand
 select expect((select count(*) = 0 from amazon_inbound where company_code = 'ARC'), 'SHP-06 AC5: ARC is not connected');
 
+-- SHP-17 AC5: once entered, only the super admin changes the Amazon shipment ID; anyone who edits boxes adds a blank one
+insert into shipments (period_month, company_code, channel, created_on, destination, amazon_shipment_id, tracking_no)
+values ('2028-04-01', 'CMR', 'FBA', '2028-04-03', 'amazon', 'FBA15LOCKED1', 'TRK-SHP17');
+insert into shipments (period_month, company_code, channel, created_on, destination, box_no, tracking_no)
+values ('2028-04-01', 'CMR', 'FBA', '2028-04-03', 'home', 'SHP17-BLANK', 'TRK-SHP17B');
+set role authenticated; select test_as(tanvi());
+update shipments set amazon_shipment_id = 'FBA15ADDED01' where box_no = 'SHP17-BLANK';
+select expect((select amazon_shipment_id = 'FBA15ADDED01' from shipments where box_no = 'SHP17-BLANK'), 'SHP-17 AC5: data entry adds a missing Amazon shipment ID');
+select expect_error($$update shipments set amazon_shipment_id = 'FBA15CHANGED' where amazon_shipment_id = 'FBA15LOCKED1'$$, '%Only the super admin can change the Amazon shipment ID%');
+select expect_error($$update shipments set amazon_shipment_id = null where amazon_shipment_id = 'FBA15LOCKED1'$$, '%Only the super admin%');
+select test_as(clayton());
+select expect_error($$update shipments set amazon_shipment_id = 'FBA15CHANGED' where amazon_shipment_id = 'FBA15LOCKED1'$$, '%Only the super admin%');
+update shipments set notes = 'other details still change' where amazon_shipment_id = 'FBA15LOCKED1';
+select test_as('00000000-0000-0000-0000-0000000000b5');
+update shipments set amazon_shipment_id = 'FBA15CHANGED' where amazon_shipment_id = 'FBA15LOCKED1';
+select expect((select count(*) = 1 from shipments where amazon_shipment_id = 'FBA15CHANGED'), 'SHP-17 AC5: the super admin changes it');
+reset role; select test_as(null);
+
 -- a box whose FBA ID changes is looked up afresh
 update shipments set amazon_shipment_id = 'FBA15MISMATCX' where amazon_shipment_id = 'FBA15MISMATCH';
 select expect((select count(*) = 0 from amazon_inbound a join shipments s on s.id = a.shipment_id where s.amazon_shipment_id = 'FBA15MISMATCX'),

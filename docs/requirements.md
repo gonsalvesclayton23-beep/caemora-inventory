@@ -244,7 +244,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | SHP-14 | A box shows its supplier(s): name (linked to the supplier's page), supplier ID, type, place, contact, phone, email, lead time and payment terms | All | Built |
 | SHP-15 | Live tracking: a box's UK tracking number shows the carrier (worked out from the number) and its latest status from the carrier, refreshed daily and whenever Shipments or a box is opened more than 4 hours after the last check, until delivered, with a Refresh button; "Delivered, not received yet" stands out | All (refresh: staff) | Built |
 | SHP-16 | Shipments lists boxes by when their purchase was entered, newest first, with that date and time on each card | All | Built |
-| SHP-17 | Add or correct a box's Amazon shipment ID on the box page (capitals; FBA… only; not one already on another company's box or another box with the same box no.); Amazon is then asked about it afresh | Admin, Data entry | Built |
+| SHP-17 | Add a box's missing Amazon shipment ID on the box page (capitals; FBA… only; not one already on another company's box or another box with the same box no.); once entered, only the super admin can change it; Amazon is then asked about it afresh | Add: Admin, Data entry; change: Super admin | Built |
 | SUP-04 | A reason is required when courier or price is above the supplier's last line; box ₹/kg shown on the box | Admin, Data entry | Built |
 | LOS-05 | Refunds & losses: one register; reason (admin list), source linked to its record, value at landed cost (£ and ₹), "Value needed"; shortage case outcomes create losses | All (edit: Admin, Data entry) | Built |
 | LOS-06 | Reimbursements against a loss (£ or ₹, units); gross − reimbursed = net; units still open | All (edit: Admin, Data entry) | Built |
@@ -879,14 +879,15 @@ This uses Amazon's Selling Partner API (Fulfillment Inbound: getShipments and ge
 - **AC4** Given Amazon cannot be reached for 24 hours. Then each box shows its last update time, an info flag is raised, and manual receiving still works.
 - **AC5** Given a company's Seller Central account is not connected. Then its boxes are received by hand as today and marked "Manual".
 
-### SHP-17  Add or correct a box's Amazon shipment ID  \[Built\]
+### SHP-17  Add a box's Amazon shipment ID; only the super admin changes it  \[Built\]
 
 **As** the UK admin **I want** to type or correct the Amazon shipment ID on a box after it was made **so that** its Amazon status (SHP-06) can be looked up without making the box again.
 
 - **AC1** Given a Caemora FBA box. When I type fba15mryzwhr in **Amazon shipment ID** on the box and save. Then it is saved as FBA15MRYZWHR.
 - **AC2** Given I type 15MRYZWHR. When I save. Then it is refused: "doesn't look like an Amazon shipment ID: it starts with FBA, e.g. FBA15MRYZWHR".
 - **AC3** Given FBA15MRYZWHR is already on an ARC box, or on another Caemora box with the same box no. When I save it on this box. Then it is refused, saying why.
-- **AC4** Given I change the ID. Then the box's Amazon status starts again and Amazon is asked about the new ID at once.
+- **AC4** Given the ID is added or changed. Then the box's Amazon status starts again and Amazon is asked about the new ID at once.
+- **AC5** Given a box already has its Amazon shipment ID. Then only the super admin can change or remove it: admins and the India team see it with a 🔒, and the server and the database refuse a change from anyone else.
 
 ### SHP-07  Courier tracking link (DPD, Parcelforce, Royal Mail)  \[Proposed\]
 
@@ -1486,7 +1487,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 24 Dec 2026 | SAL-04..SAL-07 VAT tab under Sales: VAT by quarter from the sales entered (Flat Rate: rate × sales incl. VAT), key deadlines (one month and 7 days after each quarter), VAT recorded as paid, quarters per company, registration watch (£90,000 / £230,000) |
 | 24 Dec 2026 | FX-03 the month's Wise rate as "£1 = ₹…" with where it comes from, called out when more than 10% from the ECB rate with the payment that doesn't fit, and kept up to date as payments change; PAY-13 a rupee payment more than 10% from the ECB rate is refused |
 | 18 Dec 2026 | SHP-06 built for Caemora first: FBA box status and units received from Amazon Seller Central; receipt filled in when Amazon closes the shipment; units checked against Amazon; Manual for companies not connected (ARC, Goenche later, each with its own account). Company list corrected to CMR, ARC, GOE; AC1 is "within an hour when someone looks, daily otherwise" because of Vercel's once-a-day jobs |
-| 18 Dec 2026 | SHP-17 the Amazon shipment ID can be added or corrected on a box's page (it could only be typed when the box was made) |
+| 18 Dec 2026 | SHP-17 the Amazon shipment ID can be added on a box's page when it is missing (it could only be typed when the box was made); once entered only the super admin can change it (Clayton, same day) |
 | 22 Dec 2026 | SHP-16 Shipments ordered by purchase date (newest first) with the purchase date and time on each card, instead of the date sent |
 | 22 Dec 2026 | PAY-10 change a payment (amount, details) and the boxes it paid; PAY-11 a paid box shows how it was paid (method, transaction number, date, the whole payment) on the box, Reconciliation and Purchases |
 | 21 Dec 2026 | PRD-28 lines and arrows from a parent to its variants (Products catalogue and the parent's page) |
