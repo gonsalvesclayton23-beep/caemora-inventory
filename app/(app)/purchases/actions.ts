@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { friendlyError, type Result } from '@/lib/data';
 import { duplicateMessage, findDuplicates } from '@/lib/duplicates';
 import { validateWeight } from '@/lib/supplier';
-import { boxDestination, catalogueCost } from '@/lib/purchaseEntry';
+import { boxDestination, offCatalogue, purchaseProblems } from '@/lib/purchaseEntry';
 
 export interface ProductHit {
   id: number;
@@ -15,8 +15,10 @@ export interface ProductHit {
   cae_code?: string;
   agreed_courier_per_unit: number | null;
   agreed_courier_currency: string;
-  agreed_unit_price: number | null;       // PUR-16: the catalogue's figures, used (locked) on a purchase
+  agreed_unit_price: number | null;       // PUR-16: the catalogue's figures, filled in on a purchase (PUR-22: typed over with a reason)
   agreed_price_currency: string;
+  variant_of?: number | null;             // PUR-21: a variant is bought as itself
+  variant_label?: string | null;
   listings: { id: number; company_code: string; channel: string; fnsku: string | null; asin: string | null; sku: string | null }[];
   last: { unit_price: number | null; courier_per_unit: number; currency: 'INR' | 'GBP'; period_month: string } | null;
   /** SUP-04: each supplier's last stock line for the product (vendor id → line) */
@@ -28,21 +30,23 @@ export async function searchProducts(q: string): Promise<ProductHit[]> {
   const term = q.trim();
   if (term.length < 1) return [];   // PRD-09: from the first letter
   const supabase = await createClient();
-  const select = 'id, name, parent_name, cae_code, agreed_unit_price, agreed_price_currency, agreed_courier_per_unit, agreed_courier_currency, listings(id, company_code, channel, fnsku, asin, sku)';
+  const select = 'id, name, parent_name, cae_code, variant_of, variant_label, agreed_unit_price, agreed_price_currency, agreed_courier_per_unit, agreed_courier_currency, listings(id, company_code, channel, fnsku, asin, sku)';
   const safe = term.replace(/[%,()"\\]/g, ' ');
 
   const [byName, byCode] = await Promise.all([
-    supabase.from('products').select(select).eq('active', true).eq('category', 'stock').is('variant_of', null).or(`name.ilike.%${safe}%,parent_name.ilike.%${safe}%,cae_code.ilike.%${safe}%`).order('name').limit(200),   // PRD-15: parent and CAE ID too
+    supabase.from('products').select(select).eq('active', true).eq('category', 'stock').or(`name.ilike.%${safe}%,parent_name.ilike.%${safe}%,cae_code.ilike.%${safe}%`).order('name').limit(200),   // PRD-15: parent and CAE ID too
     supabase.from('listings').select('product_id').or(`fnsku.ilike."${safe}%",asin.ilike."${safe}%"`).limit(20),
   ]);
   const ids = new Set((byName.data ?? []).map((p: any) => p.id));
   const extraIds = (byCode.data ?? []).map((l: any) => l.product_id).filter((id: number) => !ids.has(id));
-  // PRD-25 AC1: a purchase is of the parent product (the single unit): a variant's FNSKU or ASIN finds its parent
-  const coded = extraIds.length ? (await supabase.from('products').select('id, variant_of').in('id', extraIds)).data ?? [] : [];
-  const wanted = [...new Set(coded.map((p: any) => (p.variant_of ?? p.id) as number))].filter((id) => !ids.has(id));
-  const extra = wanted.length ? (await supabase.from('products').select(select).is('variant_of', null).in('id', wanted)).data ?? [] : [];
+  // PUR-21 AC1 (was PRD-25 AC1, which found the parent): a variant's FNSKU or ASIN finds the variant itself
+  const wanted = [...new Set(extraIds as number[])];
+  const extra = wanted.length ? (await supabase.from('products').select(select).eq('active', true).eq('category', 'stock').in('id', wanted)).data ?? [] : [];
   // names starting with what was typed come first, then names containing it (PRD-09)
   const t = term.toLowerCase();
+  const parentIds = [...new Set([...(byName.data ?? []), ...extra].map((p: any) => p.variant_of).filter((x: number | null) => x != null))];
+  const parents = new Map(parentIds.length ? ((await supabase.from('products').select('id, name').in('id', parentIds)).data ?? []).map((p: any) => [p.id, p.name]) : []);
+  for (const p of [...(byName.data ?? []), ...extra] as any[]) if (p.variant_of != null) p.parent_name = parents.get(p.variant_of) ?? p.parent_name;
   const named = ((byName.data ?? []) as any[]).sort((a, b) => Number(!a.name.toLowerCase().startsWith(t)) - Number(!b.name.toLowerCase().startsWith(t)));
   const products = [...extra, ...named] as any[];
   if (!products.length) return [];
@@ -108,28 +112,32 @@ export interface PurchaseInput {
   invoiceDate: string;
   shipment: { mode: 'none' } | { mode: 'existing'; id: number } |
     { mode: 'new'; boxNo: string; amazonShipmentId: string; trackingNo: string; courier: string; createdOn: string; weightKg: string; destination: string; address?: string };
-  lines: { productId: number; listingId: number | null; description: string; qty: number; unitPrice: number | null; courierPerUnit: number; remarks: string; increaseReason?: string }[];
+  lines: { productId: number; listingId: number | null; description: string; qty: number; unitPrice: number | null; courierPerUnit: number; remarks: string; increaseReason?: string;
+    catalogueReason?: string }[];   // PUR-22: why the price or courier isn't the catalogue's
   invoiceFile?: { path: string; name: string; type: string; size: number } | null;
 }
 
 export async function savePurchase(input: PurchaseInput) {
   const supabase = await createClient();
-  if (!input.lines.length) return { error: 'Add at least one product.' };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.invoiceDate)) return { error: 'Enter the invoice date.' };
-  input.month = `${input.invoiceDate.slice(0, 7)}-01`; // INV-01: filed in the invoice's month
-  if (input.lines.some((l) => !(l.qty > 0))) return { error: 'Every line needs a quantity.' };
-  // PUR-16 AC2: price and courier per unit are taken from the Products catalogue here, whatever the browser sent
-  const { data: cat } = await supabase.from('products').select('id, name, variant_of, agreed_unit_price, agreed_price_currency, agreed_courier_per_unit, agreed_courier_currency')
+  // PUR-22: the price and courier typed are kept; one that isn't the catalogue's agreed figure needs a reason (and is flagged)
+  const { data: cat } = await supabase.from('products').select('id, name, agreed_unit_price, agreed_price_currency, agreed_courier_per_unit, agreed_courier_currency')
     .in('id', [...new Set(input.lines.map((l) => l.productId))]);
   const byId = new Map((cat ?? []).map((p: any) => [p.id, p]));
-  for (const l of input.lines) {
-    const p = byId.get(l.productId);
-    if (!p) return { error: `${l.description}: not in the Products catalogue.` };
-    if (p.variant_of != null) return { error: `${p.name} is a variant: buy its parent product (the single unit).` };   // PRD-25 AC1
-    const c = catalogueCost(p, input.currency);
-    if ('error' in c) return { error: `${p.name}: ${c.error}` };
-    l.unitPrice = c.unitPrice; l.courierPerUnit = c.courierPerUnit;
-  }
+  const offBy = new Map<number, string | null>();
+  input.lines.forEach((l, i) => { const p = byId.get(l.productId); offBy.set(i, p ? offCatalogue(p, input.currency, l.unitPrice, l.courierPerUnit ?? 0) : null); });
+  // PUR-24: every problem at once
+  const problems = [
+    ...input.lines.filter((l) => !byId.has(l.productId)).map((l) => `${l.description}: not in the Products catalogue.`),
+    ...purchaseProblems({
+      invoiceDate: input.invoiceDate, newBox: input.shipment.mode === 'new',
+      destination: input.shipment.mode === 'new' ? input.shipment.destination : '', amazonShipmentId: input.shipment.mode === 'new' ? input.shipment.amazonShipmentId : '',
+      lines: input.lines.map((l, i) => ({ name: byId.get(l.productId)?.name ?? l.description, qty: l.qty, price: l.unitPrice, courier: l.courierPerUnit ?? 0,
+        off: offBy.get(i) ?? null, reason: l.catalogueReason ?? '', increase: null, increaseReason: '' })),
+    }),
+  ];
+  if (input.shipment.mode === 'new') { const w = validateWeight(input.shipment.weightKg, { optional: true }); if ('error' in w) problems.push(w.error); }
+  if (problems.length) return { error: problems.join(' '), errors: problems };
+  input.month = `${input.invoiceDate.slice(0, 7)}-01`; // INV-01: filed in the invoice's month
 
   let shipmentId: number | null = null;
   if (input.shipment.mode === 'existing') shipmentId = input.shipment.id;
@@ -150,12 +158,13 @@ export async function savePurchase(input: PurchaseInput) {
     shipmentId = data.id;
   }
 
-  const { error } = await supabase.from('purchase_lines').insert(input.lines.map((l) => ({
+  const { error } = await supabase.from('purchase_lines').insert(input.lines.map((l, i) => ({ off: offBy.get(i), l })).map(({ off, l }) => ({
     period_month: input.month, shipment_id: shipmentId, product_id: l.productId, listing_id: l.listingId,
     company_code: input.company, vendor_id: input.vendorId, description: l.description, qty: l.qty,
     unit_price: l.unitPrice, currency: input.currency, courier_per_unit: l.courierPerUnit || 0,
     invoice_no: input.invoiceNo.trim() || null, invoice_date: input.invoiceDate || null, remarks: l.remarks || null,
     increase_reason: l.increaseReason?.trim() || null,   // SUP-04
+    catalogue_reason: off ? l.catalogueReason?.trim() || null : null,   // PUR-22
   })));
   if (error) {
     // SHP-09: only the empty box just made here is removed (the database refuses anything else)
@@ -176,9 +185,9 @@ export async function savePurchase(input: PurchaseInput) {
   redirect(`/purchases?month=${input.month}&saved=${input.lines.length}`);
 }
 
-// PUR-16 AC2: price, courier per unit and currency come from the catalogue and are not edited on a line
+// PUR-16 AC2 / PUR-19: price, courier per unit and currency are not edited on a saved line (PUR-22: its reason can be)
 const LINE_FIELDS = ['qty', 'invoice_no', 'invoice_date', 'defective_qty', 'short_qty',
-  'checked_by', 'remarks', 'remarks_2', 'company_code', 'vendor_id', 'amazon_case_id', 'reimbursement_id', 'reimbursed_gbp', 'increase_reason'] as const;
+  'checked_by', 'remarks', 'remarks_2', 'company_code', 'vendor_id', 'amazon_case_id', 'reimbursement_id', 'reimbursed_gbp', 'increase_reason', 'catalogue_reason'] as const;
 
 export async function updateLine(_: unknown, form: FormData): Promise<Result> {
   const supabase = await createClient();

@@ -11,5 +11,6 @@ test('UI-09 AC1: saving a purchase goes back to Purchases: the form passes Next.
 });
 
 test('UI-09 AC2: a real problem is still shown on the form', () => {
-  assert.match(form, /if \(res\?\.error\) setError\(res\.error\);/);
+  // Changed 19 Dec 2026 by PUR-24: every problem the server finds is shown, as a list
+  assert.match(form, /if \(res\?\.error\) setErrors\(\(res as \{ errors\?: string\[\] \}\)\.errors \?\? \[res\.error\]\);/);
 });

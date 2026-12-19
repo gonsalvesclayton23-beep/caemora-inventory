@@ -32,6 +32,7 @@ export const RULE_LABELS: Record<string, string> = {
   courier_above_price: 'Courier > product price',
   courier_above_rate_card: 'Courier above rate card',
   price_above_agreed: 'Price above agreed cost',
+  not_as_agreed: 'Not as agreed in the catalogue',   // PUR-22
   missing_invoice_no: 'Missing invoice no.',
   missing_invoice_date: 'Missing invoice date',
   blank_price: 'Blank price',

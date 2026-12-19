@@ -98,11 +98,12 @@ test('PRD-24 AC5: each variant has its own name, barcode, listings and prices, s
 
 // ---------------------------------------------------------------- PRD-25 purchases are of the parent
 test('PRD-25 AC1: New purchase finds parent products only; a variant is refused (its FNSKU/ASIN finds its parent)', () => {
+  // Changed 19 Dec 2026 by PUR-21: Clayton wants a variant made in the catalogue to be bought directly, so it is found and saved
+  // as itself (tests/pur21_25.test.ts). What is left of PRD-25: the old rule is gone from the search, the save and the database.
   const a = read('app/(app)/purchases/actions.ts');
-  assert.match(a, /\.eq\('category', 'stock'\)\.is\('variant_of', null\)/);
-  assert.match(a, /coded\.map\(\(p: any\) => \(p\.variant_of \?\? p\.id\)/);
-  assert.match(a, /is a variant: buy its parent product \(the single unit\)/);
-  assert.match(migration, /Buy the parent product \(the single unit\), not a variant/);
+  assert.doesNotMatch(a, /is a variant: buy its parent product/);
+  assert.match(read('supabase/migrations/20261224000062_purchase_entry.sql'), /drop trigger if exists a3_parent_only/);
+  assert.match(migration, /Buy the parent product \(the single unit\), not a variant/, 'the 21 Dec migration itself is unchanged');
 });
 
 // ---------------------------------------------------------------- PRD-26 hierarchical catalogue

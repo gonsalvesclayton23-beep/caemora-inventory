@@ -101,10 +101,15 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | PUR-13 | A new box's Destination is FBA (Amazon warehouse: Amazon shipment ID required) or FBM (Home – Collingtree, Northampton) | Admin, Data entry | Built |
 | PUR-14 | Date sent and box weight are optional when a box is made | Admin, Data entry | Built |
 | PUR-15 | Tracking no. is optional, but a box on its way without one is flagged as a to-do | Admin, Data entry | Built |
-| PUR-16 | New purchase only uses products already in the Products catalogue; price and courier per unit come from the catalogue and are locked | Admin, Data entry | Built |
+| PUR-16 | New purchase only uses products already in the Products catalogue; price and courier per unit come from the catalogue (since 19 Dec 2026 filled in and typed over with a reason, PUR-22) | Admin, Data entry | Built |
 | PUR-17 | New purchase: "+ Add another product to this box"; each product shows its FNSKU, ASIN and SKU, missing ones highlighted | Admin, Data entry | Built |
 | PUR-18 | Saving a purchase stays on Purchases, with the newest purchase on top | Admin, Data entry | Built |
-| PUR-19 | A purchase's price and courier per unit are locked to the catalogue: shown with a 🔒 on New purchase, and refused by the database if changed on a saved line | Admin, Data entry | Built |
+| PUR-19 | A purchase's price and courier per unit are locked to the catalogue: refused by the database if changed on a saved line (on New purchase they are typed since 19 Dec 2026, PUR-22) | Admin, Data entry | Built |
+| PUR-21 | New purchase finds and buys a product's variants too, each at its own catalogue cost (replaces PRD-25) | Admin, Data entry | Built |
+| PUR-22 | New purchase: price and courier per unit filled in from the catalogue and can be typed over; a figure that isn't the catalogue's needs a reason and is flagged "Not as agreed in the catalogue" | Admin, Data entry | Built |
+| PUR-23 | New purchase: a product just added goes to the top of the list | Admin, Data entry | Built |
+| PUR-24 | New purchase: Save purchase lists every problem together, not one at a time; once saved it lands on Purchases | Admin, Data entry | Built |
+| PUR-25 | A saved purchase's quantity is easy to correct: an Edit button on every line, and raising "Sent" on its box raises the purchase | Admin, Data entry | Built |
 | PUR-20 | Purchases: for the month chosen, a strip at the top with the total bought in ₹, in £, what is paid and what is left to pay; it changes with the month (and the company and supplier filters) | Admin, Viewer | Built |
 | SHP-01 | Record a shipment or box with its IDs | Data entry | Built |
 | SHP-02 | Record what was received, short or defective | Data entry | Built |
@@ -207,7 +212,7 @@ Live at caemora-inventory.vercel.app (Vercel + Supabase, London). Data imported 
 | PRD-22 | Variants: a product sold as Pack of 2, 3 … keeps each pack as its own product (CAE ID, ASIN/FNSKU, margin line) linked under the single product (named variants and lettered CAE IDs since PRD-24) | Admin, Data entry | Built |
 | PRD-23 | Product categories: every product has a category from a list (41 to start); only the super admin adds, renames or switches one off; the catalogue shows and filters by it | All | Built |
 | PRD-24 | Parent and variants: a variant (pack size, quantity or other variation) keeps its parent's CAE ID with a letter (CAE-00001-A, -B …), never changed or reused; own name, barcode, listings, prices and stock | Admin, Data entry | Built |
-| PRD-25 | A purchase is always of the parent product (the single unit), never a variant | Admin, Data entry | Built |
+| PRD-25 | A purchase is always of the parent product (the single unit), never a variant (replaced by PUR-21 on 19 Dec 2026) | Admin, Data entry | Replaced |
 | PRD-26 | Products catalogue as parents with their variants folded under them (expand / collapse) | All | Built |
 | PRD-27 | Variants highlighted in amber wherever they are shown | All | Built |
 | PRD-28 | Lines and arrows from a parent to its variants, like a process map (catalogue and product page) | All | Built |
@@ -521,6 +526,8 @@ The packs made under PRD-22 became variants of their single product, named "Pack
 **As** the UK admin **I want** purchases always made of the parent product **so that** the cost recorded is the cost of a single unit.
 
 - **AC1** New purchase lists parent products only; typing a variant's FNSKU or ASIN finds its parent. Saving a purchase of a variant is refused ("buy its parent product (the single unit)"), and the database refuses it too.
+
+*Replaced 19 Dec 2026 by PUR-21: a variant is found and bought as itself.*
 
 ### PRD-26  Catalogue grouped by parent  \[Built\]
 
@@ -1119,6 +1126,45 @@ This changes REC-11 AC2/AC3: payments are no longer added on Reconciliation.
 - **AC1** The database refuses a change to a saved purchase line's price, courier per unit or currency, from any screen or by anyone (the super admin too): "Price and courier per unit come from the Products catalogue and can't be changed on a purchase". The rest of the line can still be corrected. (New lines take the catalogue figures, PUR-16 AC2.)
 - **AC2** On New purchase the price and courier per unit are shown as fixed figures with a 🔒, not as boxes that look editable, with "fixed by the Products catalogue (locked)"; the line edit form labels them 🔒 too.
 
+*Changed 19 Dec 2026 by PUR-22: on New purchase they are now boxes filled in from the catalogue that can be typed over, with a reason when they differ. AC1 (a saved line can't be changed) and the 🔒 on the line edit form stay. PUR-16 AC2 changes the same way.*
+
+### PUR-21  Variants on New purchase  \[Built\]
+
+**As** the India team **I want** a variant made in the Products catalogue (a colour, a pack size) to show on New purchase **so that** I can buy it as soon as it is created.
+
+On 19 Dec 2026 Clayton made a variant under a parent in the Products catalogue and couldn't find it on New purchase: PRD-25 only allowed the parent. This replaces PRD-25.
+
+- **AC1** Given a parent "Pilot G2 pen" with a variant "Pilot G2 pen - Blue". When I type "Pilot", "Blue", the variant's CAE ID (CAE-00001-A), FNSKU or ASIN on New purchase. Then the variant is listed as itself, marked "Variant of Pilot G2 pen".
+- **AC2** When I add the variant and save. Then the purchase line is for the variant, at the variant's own price and courier per unit from the catalogue; neither the app nor the database refuses it.
+
+### PUR-22  Price and courier typed, with a reason when not as agreed  \[Built\]
+
+**As** the India team **I want** to enter the price and courier actually charged **so that** a changed price can be recorded, **and as** the UK admin **I want** any figure that isn't the catalogue's flagged with its reason **so that** I can check it.
+
+- **AC1** Given a product with an agreed ₹80 + ₹10 courier per unit. When I add it on New purchase. Then Price/unit shows 80 and Courier/unit 10, both boxes I can type over, with "✓ As agreed in the Products catalogue".
+- **AC2** When I type 90 (or change the courier, or the purchase is in another currency than the catalogue's, or the product has no agreed cost). Then the line says "⚠ Not as agreed in the Products catalogue (₹80.00 + ₹10.00 courier per unit). This line will be flagged for review. Reason it differs \*", and the purchase can't be saved without a reason (the database refuses it too).
+- **AC3** When I give the reason and save. Then the line keeps the price typed and the reason (shown, and correctable, on the line's page), and a **Not as agreed in the catalogue** warning is raised on it: "Toothbrush: ₹90.00 + ₹12.00 courier per unit is not as agreed in the Products catalogue (₹80.00 + ₹10.00). Reason: …". A saved line's price and courier still can't be changed (PUR-19 AC1).
+
+### PUR-23  New product on top  \[Built\]
+
+- **AC1** Given a purchase with 10 products. When I press **+ Add another product to this box** and choose one. Then it appears at the top of the list, just under the search, not at the bottom.
+
+### PUR-24  Every problem at once; land on Purchases  \[Built\]
+
+On 19 Dec 2026 a missing shipment ID, then a missing quantity, then a missing reason were each shown only after another press of Save.
+
+- **AC1** Given the FBA ID, a quantity and a reason are missing. When I press **Save purchase**. Then all three are listed together ("Before saving, put these right: …"), naming the product for each; the server returns every problem it finds too.
+- **AC2** When it is saved. Then I land on Purchases (the invoice's month) with "Saved N lines" and the purchase at the top (PUR-18, fixed by UI-09 on 18 Dec 2026).
+
+### PUR-25  Correct a saved quantity  \[Built\]
+
+**As** the India team **I want** to correct a quantity after saving (10 that should have been 15) **so that** mistakes are put right.
+
+The line page could already change the quantity, but was only reached by clicking the product's name; on the box, raising "Sent" above the purchase was refused ("Only 10 of 10 units are left to put in a box").
+
+- **AC1** Every purchase line on Purchases (grouped and list views, phone and desktop) and in a box has **✎ Edit**, which opens "Edit purchase line", where the quantity is changed (10 → 15); its box follows.
+- **AC2** Given a line of 15 all in one box that is still in transit. When I change Sent on the box to 18. Then the purchase line becomes 18 too. Lowering Sent still leaves the rest of the line out of a box (PUR-06), and a line split across boxes is not raised from one box.
+
 ### PUR-20  Month totals at the top of Purchases  \[Built\]
 
 **As** the UK admin **I want** the month's spend at the top of Purchases **so that** I see what we bought and what is still to pay.
@@ -1498,6 +1544,7 @@ Ideas not yet written as full requirements. Move one into Requirements (with an 
 | 24 Dec 2026 | FX-03 the month's Wise rate as "£1 = ₹…" with where it comes from, called out when more than 10% from the ECB rate with the payment that doesn't fit, and kept up to date as payments change; PAY-13 a rupee payment more than 10% from the ECB rate is refused |
 | 18 Dec 2026 | SHP-06 built for Caemora first: FBA box status and units received from Amazon Seller Central; receipt filled in when Amazon closes the shipment; units checked against Amazon; Manual for companies not connected (ARC, Goenche later, each with its own account). Company list corrected to CMR, ARC, GOE; AC1 is "within an hour when someone looks, daily otherwise" because of Vercel's once-a-day jobs |
 | 18 Dec 2026 | SHP-17 the Amazon shipment ID can be added on a box's page when it is missing (it could only be typed when the box was made); once entered only the super admin can change it (Clayton, same day) |
+| 19 Dec 2026 | PUR-21 variants found and bought on New purchase (replaces PRD-25); PUR-22 price and courier typed on New purchase, a figure that isn't the catalogue's needs a reason and is flagged "Not as agreed in the catalogue" (a saved line stays locked, PUR-19); PUR-23 a product added goes on top; PUR-24 every problem shown at once; PUR-25 ✎ Edit on every purchase line and raising Sent on a box raises its purchase |
 | 18 Dec 2026 | UI-09 saving a purchase no longer shows "NEXT_REDIRECT"; SHP-06 after first use: background checks of Amazon wait their turn (2 minutes, 10 after a refusal; Check Amazon now always asks), Amazon's sign-in is reused for 50 minutes, a busy answer is retried as Amazon asks, and Amazon's own words are shown when it refuses |
 | 22 Dec 2026 | SHP-16 Shipments ordered by purchase date (newest first) with the purchase date and time on each card, instead of the date sent |
 | 22 Dec 2026 | PAY-10 change a payment (amount, details) and the boxes it paid; PAY-11 a paid box shows how it was paid (method, transaction number, date, the whole payment) on the box, Reconciliation and Purchases |

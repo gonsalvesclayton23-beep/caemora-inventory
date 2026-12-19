@@ -21,6 +21,8 @@ for f in supabase/migrations/*.sql; do $PSQL -d caemora_test -f "$f"; done
 $PSQL -d caemora_test -f supabase/seed.sql
 # purchase checks that only apply "from now on" (INV-F1) start after the older test files have run
 $PSQL -d caemora_test -c "update settings set value = '\"2100-01-01T00:00:00Z\"' where key = 'purchase_checks_from'"
+# PUR-22: likewise the reason for a price or courier that isn't the catalogue's (pur21_25.sql turns it on)
+$PSQL -d caemora_test -c "update settings set value = '\"2100-01-01T00:00:00Z\"' where key = 'catalogue_reason_from'"
 $PSQL -d caemora_test -f supabase/tests/tests.sql >/dev/null
 $PSQL -d caemora_test -f supabase/tests/pur06.sql >/dev/null
 $PSQL -d caemora_test -f supabase/tests/ui04.sql >/dev/null
@@ -72,6 +74,7 @@ $PSQL -d caemora_test -f supabase/tests/cost_lock_attendance.sql >/dev/null
 $PSQL -d caemora_test -f supabase/tests/vat.sql >/dev/null
 $PSQL -d caemora_test -f supabase/tests/fx_checks.sql >/dev/null
 $PSQL -d caemora_test -f supabase/tests/amazon_inbound.sql >/dev/null
+$PSQL -d caemora_test -f supabase/tests/pur21_25.sql >/dev/null
 # MRG-09 AC6: upgrade a database that already has margin lines
 $PSQL -d postgres -c "drop database if exists caemora_upgrade" -c "create database caemora_upgrade"
 $PSQL -d caemora_upgrade -f supabase/tests/auth_stub.sql
