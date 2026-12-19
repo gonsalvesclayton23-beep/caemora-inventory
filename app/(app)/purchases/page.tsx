@@ -206,7 +206,9 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
                       <div className="flex justify-between gap-2 text-sm"><span className="font-medium">{r.line.product_name}</span><span className="tabular-nums">{money(r.value, r.line.currency)}</span></div>
                       <div className="mt-1 text-xs text-slate-500">{r.line.company_code} · {r.units}{r.units < r.partOf ? ` of ${r.partOf}` : ''} × {money(r.line.unit_price, r.line.currency)} + {money(r.line.courier_per_unit, r.line.currency)} · {r.line.invoice_no ?? 'no invoice'} · {monthLabel(r.line.period_month)}</div>
                       <div className="text-xs tabular-nums text-slate-500">Goods {money(r.units * Number(r.line.unit_price ?? 0), r.line.currency)} · Courier {money(r.units * Number(r.line.courier_per_unit ?? 0), r.line.currency)}</div>
-                      <div className="mt-1 text-xs"><Codes c={codesOf(r.line)} inline /> · {r.line.vendor_name ?? 'no supplier'}</div>
+                      <div className="mt-1 flex justify-between gap-2 text-xs"><span><Codes c={codesOf(r.line)} inline /> · {r.line.vendor_name ?? 'no supplier'}</span>
+                        {/* PUR-25 AC1: open the line to correct it (e.g. the quantity) */}
+                        <span className="shrink-0 font-medium text-indigo-600 dark:text-indigo-400">✎ Edit</span></div>
                     </Link></li>
                   ))}
                 </ul>
@@ -214,7 +216,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
                 <table className="table">
                   <thead><tr>
                     <th>Month</th><th>Co.</th><th>Product</th><th>FNSKU</th><th>ASIN</th><th>SKU</th><th>Supplier</th><th className="num">Qty</th><th className="num">Price</th><th className="num">Courier</th>
-                    <th className="num">Goods</th><th className="num">Courier total</th><th className="num">Total</th><th>Invoice</th><th className="num">Rcvd</th>
+                    <th className="num">Goods</th><th className="num">Courier total</th><th className="num">Total</th><th>Invoice</th><th className="num">Rcvd</th><th><span className="sr-only">Edit</span></th>
                   </tr></thead>
                   <tbody>
                     {g.rows.map((r) => (
@@ -233,6 +235,8 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
                         <td className="num font-medium">{money(r.value, r.line.currency)}</td>
                         <td><InvoiceCell line={r.line} files={files} pay={pay.get(payKey(r.line))} /></td>
                         <td className={`num ${g.shipment && r.received < r.units ? 'text-amber-600' : ''}`}>{g.shipment ? r.received : '—'}</td>
+                        {/* PUR-25 AC1 */}
+                        <td><Link href={`/purchases/${r.line.id}`} className="whitespace-nowrap text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400">✎ Edit</Link></td>
                       </tr>
                     ))}
                   </tbody>
@@ -273,7 +277,8 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
           <li key={l.id}><Link href={`/purchases/${l.id}`} className="card block">
             <div className="flex justify-between gap-2 text-sm"><span className="font-medium">{l.product_name}</span><span className="tabular-nums">{money(l.line_total, l.currency)}</span></div>
             <div className="mt-1 text-xs text-slate-500">{l.company_code} · {l.qty} × {money(l.unit_price, l.currency)} + {money(l.courier_per_unit, l.currency)} · {l.invoice_no ?? 'no invoice'} · {monthLabel(l.period_month)}</div>
-            <div className="mt-1 text-xs"><Codes c={codesOf(l)} inline /> · {l.vendor_name ?? 'no supplier'}</div>
+            <div className="mt-1 flex justify-between gap-2 text-xs"><span><Codes c={codesOf(l)} inline /> · {l.vendor_name ?? 'no supplier'}</span>
+              <span className="shrink-0 font-medium text-indigo-600 dark:text-indigo-400">✎ Edit</span></div>
           </Link></li>
         ))}
       </ul>
@@ -283,7 +288,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
         <table className="table">
           <thead><tr>
             <th>Month</th><th>Co.</th><th>Product</th><th>FNSKU</th><th>ASIN</th><th>SKU</th><th>Supplier</th><th className="num">Qty</th><th className="num">Price</th><th className="num">Courier</th>
-            <th className="num">Total</th><th>Invoice</th><th>Shipment</th><th className="num">Rcvd</th>
+            <th className="num">Total</th><th>Invoice</th><th>Shipment</th><th className="num">Rcvd</th><th><span className="sr-only">Edit</span></th>
           </tr></thead>
           <tbody>
             {(lines ?? []).map((l) => (
@@ -302,6 +307,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
                   {(() => { const b = boxSummary.get(l.id); return b && (b.box_count > 1 || b.boxed_qty < l.qty) ? <div className="text-slate-600 dark:text-slate-300">{b.summary}</div> : null; })()}
                 </td>
                 <td className={`num ${l.received_qty < l.qty ? 'text-amber-600' : ''}`}>{l.received_qty}</td>
+                <td><Link href={`/purchases/${l.id}`} className="whitespace-nowrap text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400">✎ Edit</Link></td>
               </tr>
             ))}
           </tbody>

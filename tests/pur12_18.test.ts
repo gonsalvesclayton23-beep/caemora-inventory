@@ -77,10 +77,10 @@ test('PUR-16 AC2: price and courier per unit come from the catalogue and are loc
   assert.deepEqual(catalogueCost({ ...p, agreed_unit_price: null }, 'INR'), { error: 'No agreed cost in the Products catalogue: add it there first.' });
   assert.deepEqual(catalogueCost({ ...p, agreed_price_currency: 'USD', agreed_courier_currency: 'USD' }, 'INR'),
     { error: 'Its agreed cost is in $ USD but this purchase is in ₹ INR: change the purchase currency, or its cost in the Products catalogue.' });
-  // PUR-19 (20 Dec 2026): shown as fixed figures with a lock instead of read-only boxes
-  assert.match(form(), /<LockedFigure label="Price\/unit"/);
-  assert.match(form(), /fixed by the Products catalogue \(locked\)/);
-  assert.match(actions(), /catalogueCost\(/);           // the server takes the figures from the catalogue, not from the browser
+  // Changed 19 Dec 2026 by PUR-22: on New purchase the catalogue's figures are filled in and can be typed over; a figure that
+  // isn't the catalogue's needs a reason and is flagged (tests/pur21_25.test.ts). A saved line stays locked (below, and PUR-19).
+  assert.match(form(), /catalogueCost\(p, currency\)/);  // filled in from the catalogue
+  assert.match(actions(), /offCatalogue\(/);            // the server compares what was typed with the catalogue
   assert.doesNotMatch(actions().slice(actions().indexOf('const LINE_FIELDS')), /'unit_price', 'courier_per_unit', 'currency'/);
   assert.match(read('app/(app)/purchases/[id]/EditLineForm.tsx'), /LOCKED = \['unit_price', 'courier_per_unit', 'currency'\]/);
 });

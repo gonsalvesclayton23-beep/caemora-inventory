@@ -83,6 +83,8 @@ export default function ReceiveForm({ shipment: s, contents, canEdit, admin, sup
                       <input type="hidden" name={`sent_${c.id}`} value={c.qty} />
                       <input type="hidden" name={`name_${c.id}`} value={c.product_name} />
                       <Link href={`/purchases/${c.purchase_line_id}`} className="hover:underline">{c.product_name}</Link>
+                      {/* PUR-25 AC1: correct the purchase itself (e.g. its quantity) */}
+                      <Link href={`/purchases/${c.purchase_line_id}`} className="ml-2 text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400">✎ Edit</Link>
                       {c.qty < c.line_qty && <div className="text-xs text-slate-500">{c.qty} of the line's {c.line_qty}</div>}
                       {c.counted_at && <div className="text-xs text-slate-500">Counted by {c.counted_by_name ?? '—'}, {when(c.counted_at)}</div>}
                     </td>

@@ -30,7 +30,7 @@ export default function EditLineForm({ line, companies, vendors, settled, admin,
           </p>
         )}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Field line={line} disabled={ro("qty")} name="qty" label="Qty" mode="numeric" />
+          <Field line={line} disabled={ro("qty")} name="qty" label="Qty (change it here to correct it)" mode="numeric" />
           <Field line={line} disabled={ro("unit_price")} name="unit_price" label="🔒 Price / unit (catalogue, locked)" mode="decimal" />
           <Field line={line} disabled={ro("courier_per_unit")} name="courier_per_unit" label="🔒 Courier / unit (catalogue, locked)" mode="decimal" />
           <label className="block"><span className="label">Currency</span>
@@ -63,6 +63,8 @@ export default function EditLineForm({ line, companies, vendors, settled, admin,
         <Field line={line} disabled={ro("remarks_2")} name="remarks_2" label="Remarks 2" />
         {/* SUP-04: needed when the courier or price is higher than this supplier's last line for the product */}
         <Field line={line} disabled={ro("remarks")} name="increase_reason" label="Reason for a higher courier or price (if raised)" />
+        {/* PUR-22: why the price or courier isn't the catalogue's (given on New purchase) */}
+        {line.catalogue_reason && <Field line={line} disabled={ro("remarks")} name="catalogue_reason" label="Reason the price or courier is not as agreed in the catalogue" />}
         {settled && admin && (
           <label className="block"><span className="label">Reason for changing a settled month *</span>
             <input className="input" name="reason" required placeholder="e.g. Vendor sent corrected invoice" />

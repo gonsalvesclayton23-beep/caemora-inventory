@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { unstable_rethrow } from 'next/navigation';
 import { savePurchase, searchProducts, type ProductHit, type PurchaseInput } from '../actions';
-import { catalogueCost, FBM_ADDRESSES, listingCodes } from '@/lib/purchaseEntry';
+import { catalogueCost, FBM_ADDRESSES, listingCodes, offCatalogue, purchaseProblems } from '@/lib/purchaseEntry';
 import { money, monthLabel } from '@/lib/format';
 import { uploadInvoiceFile, type UploadedFile } from '@/lib/invoiceUpload';
 import { increaseNotice } from '@/lib/supplier';
@@ -31,6 +31,8 @@ interface Line {
   courierPerUnit: string;
   remarks: string;
   increaseReason: string;
+  typed: boolean;            // PUR-22: price or courier typed over (otherwise the catalogue's figures, in the purchase's currency)
+  catalogueReason: string;   // PUR-22: why they aren't the catalogue's
 }
 
 const n = (s: string) => (s.trim() === '' ? null : Number(s));
@@ -76,13 +78,16 @@ export default function PurchaseForm(props: Props) {
   const [boxNoTyped, setBoxNoTyped] = useState(false);
   const boxNo = boxNoTyped ? ship.boxNo : props.nextBoxNos[month] ?? '1';
   const [lines, setLines] = useState<Line[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<string[]>([]);   // PUR-24: every problem at once
+  const setError = (e: string | null) => setErrors(e ? [e] : []);
   const [pending, start] = useTransition();
   const keyRef = useRef(1);
 
-  // PUR-16 AC2: price and courier per unit are the product's agreed figures in the Products catalogue, locked
+  // PUR-22 (was PUR-16 AC2 / PUR-19 AC2, locked): price and courier per unit start as the product's agreed figures in the
+  // Products catalogue and can be typed over; a figure that isn't the catalogue's needs a reason and is flagged
   const costOf = (p: ProductHit) => catalogueCost(p, currency);
-  const priced = (l: Line): Line => { const c = costOf(l.product); return 'error' in c ? { ...l, unitPrice: '', courierPerUnit: '' } : { ...l, unitPrice: String(c.unitPrice), courierPerUnit: String(c.courierPerUnit) }; };
+  const priced = (l: Line): Line => { if (l.typed) return l; const c = costOf(l.product); return 'error' in c ? { ...l, unitPrice: '', courierPerUnit: '' } : { ...l, unitPrice: String(c.unitPrice), courierPerUnit: String(c.courierPerUnit) }; };
+  const offOf = (l: Line) => offCatalogue(l.product, currency, n(l.unitPrice), n(l.courierPerUnit));
   const shown = lines.map(priced);
   const settled = months.find((m) => m.month === month)?.status === 'settled';
   const total = shown.reduce((s, l) => s + ((n(l.unitPrice) ?? 0) + (n(l.courierPerUnit) ?? 0)) * (n(l.qty) ?? 0), 0);
@@ -100,7 +105,8 @@ export default function PurchaseForm(props: Props) {
 
   function addProduct(p: ProductHit) {
     const listing = p.listings.find((l) => l.company_code === company) ?? null;
-    setLines((ls) => [...ls, { key: keyRef.current++, product: p, listingId: listing?.id ?? null, qty: '', unitPrice: '', courierPerUnit: '', remarks: '', increaseReason: '' }]);
+    // PUR-23: the product just added goes on top, so it is the one in front of you
+    setLines((ls) => [{ key: keyRef.current++, product: p, listingId: listing?.id ?? null, qty: '', unitPrice: '', courierPerUnit: '', remarks: '', increaseReason: '', typed: false, catalogueReason: '' }, ...ls]);
     setSearching(false);
   }
   // PUR-17 AC1: the search closes once a product is added; "+ Add another product to this box" opens it again
@@ -109,23 +115,26 @@ export default function PurchaseForm(props: Props) {
   const update = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
   function submit() {
-    setError(null);
-    if (!invoiceDate) { setError('Enter the invoice date.'); return; }
-    // SUP-04: every increase needs its reason before saving
-    const noCost = lines.map((l) => ({ l, c: costOf(l.product) })).find((x) => 'error' in x.c);
-    if (noCost) { setError(`${noCost.l.product.name}: ${(noCost.c as { error: string }).error}`); return; }
-    const missing = shown.find((l) => !l.increaseReason.trim() && increaseNotice({ courier: n(l.courierPerUnit) ?? 0, price: n(l.unitPrice) }, l.product.lastByVendor?.[vendorId] ?? null, currency));
-    if (missing) { setError(`${missing.product.name}: give a reason for the increase.`); return; }
-    // PUR-13 AC1: FBA needs its Amazon shipment ID; PUR-14: date sent and weight are optional
-    if (shipMode === 'new' && !dest) { setError('Choose the destination: FBA (Amazon warehouse) or FBM (home).'); return; }
-    if (shipMode === 'new' && dest === 'FBA' && !ship.amazonShipmentId.trim()) { setError('An FBA box goes to an Amazon warehouse: enter its Amazon shipment ID (FBA…).'); return; }
+    // PUR-24: every problem is listed together (date, quantities, prices, reasons, destination, FBA ID)
+    // SUP-04: every increase needs its reason; PUR-22: so does a figure that isn't the catalogue's; PUR-13 AC1: FBA needs its ID
+    const problems = purchaseProblems({
+      invoiceDate, newBox: shipMode === 'new', destination: dest, amazonShipmentId: ship.amazonShipmentId,
+      lines: shown.map((l) => ({
+        name: l.product.name, qty: n(l.qty), price: n(l.unitPrice), courier: n(l.courierPerUnit) ?? 0, off: offOf(l), reason: l.catalogueReason,
+        increase: increaseNotice({ courier: n(l.courierPerUnit) ?? 0, price: n(l.unitPrice) }, l.product.lastByVendor?.[vendorId] ?? null, currency),
+        increaseReason: l.increaseReason,
+      })),
+    });
+    if (shipMode === 'existing' && !shipId) problems.push('Choose the box to add these products to.');
+    setErrors(problems);
+    if (problems.length) return;
     const input: PurchaseInput = {
       month, company, vendorId, currency, invoiceNo, invoiceDate,
       shipment: shipMode === 'new' ? { mode: 'new', ...ship, boxNo, destination: dest, address: dest === 'FBM' ? fbmAddress : '' } : shipMode === 'existing' && shipId ? { mode: 'existing', id: Number(shipId) } : { mode: 'none' },
       lines: shown.map((l) => ({
         productId: l.product.id, listingId: l.product.listings.find((x) => x.company_code === company)?.id ?? null,
         description: l.product.name, qty: n(l.qty) ?? 0, unitPrice: n(l.unitPrice), courierPerUnit: n(l.courierPerUnit) ?? 0, remarks: l.remarks,
-        increaseReason: l.increaseReason,
+        increaseReason: l.increaseReason, catalogueReason: l.catalogueReason,
       })),
     };
     start(async () => {
@@ -137,7 +146,7 @@ export default function PurchaseForm(props: Props) {
           setUploaded(file);
         }
         const res = await savePurchase({ ...input, invoiceFile: file });
-        if (res?.error) setError(res.error);
+        if (res?.error) setErrors((res as { errors?: string[] }).errors ?? [res.error]);
       } catch (err) {
         // UI-09: saving goes back to Purchases (PUR-18) by a redirect, which reaches here as an error: let Next.js handle it
         unstable_rethrow(err);
@@ -258,6 +267,8 @@ export default function PurchaseForm(props: Props) {
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="font-medium">{l.product.name}</div>
+                    {/* PUR-21: a variant is bought as itself */}
+                    {l.product.variant_of != null && <div className="text-xs text-amber-700 dark:text-amber-400">Variant of {l.product.parent_name ?? 'its parent'}{l.product.variant_label ? ` · ${l.product.variant_label}` : ''}</div>}
                     {/* PUR-17 AC1: its FNSKU, ASIN and SKU for this company; missing ones stand out */}
                     <div className="mt-0.5 flex flex-wrap gap-1 text-xs">
                       {l.product.cae_code && <span className="tabular-nums text-slate-500">{l.product.cae_code}</span>}
@@ -271,15 +282,23 @@ export default function PurchaseForm(props: Props) {
                   <button type="button" className="btn-ghost" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} aria-label="Remove">✕</button>
                 </div>
                 <div className="mt-2 grid grid-cols-3 gap-2">
-                  <Field label="Qty"><input className="input" inputMode="numeric" value={l.qty} onChange={(e) => update(l.key, { qty: e.target.value })} /></Field>
-                  {/* PUR-16 AC2: from the catalogue, can't be typed over */}
-                  {/* PUR-19 AC2: shown as fixed figures with a lock, not as boxes that look editable */}
-                  <LockedFigure label="Price/unit" value={l.unitPrice} currency={currency} />
-                  <LockedFigure label="Courier/unit" value={l.courierPerUnit} currency={currency} />
+                  <Field label="Qty *"><input className="input" inputMode="numeric" value={l.qty} onChange={(e) => update(l.key, { qty: e.target.value })} /></Field>
+                  {/* PUR-22 AC1: filled in from the catalogue; can be typed over */}
+                  <Field label="Price/unit"><input className="input" inputMode="decimal" value={l.unitPrice} onChange={(e) => update(l.key, { typed: true, unitPrice: e.target.value, courierPerUnit: l.courierPerUnit })} /></Field>
+                  <Field label="Courier/unit"><input className="input" inputMode="decimal" value={l.courierPerUnit} onChange={(e) => update(l.key, { typed: true, courierPerUnit: e.target.value, unitPrice: l.unitPrice })} /></Field>
                 </div>
-                {'error' in cost
-                  ? <p className="mt-1 text-sm text-red-600">{cost.error} <Link href={`/products/${l.product.id}`} className="underline">Open the product</Link></p>
-                  : <p className="mt-1 text-xs text-slate-500">🔒 Price and courier per unit are fixed by the Products catalogue (locked) and can&apos;t be changed here. A different figure is changed on the product, with the super admin&apos;s approval.</p>}
+                {(() => {
+                  // PUR-22 AC2: a figure that isn't the catalogue's says so and needs a reason; it is flagged once saved
+                  const off = offOf(l);
+                  if (!off) return <p className="mt-1 text-xs text-slate-500">✓ As agreed in the Products catalogue.</p>;
+                  return (
+                    <label className="mt-2 block rounded-lg border border-red-300 bg-red-50 p-2 text-sm dark:border-red-800 dark:bg-red-950/40">
+                      <span className="text-red-800 dark:text-red-300">⚠ {off}. This line will be flagged for review. Reason it differs *</span>
+                      <input className="input mt-1" value={l.catalogueReason} onChange={(e) => update(l.key, { catalogueReason: e.target.value })} placeholder="e.g. supplier's new price from December: see invoice" />
+                      {'error' in cost && <span className="mt-1 block text-xs"><Link href={`/products/${l.product.id}`} className="underline">Open the product</Link> to set its agreed cost.</span>}
+                    </label>
+                  );
+                })()}
                 <input className="input mt-2" placeholder="Remarks (optional)" value={l.remarks} onChange={(e) => update(l.key, { remarks: e.target.value })} />
                 {/* SUP-04: a courier or price above this supplier's last line needs a reason, kept on the line */}
                 {(() => {
@@ -306,29 +325,23 @@ export default function PurchaseForm(props: Props) {
         )}
       </section>
 
+      {/* PUR-24 AC1: every problem together, not one per press of Save */}
+      {errors.length > 1 && (
+        <div role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200">
+          <p className="font-medium">Before saving, put these right:</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">{errors.map((e) => <li key={e}>{e}</li>)}</ul>
+        </div>
+      )}
+
       <div className="sticky bottom-16 z-10 flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-lg md:bottom-4 dark:border-slate-800 dark:bg-slate-900">
         <div className="text-sm">
           <div className="font-medium tabular-nums">{money(total, currency)}</div>
           <div className="text-slate-500">{lines.length} products · {units} units</div>
         </div>
         <div className="flex items-center gap-3">
-          {error && <span className="text-sm text-red-600">{error}</span>}
+          {errors.length > 0 && <span className="text-sm text-red-600">{errors.length === 1 ? errors[0] : `${errors.length} things to fix: see the list above`}</span>}
           <button className="btn" onClick={submit} disabled={pending || !lines.length}>{pending ? 'Saving…' : 'Save purchase'}</button>
         </div>
-      </div>
-    </div>
-  );
-}
-
-/** PUR-19 AC2: a catalogue figure on a purchase line: fixed, with a lock. */
-function LockedFigure({ label, value, currency }: { label: string; value: string; currency: string }) {
-  const v = value === '' ? null : Number(value);
-  return (
-    <div>
-      <span className="label">{label}</span>
-      <div className="flex h-[2.375rem] items-center gap-1.5 rounded-lg border border-dashed border-slate-300 bg-slate-100 px-3 text-sm font-medium tabular-nums text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-        title="From the Products catalogue: locked" aria-readonly>
-        <span aria-hidden>🔒</span>{v == null ? <span className="text-slate-400">—</span> : money(v, currency as any)}
       </div>
     </div>
   );
@@ -369,7 +382,9 @@ function ProductSearch({ company, onPick }: { company: string; onPick: (p: Produ
             return (
               <li key={p.id}>
                 <button type="button" onClick={() => pick(p)} className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800">
-                  <div className="text-sm">{p.cae_code && <span className="mr-1 tabular-nums text-xs text-slate-500">{p.cae_code}</span>}{p.parent_name && <span className="text-xs text-slate-500">{p.parent_name} · </span>}{p.name}</div>
+                  <div className="text-sm">{p.cae_code && <span className="mr-1 tabular-nums text-xs text-slate-500">{p.cae_code}</span>}{p.parent_name && p.variant_of == null && <span className="text-xs text-slate-500">{p.parent_name} · </span>}{p.name}
+                    {/* PUR-21 AC1: variants are found too, marked as such */}
+                    {p.variant_of != null && <span className="ml-1 rounded bg-amber-100 px-1 text-xs text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">Variant of {p.parent_name ?? 'a parent'}</span>}</div>
                   <div className="text-xs text-slate-500">
                     {l ? `${company} · ${[l.fnsku, l.asin, l.sku].filter(Boolean).join(' · ') || l.channel}` : `not yet listed for ${company}`}
                     {p.agreed_unit_price != null && ` · ${money(p.agreed_unit_price, p.agreed_price_currency as any)} + ${money(p.agreed_courier_per_unit, p.agreed_courier_currency as any)} courier`}

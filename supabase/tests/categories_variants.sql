@@ -49,9 +49,9 @@ select expect_error($$insert into products (name, variant_of, variant_label) sel
 select expect((select variant_letters(1) = 'A' and variant_letters(26) = 'Z' and variant_letters(27) = 'AA' and variant_letters(53) = 'BA'), 'PRD-24: lettering');
 
 -- PRD-25 AC1: a purchase is of the parent (single unit), never a variant
+-- Changed 19 Dec 2026 by PUR-21: a variant is now bought directly, so the database no longer refuses it
 reset role; select test_as(null);
-select expect_error($$insert into purchase_lines (period_month, product_id, company_code, vendor_id, qty, unit_price, courier_per_unit, invoice_date)
-  select '2026-11-01', id, 'CMR', (select min(id) from vendors), 1, 10, 1, '2026-11-20' from products where name = 'Pilot Pen - Pack of 3'$$, '%parent product%');
+select expect((select not exists (select 1 from pg_trigger where tgname = 'a3_parent_only')), 'PUR-21 (was PRD-25 AC1): a variant can be bought');
 
 -- PRD-26 AC3: stock is kept per variant: each variant is its own line in Inventory
 select expect((select count(*) = 4 from v_inventory where name = 'Pilot Pen' or name like 'Pilot Pen - %'), 'PRD-26 AC3: the parent and its active variants each have stock');

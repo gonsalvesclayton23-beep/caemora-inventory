@@ -17,10 +17,12 @@ test('PUR-19 AC1: the database refuses a changed price, courier or currency on a
 });
 
 test('PUR-19 AC2: on New purchase the price and courier are shown locked (🔒), not as boxes that look editable', () => {
+  // Changed 19 Dec 2026 by PUR-22: on New purchase they are now boxes filled in from the catalogue that can be typed over
+  // (a different figure needs a reason and is flagged). The line edit form still shows them locked (🔒).
   const f = read('app/(app)/purchases/new/PurchaseForm.tsx');
-  assert.match(f, /<LockedFigure label=/);
+  assert.doesNotMatch(f, /<LockedFigure label=/);
   assert.doesNotMatch(f, /readOnly tabIndex=\{-1\} value=\{l\.unitPrice\}/);
-  assert.match(f, /🔒/);
+  assert.match(read('app/(app)/purchases/[id]/EditLineForm.tsx'), /🔒 Price \/ unit \(catalogue, locked\)/);
 });
 
 test('INV-13 AC1: tiles at the top: units in stock, reorder now, on order, not counted, each opening that list', () => {
